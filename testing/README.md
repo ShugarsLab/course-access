@@ -17,9 +17,9 @@ This folder holds this page and the [test kits](kits/README.md), ready-made file
 
 | Setup | Main result | Rules it supports |
 |---|---|---|
-| [NVDA with PowerPoint](#nvda-with-powerpoint) | Alt text on groups, shapes, and equations is not read; equations are not read as math | [P2](../guide/principles.md#p2), [E1](../guide/equations.md#e1), [F24](../guide/describing-figures.md#f24) |
-| [NVDA with Word](#nvda-with-word) | Live equations are read and can be explored | [E1](../guide/equations.md#e1), [The Word companion](../guide/word-companion.md) |
-| [VoiceOver with Preview, on a PowerPoint PDF](#voiceover-with-preview-on-a-pdf-exported-from-powerpoint) | Alt text is read; an equation with alt text is heard up to four times | [E2](../guide/equations.md#e2), [E3](../guide/equations.md#e3) |
+| [NVDA with PowerPoint](#nvda-with-powerpoint) | Alt text on groups, shapes, and equations is not read; equations are not read as math | [P2](../guide/principles.md#p2), [E3](../guide/equations.md#e3), [F18](../guide/figures.md#f18) |
+| [NVDA with Word](#nvda-with-word) | Live equations are read and can be explored | [E3](../guide/equations.md#e3), [the Word companion](../guide/word-companion.md) |
+| [VoiceOver with Preview, on a PowerPoint PDF](#voiceover-with-preview-on-a-pdf-exported-from-powerpoint) | Alt text is read; an equation with alt text is heard up to four times | [E4](../guide/equations.md#e4), [E5](../guide/equations.md#e5) |
 | [VoiceOver with Safari, knitted HTML](#voiceover-with-safari-on-knitted-html) | Display equations read well; inline math breaks up the sentence | [R Markdown worksheets](../guide/rmarkdown.md#3-check-the-knitted-html) |
 | [VoiceOver with RStudio](#voiceover-with-rstudio) | Line-by-line reading works through long files; continuous reading doesn't | [Working in R with a screen reader](../students/working-in-r-with-a-screen-reader.md#reading-long-files) |
 | [maidr from the R console](#maidr-from-the-r-console) | An explorable plot can be moved through by keyboard and heard | [Working in R with a screen reader](../students/working-in-r-with-a-screen-reader.md#explore-a-plot-by-sound-maidr) |
@@ -31,7 +31,7 @@ This folder holds this page and the [test kits](kits/README.md), ready-made file
 
 ### NVDA with PowerPoint
 
-*October 2026. NVDA on Windows, reading .pptx decks in PowerPoint; NVDA and PowerPoint versions not recorded.*
+*October 2026. NVDA on Windows, reading .pptx decks in PowerPoint's Slide Show mode; NVDA and PowerPoint versions not recorded.*
 
 - **Alt text on a group is not read.** NVDA reads the objects inside the group one by one instead, so a figure built from shapes is heard as a list of fragments.
 - **Alt text on arrows and other shapes is not read.** Narration written on an arrow reaches a listener only through the Word companion.
@@ -43,7 +43,7 @@ This folder holds this page and the [test kits](kits/README.md), ready-made file
 - **Object names** from the Selection Pane ("Line", "Group 10") are read aloud.
 - **Repeated slide titles marked decorative:** NVDA still announced the slide number. This rests on a single test.
 
-Supports: [P2](../guide/principles.md#p2); [Where descriptions are read](../guide/describing-figures.md#where-descriptions-are-read); [F10](../guide/describing-figures.md#f10); [E1](../guide/equations.md#e1), [E7](../guide/equations.md#e7), [E17](../guide/equations.md#e17); the house style's quote marks and Greek letters ([worked example](../guide/house-style-example.md#punctuation-and-symbols)); naming objects in a shared .pptx ([Slides: Ship](../guide/slides.md#ship)).
+Supports: [P2](../guide/principles.md#p2); [How to check and deliver alt text](../guide/figures.md#how-to-check-and-deliver-alt-text); [F9](../guide/figures.md#f9), [F18](../guide/figures.md#f18); [E3](../guide/equations.md#e3), [E8](../guide/equations.md#e8), [E12](../guide/equations.md#e12), [E15](../guide/equations.md#e15); the house style's quote marks and Greek letters ([worked example](../guide/house-style-example.md#punctuation-and-symbols)); naming objects in a shared .pptx ([Slides: Ship](../guide/slides.md#ship)).
 
 ### NVDA with Word
 
@@ -53,7 +53,7 @@ Supports: [P2](../guide/principles.md#p2); [Where descriptions are read](../guid
 - **Word announces the start of every equation,** even one holding a single symbol, which helps for a full equation and gets in the way for one letter.
 - **An empty paragraph is announced as "blank."**
 
-Supports: [E1](../guide/equations.md#e1), [E19](../guide/equations.md#e19); [The Word companion](../guide/word-companion.md).
+Supports: [E1](../guide/equations.md#e1), [E3](../guide/equations.md#e3), [E17](../guide/equations.md#e17), [E18](../guide/equations.md#e18); [The Word companion](../guide/word-companion.md).
 
 ### VoiceOver with Preview, on a PDF exported from PowerPoint
 
@@ -66,7 +66,7 @@ Supports: [E1](../guide/equations.md#e1), [E19](../guide/equations.md#e19); [The
 
 How NVDA and JAWS read the same PDF is untested.
 
-Supports: [E2](../guide/equations.md#e2), [E3](../guide/equations.md#e3), [E14](../guide/equations.md#e14); [In the PDF](../guide/equations.md#in-the-pdf-read-once-unless-alt-text-is-added).
+Supports: [E1](../guide/equations.md#e1), [E4](../guide/equations.md#e4), [E5](../guide/equations.md#e5), [E12](../guide/equations.md#e12), [E15](../guide/equations.md#e15).
 
 ### VoiceOver with Safari, on knitted HTML
 
@@ -109,13 +109,13 @@ Checked in the files themselves, not by ear.
 
 | What | Result | Where it matters |
 |---|---|---|
-| Alt text in decks exported from Keynote (October 2026) | The alt-text field arrives filled with the picture's file name or the word *Image*. One deck reported alt text on 112 of 112 images and had no real descriptions. | [`alt_audit.py`](../tools/README.md#alt-text-audit); [Describing figures](../guide/describing-figures.md#why-figures-in-teaching-are-a-different-problem) |
-| Keynote's own PDF export (October 2026) | No document language, every bullet tagged as a top-level heading, fewer than half the figures with alt text, and table headers lost. | [Slides](../guide/slides.md) (export the PDF from PowerPoint) |
-| Header rows in a PDF exported from PowerPoint (October 2026) | Header flags set in PowerPoint became header cells in the PDF's tags. | [F15](../guide/describing-figures.md#f15) |
-| Acrobat's Autotag on a publisher's well-tagged article (October 2026) | Made the structure worse: sections and subsections dropped two heading levels, the author's name became a heading, and the title was tagged twice. | [Readings](../guide/readings.md#1-audit-the-existing-tags); [E5](../guide/equations.md#e5) |
-| Acrobat's automatic equation readings (October 2026) | A long fraction was read as "numerator, 1 plus 1 plus … 14 end numerator", losing the denominator and the result; "start equation element of" for x ∈ S; "equals 1 sixth" for = 1/6 (correct). | [E5](../guide/equations.md#e5) |
-| Autotag on knitted R Markdown PDFs (October 2026) | Plots, display equations, and lines of code all tagged as figures (27 on one worksheet: 6 plots, 10 equations, 11 lines of code or output); run-in headings and code read out of order; `\neq` and `\mu` come through as characters likely read as "equals" and "micro". | [R Markdown worksheets, stage 4](../guide/rmarkdown.md#4-remediate-the-knitted-pdf) |
-| Printing knitted HTML to PDF from Chromium (October 2026) | Chrome's own Save as PDF produced a tagged file: alt text on figures, headings, title, and code as text. The macOS print dialog does not tag. Math not checked. | [R Markdown worksheets, alternatives](../guide/rmarkdown.md#alternatives-we-tried-or-considered) |
+| Alt text in decks exported from Keynote (October 2026) | The alt-text field arrives filled with the picture's file name or the word *Image*. One deck reported alt text on 112 of 112 images and had no real descriptions. | [`alt_audit.py`](../tools/README.md#alt-text-audit); [figures](../guide/figures.md#how-to-check-and-deliver-alt-text) |
+| Keynote's own PDF export (October and November 2026; two decks, the second exported from a remediated Keynote file) | No document language; the file name as the title; headings throughout (in the first deck, every bullet a top-level heading); text boxes, shapes, and connectors tagged as figures, many with object names (Title 1, Shape) as alt text; table headers lost. | [Slides](../guide/slides.md) (export the PDF from PowerPoint) |
+| Header rows in a PDF exported from PowerPoint (October 2026) | Header flags set in PowerPoint became header cells in the PDF's tags. | [F11](../guide/figures.md#f11) |
+| Acrobat's Autotag on a publisher's well-tagged article (October 2026) | Made the structure worse: sections and subsections dropped two heading levels, the author's name became a heading, and the title was tagged twice. | [Readings](../guide/readings.md#1-audit-the-existing-tags); [E6](../guide/equations.md#e6) |
+| Acrobat's automatic equation readings (October 2026) | A long fraction was read as "numerator, 1 plus 1 plus … 14 end numerator", losing the denominator and the result; "start equation element of" for x ∈ S; "equals 1 sixth" for = 1/6 (correct). | [E6](../guide/equations.md#e6) |
+| Autotag on knitted R Markdown PDFs (October and November 2026) | Plots, display equations, and lines of code all tagged as figures (27 on one worksheet: 6 plots, 10 equations, 11 lines of code or output); run-in headings and code read out of order; `\neq` and `\mu` come through as characters likely read as "equals" and "micro". Later worksheets added: a paragraph containing math, or inline math alone, tagged as a figure; a bold lead-in tagged as a heading; a model table's notes tagged as footnotes; a link made from code text that looked like a web address; a whole page tagged as one paragraph; page numbers tagged as paragraphs; superscripts in inline math with nothing marking them. | [R Markdown worksheets, stage 4](../guide/rmarkdown.md#4-remediate-the-knitted-pdf) |
+| Printing knitted HTML to PDF from Chromium (October 2026) | Chromium's PDF output, with tagging turned on by a script, produced a tagged file: alt text on figures, headings, title, and code as text. A file saved with Chrome's Save as PDF, which uses the same engine, not yet checked. The macOS print dialog does not tag. Math not checked. | [R Markdown worksheets, alternatives](../guide/rmarkdown.md#alternatives-we-tried-or-considered) |
 | `maidr::maidr_on()` in knitted documents (R 4.6.0, maidr 0.4.0, rmarkdown 2.31, and knitr 1.51; October 2026) | ggplot2 plots in the HTML became maidr plots, but their `fig.alt` text and captions were dropped; ggplot2 plots disappeared from the knitted PDF; base R plots were unchanged; maidr's code loads from the web, unpinned, each time the page opens. | [R Markdown worksheets, alternatives](../guide/rmarkdown.md#alternatives-we-tried-or-considered) |
 
 ## Not yet tested

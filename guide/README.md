@@ -2,7 +2,7 @@
 
 This page organizes our guidance and advice for making learning materials accessible, with a focus on accessibility for students who use screen readers.
 
-Everything here can be done by hand, though the Python [tools](../tools/) can be used to speed up parts of it. Additionally, we provide support for instructor-led remediation with an [AI assistant](../ai-assistant/README.md).
+Everything here can be done by hand, though the Python [tools](../tools/) can be used to speed up parts of it. We expect most instructors to work with an [AI assistant](../ai-assistant/README.md), so every chapter is written to be handed to one, and says what the assistant does and what the instructor decides.
 
 ## Start here
 
@@ -23,8 +23,8 @@ Step-by-step workflows for what's in front of you. Before starting, settle the c
 | [Slides](slides.md) | A PowerPoint deck, from structure to the posted PDF |
 | [The Word companion](word-companion.md) | A text-only Word document built from the finished deck, designed for listening |
 | [Readings](readings.md) | Journal articles and book chapters as PDFs: adding what is missing and keeping what the publisher built |
-| [R Markdown worksheets](rmarkdown.md) | Documents knitted from R Markdown: describing plots in the source, the HTML, and the knitted PDF |
-| [Keynote and Google Slides](keynote-google-slides.md) | Decks made in Keynote or Google Slides, remediated in PowerPoint *(planned)* |
+| [R Markdown worksheets](rmarkdown.md) | Documents knitted from R Markdown: describing plots in the source, checking the HTML (the format we recommend posting), and remediating a PDF if you post one |
+| [Keynote and Google Slides](keynote-google-slides.md) | Decks made in Keynote or Google Slides, remediated in PowerPoint *(in progress)* |
 | [Beamer](beamer.md) | Decks written in LaTeX: why they need a different route, and the routes to test *(drafted as analysis)* |
 
 ## Reference
@@ -33,20 +33,19 @@ For looking up a rule while working, or for giving to an AI assistant along with
 
 | Chapter | What it's for |
 |---|---|
-| [Describing figures](describing-figures.md) | Rules F1, F2, …: how much to say, builds and repetition, what to describe, symbols, and voice |
+| [Figures](figures.md) | Rules F1, F2, …: how much to say, builds and repetition, what to describe, symbols, and voice |
 | [Equations](equations.md) | Rules E1, E2, …: where equations are heard, writing spoken readings, and equations in figures and sentences |
 | [House style: template](house-style-template.md) and [worked example](house-style-example.md) | The course's own choices (spelling, terms, symbols, the companion's format), decided up front and refined as the course goes |
 | [WCAG coverage](wcag-coverage.md) | The parts of WCAG 2.1 AA beyond screen-reader access, and how far the pipeline covers them |
 
 ## Where each rule comes from
 
-Every rule in the reference chapters ends with an **Evidence** line using these labels, and every item in the worked house style ends with one of them, so a reader can tell a tested result from a habit:
+Every rule in the reference chapters ends with an **Evidence** line using these labels, and the worked house style uses them where a choice rests on more than the instructor's preference, so a reader can tell a tested result from a habit:
 
 - **Our practice:** how we already wrote descriptions or readings, or a decision made while remediating and kept since.
-- **Our choice:** a house-style decision; another course may reasonably decide differently.
 - **Our analysis:** reasoning about the problem rather than a tested result.
 - **Inferred from edits, then confirmed:** a pattern we noticed in how drafts were revised (including the instructor's blind review of AI drafts), adopted as a rule once we confirmed it.
-- **Found in testing:** heard with a screen reader. These give the screen reader, the program, and the month, and link to [Test results](../testing/README.md), because results can change with versions.
+- **Found in testing:** heard with a screen reader. These give the screen reader, the program, and the month, and link to [test results](../testing/README.md), because results can change with versions.
 - **Found by inspecting files:** checked in a file's structure (PDF tags, HTML, the .pptx), not by ear.
 - **From a listener's feedback:** what a screen-reader user told us about materials they used.
 - **Advice we received:** from accessibility specialists, adopted after review.

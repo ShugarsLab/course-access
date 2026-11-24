@@ -1,59 +1,74 @@
 # Slides
 
-This chapter walks through the [pipeline](pipeline.md) for a lecture deck. The baseline is PowerPoint: it has the accessibility features the work needs (alt text, a decorative flag, control of reading order, tagged PDF export), and the companion Word document is built from a .pptx.
+This chapter walks through the [pipeline](pipeline.md) for making a lecture deck accessible. We recommend working in PowerPoint, which has the features the work needs: alt text, a decorative flag, control of reading order, and tagged PDF export. Decks authored in Keynote, Google Slides, or Canva should be exported to .pptx and remediated there, with the PDF exported from PowerPoint; PDF exports from Keynote were unreliable in our tests ([test results](../testing/README.md#found-by-inspecting-files)). Decks authored in Beamer are a different case; see [Beamer](beamer.md).
 
-- **Decks authored in Keynote or Google Slides** are exported to .pptx and remediated there. Keynote's own PDF export failed our audit: no document language, every bullet tagged as a top-level heading, fewer than half the figures with alt text, and table headers lost. So the PDF is exported from PowerPoint. **Evidence:** found by inspecting files (a Keynote PDF export, October 2026; [Test results](../testing/README.md#found-by-inspecting-files)). Carrying fixes back into the source file is covered under [After posting](#after-posting).
-- **Decks authored in Beamer** are a different case; see [Beamer](beamer.md).
+## The stages
 
 After some preparation ([Before you start](#before-you-start)), the work has four stages:
 
 1. **[Structure](#1-structure).** Group the pieces of each drawn figure, ungroup callout boxes so their text is read as text, and split builds whose later steps cover earlier content.
-2. **[Plan](#2-plan).** Proofread; turn pictures of text and code into real text; rebuild pictures of tables as real tables with header rows; empty table cells hidden under shapes; check text contrast, meaning carried by color alone, link text, and wording that only works by sight; decide which figures need a description and which repeats are decorative.
+2. **[Plan](#2-plan).** Proofread; turn pictures of text and code into real text, and pictures of equations into live equations; rebuild pictures of tables as real tables with header rows; empty table cells hidden under shapes; check text contrast, meaning carried by color alone, link text, and wording that only works by sight; decide which figures need a description and which repeats are decorative.
 3. **[Draft and review](#3-draft-and-review).** Write descriptions from the slides as students see them, one build at a time, in the course's house style, and review them in place.
 4. **[Reading order and decorative](#4-reading-order-and-decorative).** Title first, then the order the lecture follows; repeated content marked decorative.
 
-The finished deck then [ships](#ship) as an accessible PDF and a text-only [Word companion](word-companion.md), each checked as students will receive it. Fixes made later go into every output ([After posting](#after-posting)).
+The finished deck then [ships](#ship) as an accessible PDF and, if the course posts one, a text-only [Word companion](word-companion.md) built from the same .pptx. Fixes made later go into every output and back into the source file (see [after posting](#after-posting)).
 
-Each stage is described in more detail below, along with instructions on how to do it by hand, with the scripts, and with an AI assistant. Menu paths are for recent versions of PowerPoint on Windows and Mac; they vary between versions.
+The stages can be reviewed one at a time or all at once:
+
+- **Multi-stage review.** The instructor reviews each stage before the next begins. This is best for long or complex decks, instructors new to remediation, and work done by hand: each decision is checked before later work builds on it.
+- **[Single-stage review](#single-stage-review).** All four stages are done in one pass, usually by an [AI assistant](../ai-assistant/README.md), and the instructor reviews once at the end. This is recommended for short decks, decks with few figures, decks made by students, and tight deadlines. The assistant makes the changes it is confident about and flags the rest. Any change can be undone.
+
+Each stage is described further below. For those working by hand, we've included menu paths for recent versions of PowerPoint on Windows and Mac; they vary between versions.
 
 ## Before you start
 
-**What and why.** Two habits save the most time later: working from what students see, and not redoing work already done. The picture stored in a slide file and the slide a student sees are different: crops, overlays, arrows, labels, and shaded regions are drawn on top in PowerPoint. In one lecture deck, most of the objects that needed a description had no picture file behind them at all; they were shapes and text drawn over a chart. Describing from the stored images produced descriptions of the wrong thing.
+**What and why.** Setting up first saves time and effort later. Some steps are done once, at the start of the semester; others before each deck.
 
-**By hand.**
+### At the start of the semester
 
-1. **Put the Accessibility tab on the ribbon.** PowerPoint's Accessibility tab gathers most of the tools this chapter uses: Check Accessibility, the Reading Order Pane, Alt Text, Mark as Decorative, Group, and Insert Header Row. By default it appears only while the Alt Text, Reading Order, or Check Accessibility pane is open (for example, after right-clicking a picture › View Alt Text, or Review › Check Accessibility). To keep it on the ribbon all the time, turn it on in PowerPoint's ribbon settings: on a Mac, PowerPoint › Preferences › Ribbon & Toolbar, then check **Accessibility** in the list of tabs; on Windows, File › Options › Customize Ribbon. Which tools it holds depends on your version of PowerPoint.
-2. **Keep an untouched copy** of the deck before anything changes. Later stages compare against it, and it is the only record of what the export looked like.
-3. **Decide what happens to speaker notes.** Notes travel with a .pptx and screen readers read them. Clear notes no longer used for teaching, or keep the ones that are; decide once, at the start.
-4. **Carry over slides already remediated** in an earlier deck rather than redoing them. Copy them from the remediated deck and paste with **Keep Source Formatting**, which keeps alt text, groups, decorative flags, and table settings. Then review them in the new deck like any other slide: a description that was right in one lecture can be wrong in the next (it may refer to a slide that is no longer there).
-5. **Work from the slides as students see them.** PowerPoint's Normal view, with its slide thumbnails, shows each slide with everything drawn on top of its pictures, which is what students see in the posted PDF. Describe from the slide there, not from a picture file opened on its own. To see a build step by step, play it in Slide Show. An AI assistant can't see your screen, so it needs the slides exported as images instead (File › Export, as PNG).
-6. **Have a house style** before writing anything: spelling, preferred terms, how symbols are spelled out. See the [template](house-style-template.md).
-7. **For decks from Keynote,** open the exported .pptx in PowerPoint and save it once before starting: until then, some tools cannot see Keynote's equations.
-8. **Check the theme's colors once per course.** Most contrast problems come from a theme or template: light gray text, pale callout fills, colored text on colored backgrounds. Text needs a contrast ratio of at least 4.5:1 against its background (3:1 for large text: 18 pt, or 14 pt bold). Fix the colors in the theme, and in the source file if the deck is authored elsewhere, so the fix is made once rather than slide by slide every year.
+- **Put PowerPoint's Accessibility tab on the ribbon.** It gathers most of the tools this chapter uses (Check Accessibility, the Reading Order Pane, Alt Text), and helps however the remediation is done. By default it appears only while one of those panes is open. To keep it on the ribbon, go to PowerPoint's ribbon settings: on a Mac, PowerPoint › Settings (or Preferences) › Ribbon & Toolbar, then check Accessibility in the list of tabs; on Windows, File › Options › Customize Ribbon. Which tools it holds depends on your version of PowerPoint.
+- **Establish a house style** that records spelling, preferred terms, how symbols are spelled out, a colorblind-safe palette, and whether the course needs a Word companion. See the [template](house-style-template.md).
+- **Check the theme's colors.** Most contrast problems come from a theme or template. Text needs a contrast ratio of at least 4.5:1 against its background (3:1 for large text: 18 pt, or 14 pt bold). Fix the colors in the theme, and in the source file if the deck is authored elsewhere, so the fix is made once rather than slide by slide.
+- **Set up an AI assistant, if you're using one.** See [working with an AI assistant](../ai-assistant/README.md) for details on this process.
 
-**With the scripts.** 
-`alt_audit.py` gives a first measure of the job: how many pictures have real descriptions, how many carry a file name or a placeholder, and how many look like repeats that could be decorative. Reuse matching across decks is planned.
+### For each lecture deck
+
+These steps apply however the deck is remediated.
+
+1. **Keep an untouched copy** of the deck before anything changes. Later stages compare against it, and it is the only record of what the export looked like.
+2. **Re-save an exported deck in PowerPoint.** Open a deck exported from Keynote in PowerPoint and save it once before any script or assistant works on it: until then, some tools can't see its equations ([E20](equations.md#e20)).
+3. **Carry over slides already remediated** in an earlier deck rather than redoing them. Copy them from the remediated deck and paste with _Keep Source Formatting_, which keeps alt text, groups, decorative flags, and table settings. Then review them in the new deck like any other slide: a description that was right in one lecture can be wrong in the next.
+4. **Work from the slides as students see them.** PowerPoint's Normal view, with its slide thumbnails, shows each slide with everything drawn on top of its pictures, which is what students see in the posted PDF. Describe from the slide there, not from a picture file opened on its own. To see a build step by step, play it in Slide Show. An assistant works from images of the rendered slides ([two ways an assistant can work](../ai-assistant/README.md#two-ways-an-ai-assistant-can-work)).
+
+**With the scripts.** `alt_audit.py` gives a first measure of the scope of work: how many pictures have real descriptions, how many carry a file name or a placeholder, and how many look like repeats that could be decorative. Reuse matching across decks is planned.
 
 **With an AI assistant.**
 
 | Assistant | Instructor |
 |---|---|
 | Matches slides to earlier remediated decks and proposes which to carry over | Confirms the plan; pastes the slides in PowerPoint; settles conflicts between versions |
-| Renders every slide to an image; writes short labels ([a], [b]) into object names | Decides the speaker-notes policy |
+| Renders every slide to an image, or works from images the instructor exports; writes short labels ([a], [b]) into object names | Gives it the deck, or the slide images |
 
 ## 1. Structure
 
-**What and why.** This stage decides which objects exist. Two rules cover most slides: **the pieces of a figure are grouped, and callout boxes are ungrouped.** A figure drawn from many pieces (curves, axes, labels, arrows pointing into it) needs one description, which goes on the group. A callout box exported as a text box plus a background shape is text, and should be read as text, with the background marked decorative. Builds are the third concern: a PDF shows each slide only in its final state, so where a later step of an animation covers earlier content, that content is lost from the PDF unless the build is split into separate slides.
+**What and why.** This stage decides which objects exist:
 
-Grouping has a cost worth stating whenever it is proposed: **PowerPoint cannot animate a piece inside a group**, so grouping an animated piece removes its animation. If the .pptx is not one of the posted files, no student sees those animations anyway.
+- **The pieces of a figure are grouped,** so the figure gets one description.
+- **Callout boxes are ungrouped,** so text boxes are separated from any decorative background shape.
+- **A build that covers earlier content is split** into separate slides, because the PDF shows each slide only in its final state.
+- **Every slide's title is tagged as such,** so it becomes a heading in the PDF and Word companion. If needed, ungroup the title text from any additional objects.
+
+Note that grouping removes any animation on the pieces. This is one reason to remediate on a copy.
 
 **By hand in PowerPoint.**
 
-1. Open the **Reading Order Pane** (Accessibility › Reading Order Pane). It lists the objects on the slide in the order a screen reader reads them, shows each group as a single item, and marks objects with no alt text; you will use it again at stage 4. To see what is inside a group, or to pick out pieces that are hard to click on the slide, open the **Selection Pane** as well (Home › Arrange › Selection Pane), where groups expand to show their members.
-2. **Group a figure:** select its pieces (Shift-click them on the slide, or Ctrl-click or Cmd-click them in the Selection Pane), then right-click › Group › Group (or Shape Format › Group, or Accessibility › Group). Include labels and arrows that point into the figure; leave out sentences and slide-level text.
-3. **Ungroup a callout box** made of text plus a background shape: select it, then right-click › Group › Ungroup (or Shape Format › Group › Ungroup). Its background is marked decorative at stage 4.
-4. **Group every copy of a repeated figure the same way,** even copies that will end up decorative. Grouped objects are much easier to work with in the Reading Order and Selection panes, and the alt-text-or-decorative decision is then made once per figure.
-5. **Split a build that covers content:** duplicate the slide once per step that matters (right-click its thumbnail › Duplicate Slide), and on each copy keep only what is visible at that step.
+1. Open the **Reading Order Pane** (Accessibility › Reading Order Pane), which lists the slide's objects in reading order, each group as one item. The **Selection Pane** (Home › Arrange › Selection Pane) shows what is inside each group.
+2. **Group a figure:** select its pieces, then right-click › Group › Group. Include labels and arrows that point into the figure; leave out sentences and slide-level text. Equations are the exception: leave labels pointing at an equation's terms ungrouped ([E13](equations.md#e13)), and rebuild an equation made of pieces as one live equation ([E14](equations.md#e14)).
+3. **Ungroup a callout box:** right-click › Group › Ungroup. Its background is marked decorative at stage 4.
+4. **Group every copy of a repeated figure the same way,** even copies that will be decorative, so the decision is made once per figure.
+5. **Split a build that covers content:** duplicate the slide for each step that matters (right-click its thumbnail › Duplicate Slide) and keep only what is visible at that step.
+6. **Make a typed title a real title:** choose a layout with a title (Home › Layout), move the text into the title placeholder, and match the old formatting.
+7. **Dissolve a group that holds a whole slide,** regroup any figure inside it, and check that no piece lost its fill.
 
 **With the scripts.** None released yet. Checks for content covered later in a build, and for loose figure pieces, are planned.
 
@@ -61,98 +76,107 @@ Grouping has a cost worth stating whenever it is proposed: **PowerPoint cannot a
 
 | Assistant | Instructor |
 |---|---|
-| Proposes groups and ungroups, shown on the slide image with each proposal outlined and lettered; says which animations a group would remove | Approves, changes, or skips each proposal |
-| Flags content a later build step covers, with the slides involved | Decides whether to split the build |
-| Carries out the approved grouping | Checks the result on the slide |
+| Proposes groups and ungroups, outlined and lettered on the reading order pane; carries out approved actions | Approves, changes, or skips each; checks the result |
+| Flags content a later build step covers | Decides whether to split the build |
+| Makes typed titles real titles; dissolves groups including title text | Checks titles and boxes in PowerPoint |
 
-**Evidence:** our practice. The grouping rule came from a deck in which we undid most of the proposed changes, because every existing group had been treated as a figure.
+**Editing the file directly.** When a script or an assistant edits the .pptx itself, render each slide afterwards and compare it with the untouched copy. Three changes need care:
+
+- **A text box made a title placeholder** takes on the master's title style (size, font, alignment, spacing, anchor, insets). Set its current look explicitly first.
+- **Pieces that use their group's fill** lose it when the group is dissolved. Copy the fill down to them first.
+- **An animation on a dissolved group** has to move to its pieces first, or PowerPoint's repair drops every animation on the slide.
+
+**Evidence:** our practice. The grouping rule came from a deck in which most proposed changes were undone because every existing group had been treated as a figure; titles and dissolved groups from decks exported from Keynote and Canva (October and November 2026).
 
 ## 2. Plan
 
-**What and why.** Before anyone writes a description, settle what each object *is*. In our first full deck, a quarter of the descriptions drafted were for objects that later turned out to be decorative, deleted, or pictures of text that became real text. Planning also catches problems that are not about description at all:
+**What and why.** Before anyone writes a description, settle what each object *is*. In our first full deck, a quarter of the drafted descriptions were for objects later marked decorative, deleted, or turned into text. This stage also catches problems that aren't about description:
 
-- **Typos and errors** in slide text, titles, table cells, and code comments. Code is checked for curly quotes, which break code students paste.
-- **Pictures of text become real text.** A screenshot of code, a definition, or a quotation is carrying text; a real text box reflows, scales, can be searched, and exports to the PDF as text, and needs no alt text. The exception is a screenshot kept to show a highlighted part in context; then its alt text says what is highlighted.
-- **Pictures of tables become real tables** with the header row (and first column, where it has headers) marked, so a screen reader announces each cell with its headings. Two exceptions keep the picture, with alt text saying what it shows: the same table repeated with selected cells highlighted, and a table that is illustrative rather than there to convey its data.
-- **Table cells hidden under shapes are emptied.** A table revealed a cell at a time, by covering the rest with shapes, still holds every answer in its cells, and a screen reader reads them on every slide of the build, starting with the first. Emptying the covered cells changes nothing on screen.
-- **Which figures need a description, and which repeats are decorative.** A figure repeated unchanged on the very next slide is usually marked decorative, so the listener isn't asked to hear it again. Identical content on non-consecutive slides is usually kept: by then a listener can't be expected to hold it. See [Describing figures](describing-figures.md).
-- **Placeholder alt text is cleared:** file names, the word *Image*, text added automatically.
-- **Contrast and color.** Text that falls below the contrast ratios above, including text over pictures and on highlighted or colored fills; and slides where color is the only thing telling items apart (chart series, highlights), which need a label, pattern, or wording as well.
-- **Wording that only works by sight:** the red line, on the right, this box. Name the thing instead.
-- **Link text** that says where it goes, not a bare web address or click here. A web address on a slide is fine where the surrounding text makes its purpose clear.
-- **Moving content.** Animated GIFs (memes are the usual source) need a way to pause, or a still image instead, and nothing may flash more than three times a second.
+- **Typos and errors** in slide text, titles, table cells, and code. Code is checked for curly quotes, which break code students paste.
+- **Pictures of text become real text,** and pictures of equations become live equations ([E2](equations.md#e2)). A screenshot kept to show a highlighted part in context stays a picture ([F11](figures.md#f11)).
+- **Pictures of tables become real tables** with their header row (and header column) marked, with the exceptions in [F11](figures.md#f11).
+- **Table cells hidden under shapes are emptied:** a screen reader reads them on every slide of the build, giving the answers away.
+- **Which figures need a description, and which repeats are decorative** ([F9](figures.md#f9)).
+- **Placeholder alt text is cleared:** file names, the word *Image*, non-descriptive text.
+- **Contrast and color:** text below the [contrast ratios](#at-the-start-of-the-semester), including text on pictures and colored fills; meaning carried by color alone, which needs a label, pattern, or wording as well.
+- **Wording that only works by sight** (the red line, on the right): name the thing instead.
+- **Link text** that says where it goes, not a bare web address or click here, unless the context makes its purpose clear.
+- **Animated GIFs** need a way to pause, or a still image instead; nothing may flash more than three times a second.
 
 **By hand in PowerPoint.**
 
 1. Proofread every slide, including notes you will keep.
-2. Replace each picture of text with a text box (monospace for code), and delete the picture.
-3. Rebuild pictures of tables with Insert › Table. On every table, select it and turn on **Table Design › Header Row** (and **First Column** where it applies), or use Accessibility › Insert Header Row.
-4. For a table revealed under covering shapes, delete the text in each covered cell on each slide of the build; the covering shapes stay, so the slide looks the same.
-5. Open the **Alt Text** pane (Accessibility › Alt Text, or right-click an object › View Alt Text). Clear placeholder text. Note which figures need a description and which will be marked decorative.
-6. Check contrast where text sits on color or on a picture. Recent versions of PowerPoint's **Check Accessibility** (on the Accessibility or Review tab) flag hard-to-read text contrast, including text over images; a free contrast checker with an eyedropper covers the rest.
+2. Replace each picture of text with a text box (monospace for code) and each picture of an equation with a live equation (Insert › Equation, which accepts LaTeX), then delete the picture.
+3. Rebuild pictures of tables with Insert › Table. On every table, turn on **Table Design › Header Row** (and **First Column** where it applies). This applies the table style's header formatting, a visible change.
+4. For a **two-way table with a spanning label** over the column headers or beside the row headers, move the label into a text box in the same place, styled like the headers, and mark the inner headers. Left inside, it is read as a second header level mixed in with the data.
+5. For a table revealed under covering shapes, delete the text in each covered cell on each slide of the build. The slide looks the same.
+6. In the **Alt Text** pane (right-click › View Alt Text), clear placeholder text, and note which figures need a description and which will be decorative.
+7. Check contrast where text sits on color or a picture. Check Accessibility flags some of it; a contrast checker with an eyedropper covers the rest.
 
 **With the scripts.** `cells.py detect` lists table cells hidden under a covering shape, and `cells.py blank` empties the ones the instructor names. `alt_audit.py` lists placeholder alt text by slide.
 
-**With an AI assistant.** The assistant's plan for each slide is written into that slide's speaker notes as a numbered list (see [The speaker-notes review loop](../ai-assistant/review-loop.md)).
+**With an AI assistant.**
 
 | Assistant | Instructor |
 |---|---|
 | Proofreads every slide and lists each fix | Skips any fix that isn't wanted |
-| Measures text contrast on the rendered slides; flags color-only meaning, wording that only works by sight, bare links, and animated GIFs | Skips any finding; carries visible fixes back to the source file if the deck is authored elsewhere |
-| Transcribes pictures of text and code; proposes real tables with header rows; finds hidden cells | Skips a swap where the picture shows a highlighted part in context, saying what the description should cover instead |
-| Recommends which repeated figures to mark decorative, once per figure family | Skips any recommendation; says "done" to approve the rest |
-| Carries out everything not skipped | — |
+| Measures text contrast on the rendered slides; flags color-only meaning, sight-only wording, bare links, and animated GIFs | Skips any finding; carries visible fixes back to the source file if the deck is authored elsewhere |
+| Transcribes pictures of text and code; proposes real tables with header rows; finds hidden cells | Skips a swap where the picture should stay, saying what its description should cover |
+| Recommends which repeated figures to mark decorative, once per figure | Skips any recommendation |
+| Carries out everything not skipped | Says "done" to approve the rest |
 
-**Evidence:** our practice; hidden cells and placeholder alt text found by inspecting files (our own decks).
+**Editing the file directly.** Header flags set in the .pptx let the table style restyle the flagged cells: the banding can shift, or a dark fill can land under dark text. Set each flagged cell's current fill and text format explicitly, reading them from the table's own style, then render the slide and re-measure contrast.
+
+**Evidence:** our practice; hidden cells, placeholder alt text, and restyled header cells found by inspecting files (our own decks, October and November 2026).
 
 ## 3. Draft and review
 
-**What and why.** Descriptions are written from the slides as students see them, not from the picture files inside them, and **one build at a time**: across a build, each slide's description says only what changed, so the descriptions depend on each other and are written as a sequence. How much to say follows the lesson, not the figure: a chart type seen for the first time needs its axes explained, the tenth needs a sentence. The conventions are in [Describing figures](describing-figures.md) and [Equations](equations.md), and the house style is applied as each description is written, not corrected afterwards.
+**What and why.** Descriptions are written from the slides as students see them, **one build at a time**: across a build, each description says only what changed, so they are written as a sequence. How much to say follows the lesson: a chart type seen for the first time needs its axes explained, the tenth needs a sentence. The rules are in [figures](figures.md) and [equations](equations.md); the house style is applied as each description is written.
 
-Review happens in the same pass, and covers **every** alt text in the deck, including descriptions carried over from an earlier deck: a description signed off in one lecture can be wrong in the next.
+The review covers **every** alt text in the deck, including descriptions carried over from an earlier deck: one that was right in one lecture can be wrong in the next.
 
-**Equations made with PowerPoint's equation tool get no alt text** ([E2](equations.md#e2)): PowerPoint writes its own spoken reading of each equation into the PDF, and alt text added to an equation made a listener hear it up to four times. Equations reach a listener in the Word companion, as live Word equations. Figures that contain equations, such as a chart with a symbol on its axis, are still described as figures.
+**Equations made with PowerPoint's equation tool get no alt text** ([E4](equations.md#e4)); the PDF carries PowerPoint's own reading, checked at [Ship](#ship). Figures that contain equations are still described.
 
 **By hand in PowerPoint.**
 
-1. Work through each build in order, in Normal view, using the slide thumbnails to see what each step adds.
+1. Work through each build in order in Normal view.
 2. Select the figure (the group, for a grouped figure) and write the description in the **Alt Text** pane.
-3. Read the descriptions of a build in order, aloud if possible: does each say what changed, and would a listener know what is being pointed at?
-4. Where an arrow joins two callouts in an argument, the instructor may give the arrow a short phrase of narration leading into the next item. Narration is the instructor's voice; see [Describing figures](describing-figures.md).
+3. Read a build's descriptions in order: does each say what changed, and would a listener know what is being pointed at?
+4. Where an arrow joins two callouts in an argument, you may give it a short phrase of narration leading into the next item ([F18](figures.md#f18)).
 
-**With the scripts.** `alt_audit.py` shows what still has no real description. Drafting descriptions is not scripted: it means looking at the figure.
+**With the scripts.** `alt_audit.py` shows what still has no real description. Drafting is not scripted: it means looking at the figure.
 
 **With an AI assistant.**
 
 | Assistant | Instructor |
 |---|---|
 | Drafts descriptions from the rendered slides, one build at a time, house style applied, and writes them into the alt-text fields | Reviews each description in place: edits it, or leaves it to approve |
-| Lists every alt text in the deck in the speaker notes, marked by who wrote it, including descriptions carried over | Decides what each figure is for, and says so where a draft misses it |
-| Marks any draft that reveals a conclusion the slide sets up for students to reach (REVEALS) | Decides whether to keep, soften, or cut it |
-| Never writes narration on arrows unless asked | Writes narration on arrows |
+| Lists every alt text in the speaker notes, including descriptions carried over | Says what a figure is for where a draft misses it |
+| Marks any draft that reveals a conclusion the slide sets up for students to reach (REVEALS) | Keeps, rewrites, or cuts it |
+| Flags arrows that join callouts in an argument and proposes a short narration (default: none) | Keeps, rewrites, or cuts it |
 
 **Evidence:** our practice. The share of drafts kept unchanged rose as the conventions were written down, from a sixth in the first full deck to most of them in the next.
 
 ## 4. Reading order and decorative
 
-**What and why.** A screen reader reads a slide's objects in its reading order, which is not necessarily the order they appear on screen. Reading order goes last because any structural change undoes it. The rules we follow:
+**What and why.** A screen reader reads a slide's objects in its reading order, which may differ from the layout. Reading order goes last because structural changes undo it. The rules we follow:
 
 1. Title first.
 2. Within a box or column, top to bottom: a header before its body.
-3. The order the lecture tells it, over the layout: the setup before the figure it sets up; a question before the table that answers it; a table's note after the table.
-4. A legend straight after its figure's title, not after the figure.
+3. The order the lecture tells it, over the layout: the setup before the figure; a question before the table that answers it; a table's note after the table.
+4. A legend straight after its figure's title.
 5. A narrated arrow between the two items it joins.
 6. Rows of similar panels left to right.
 
-This is also where repeated **text** is marked decorative: a title repeated across a build, a callout unchanged from the previous slide. The screen reader we tested still announced the slide number when the title was decorative. **Evidence:** our practice (the rules came from our own reordering of one deck, then confirmed); repeated titles, found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026).
+Repeated **text** is marked decorative here: a title repeated across a build, a callout unchanged from the previous slide.
 
-**One PowerPoint quirk:** the reading order is the stacking order. Moving an object earlier in the reading order moves it further back on the slide, and can push text behind a background shape. Check the slide after reordering. Placing each decorative background just before the text it sits behind keeps the list readable and the text on top.
+**Two things to watch.** In PowerPoint, reading order is stacking order: moving an object earlier in the reading order moves it further back, and can hide text behind a background shape. Placing each decorative background just before the text it sits behind avoids this. And on a title slide, the line that looks like the title (the week's topic) may sit in a body placeholder that is read before the real title; exports from Keynote do this every time, and the slide looks right on screen.
 
 **By hand in PowerPoint.**
 
-1. Open the **Reading Order Pane** (Accessibility › Reading Order Pane). Drag objects into order, or select one and use Move Up and Move Down.
-2. Mark repeated text and pure decoration decorative: select it, then Accessibility › **Mark as Decorative** (or the **Mark as decorative** checkbox in the Alt Text pane).
-3. Check each reordered slide on screen for text that has slipped behind a shape.
+1. In the **Reading Order Pane**, drag objects into order, or use Move Up and Move Down.
+2. Mark repeated text and pure decoration decorative: Accessibility › **Mark as Decorative**, or the checkbox in the Alt Text pane.
+3. Check each reordered slide for text that has slipped behind a shape.
 
 **With the scripts.** None released yet. A check for the title-first and left-to-right rules is planned.
 
@@ -161,37 +185,65 @@ This is also where repeated **text** is marked decorative: a title repeated acro
 | Assistant | Instructor |
 |---|---|
 | Checks title first and rows left to right; proposes decorative flags for repeated text | Checks the order the lecture tells it, slide by slide, and adjusts |
-| Checks slides for text pushed behind shapes after reordering | — |
+| Checks for text pushed behind shapes after reordering | — |
+
+**Evidence:** our practice (the reading-order rules came from our own reordering of one deck, then confirmed; the title slide from our own exported decks); repeated titles found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026).
+
+## Single-stage review
+
+**What and why.** Whoever does the pass, usually an AI assistant, makes every change it is reasonably confident about, visible or not, and asks only where it needs direction. Every change can be undone: the untouched copy is kept, and the instructor can skip any change already made. The steps are written for an assistant; by hand, a single-stage review is the four stages worked through in one sitting.
+
+**The steps.**
+
+1. **Keep an untouched copy** ([Before you start](#before-you-start)).
+2. **Make one pass through stages 1 to 4,** written as a script that can be rerun from the untouched copy, so the work survives a fresh export. Replace placeholder alt text (file names, automatic captions, web page titles) and draft descriptions; flag decorative logos, labeled icons, background boxes, and repeats; set reading order, header flags, and real titles; dissolve export groups; fix contrast; set the document title and language. Proofread too, except on a deck made by students (below).
+3. **Check the result before the review:** render every slide, compare with the untouched copy, and re-measure contrast.
+4. **Write notes on every slide** in the [review-loop format](../ai-assistant/review-loop.md): changes made are DONE items; only items that need direction are OPEN, each with its default.
+5. **The instructor replies** in the notes or the chat; unanswered OPEN items take their default. The assistant then carries out the replies, keeps a copy with the notes, clears them, and hands the deck back.
+6. **The instructor opens the deck in PowerPoint,** checks slide titles and tables (which other programs render differently), saves, runs Check Accessibility, and exports the PDF ([Ship](#ship)).
+7. **Check the PDF, and build the Word companion** if the course has one.
+
+**Decks made by students** go through this process only to make them accessible, so changes are minimal:
+
+- **No proofreading; the students' wording is kept.** A numerical typo may be corrected; other factual issues are left alone.
+- **Contrast fixes are made, not asked about,** as DONE items listed on the first slide's notes.
+- **The students' speaker notes are cleared** from the working copy; the untouched copy keeps them.
+- **A slide with no title is left untitled.** Check Accessibility lists it, and a Word companion gives it a numbered heading.
+
+**Evidence:** our practice.
 
 ## Ship
 
-**What and why.** The posted files are checked as students will receive them. We post two files per deck: the PDF of the slides, designed for most students, and the Word companion, designed for listening. Every file we post is made accessible, and each is designed for different readers.
+**What and why.** The posted files are checked as students will receive them: the accessible PDF and, if the course posts one, the Word companion.
 
 **By hand.**
 
-1. **Clear working notes** from the speaker notes, and remove any labels written into object names.
-2. **Set the document title:** File › Info › Properties › Title (Windows) or File › Properties › Summary › Title (Mac). Readers announce it; without it they announce the file name.
-3. **Export the PDF from PowerPoint** with the accessibility option: on Windows, File › Save As › PDF › Options, with **Document structure tags for accessibility** checked; on Mac, File › Save As › PDF › **Best for electronic distribution and accessibility**. On a Mac, that option sends the file to a Microsoft online service to make the PDF, so it needs an internet connection and uploads the deck; check that your institution allows this for course materials.
-4. **Check the PDF:** tagged, language set, title shown, alt text on every figure, header cells on tables, a heading for each slide. Acrobat's accessibility checker does this. Before exporting, PowerPoint's own **Check Accessibility** is a quick baseline (missing titles, contrast, alt text); it checks that alt text exists, not that it is any good.
-5. **Never run Acrobat's Autotag on a PowerPoint export.** It discards the tags PowerPoint wrote from the remediated deck, including every equation's reading ([E5](equations.md#e5)).
-6. If the .pptx itself is shared: remove animations, give objects short meaningful names (the screen reader we tested read object names aloud), and remove comments.
+1. **Set the document title and language.** The title is under File › Info › Properties (Windows) or File › Properties › Summary (Mac); without it, screen readers announce the file name. Set the language with every slide's text selected: Review › Language.
+2. **Run Check Accessibility** last before exporting (Accessibility › Check Accessibility; turn off "Show only issues on current slide"). It checks that alt text exists, not that it is any good, and flags some deliberate choices, such as a title kept across a run of slides. Treat it as a quick check, not a sign-off.
+3. **Export the PDF from PowerPoint** with the accessibility option: on Windows, File › Save As › PDF › Options › **Document structure tags for accessibility**; on Mac, File › Save As › PDF › **Best for electronic distribution and accessibility**. On a Mac this uploads the deck to a Microsoft service; check that your institution allows it.
+4. **Check the PDF:** tagged, language set, title shown, alt text on every figure, header cells on tables, a heading for each slide (Acrobat's accessibility checker covers these). List each equation's reading and fix any bad one in the equation itself ([E5](equations.md#e5)).
+5. **Remove " (Grouped Object)"** from the PDF's alt text. PowerPoint appends it to every grouped figure's description on each export. In Acrobat Pro, edit the figure's alternate text in the tags.
+6. **Never run Acrobat's Autotag on a PowerPoint export:** it discards PowerPoint's tags, including every equation's reading ([E6](equations.md#e6)).
+7. **If the .pptx itself is shared:** remove animations, comments, and speaker notes not meant for students, and give objects short meaningful names, since screen readers read both.
 
-**With the scripts.** `pdf_audit.py` lists the PDF's tags: language, headings, figures, and their alt text. PowerPoint also appends an object type to some alt text in the PDF (for example "(Grouped Object)"); a script to remove it is planned.
+**With the scripts.** `pdf_audit.py` lists the PDF's tags: language, headings, figures, and their alt text. A script to remove " (Grouped Object)" is planned.
 
 **With an AI assistant.**
 
 | Assistant | Instructor |
 |---|---|
-| Clears notes and labels; sets the document title; lists differences from the untouched copy for the instructor to settle | Exports the PDF from PowerPoint |
-| Checks the PDF's tags, language, alt text, and header cells; flags figures with no alt text | Fixes what it flags in the deck and exports again |
-| Builds the Word companion and its review list | Reviews the companion; posts both files |
+| Clears review notes and the labels it wrote into object names; sets the document title; lists differences from the untouched copy | Settles any differences; runs Check Accessibility and exports the PDF |
+| Checks the PDF's tags and alt text; removes " (Grouped Object)"; lists each equation's reading | Fixes anything flagged in the deck, including bad readings, and exports again if needed |
+| Builds the Word companion and its review list, if the course has one | Reviews the companion; posts the files |
+
+**Evidence:** our practice; " (Grouped Object)" and equation readings found by inspecting files (every export, October and November 2026); object names read aloud found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026).
 
 ## The Word companion
 
-Built last, from the finished deck, and posted beside the PDF: a text-only Word document designed for listening, with each figure as its description and equations as live Word equations. What goes in it, the formatting choices, and how to build it are in its own chapter, [The Word companion](word-companion.md).
+For a course that posts one, the companion is built last, from the finished deck: a text-only Word document designed for listening, with each figure as its description and equations as live Word equations. See [the Word companion](word-companion.md).
 
 ## After posting
 
-- **A fix goes into every output:** the deck, a fresh PDF export, and the Word companion.
-- **And back into the source,** if the deck was authored in Keynote or Google Slides, so it is not redone next year. Wording fixes and picture descriptions can usually be carried back by hand; groups, reading order, and decorative flags generally cannot, which is the cost of remediating in a .pptx exported from another program.
-- **Keep the posted copies,** so later fixes can be compared against what students received.
+- **A fix goes into every output:** the deck, a fresh PDF, and the Word companion if there is one.
+- **And back into the source,** if the deck was authored in Keynote, Google Slides, or Canva. Wording and descriptions can usually be carried back by hand; groups, reading order, and decorative flags generally can't.
+- **Keep the posted copies,** to compare later fixes against what students received.

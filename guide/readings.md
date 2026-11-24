@@ -6,8 +6,8 @@ How readings differ from the other materials in this guide:
 
 | | Slides | R Markdown worksheets | Readings |
 |---|---|---|---|
-| Who made the structure | The deck's author; alt text is often a file name or placeholder | Nobody: a knitted PDF has no tags | The publisher, often competently |
-| What to do with existing tags | Correct them in the deck | Autotag, then correct | **Keep them** |
+| Who made the structure | The deck's author; alt text is often a file name or placeholder | The knitted HTML has real structure; a knitted PDF has none | The publisher, often competently |
+| What to do with existing tags | Correct them in the deck | Check the HTML; for a posted PDF, Autotag, then correct | **Keep them** |
 | Figures | Slide objects, described from the rendered slides | Plots, described from the knitted HTML | Usually images at print resolution |
 | Text around a figure | The slide's text sets how much to say | The worksheet's prose | The paper already discusses every figure |
 
@@ -47,7 +47,7 @@ python3 pdf_audit.py --headings paper.pdf
 
 **Keep the publisher's tags.** If the tags are usable, don't run Acrobat's Autotag. On the article we remediated, the publisher's tagging was complete: headings, about 570 paragraphs, 9 tables with 102 header cells, and 23 figure tags. Autotag made it worse: it renumbered the headings so that sections and subsections dropped two levels, tagged the author's name as a heading, and tagged the title twice. Autotag is for a file with no tags at all; then the corrections in [R Markdown worksheets, stage 4](rmarkdown.md#4-remediate-the-knitted-pdf) apply.
 
-**Evidence:** our practice; Autotag's effect found by inspecting files (comparing the two files' tags; [Test results](../testing/README.md#found-by-inspecting-files)).
+**Evidence:** our practice; Autotag's effect found by inspecting files (comparing the two files' tags; [test results](../testing/README.md#found-by-inspecting-files)).
 
 ---
 
@@ -61,15 +61,15 @@ Journal figures are dense and small on the page. Look at each one at full resolu
 
 ## 3. Draft descriptions for approval
 
-The conventions in [Describing figures](describing-figures.md) apply, house style included. Three things are different for readings:
+The conventions in [figures](figures.md) apply, house style included. Three things are different for readings:
 
 - **Add what the prose leaves out.** The paper already says what each figure shows ("Figure 1 shows…"), so the description gives what a reader of the text alone would miss: the layout, the actual values, the panels the text skips.
-- **Describe paired figures in parallel.** Where two figures share a layout (the same chart for two countries, say), describe them in the same order, the second referring back to the first, as for a series of figures in a lecture ([F7](describing-figures.md#f7)).
+- **Describe paired figures in parallel.** Where two figures share a layout (the same chart for two countries, say), describe them in the same order, the second referring back to the first, as for a series of figures in a lecture ([F7](figures.md#f7)).
 - **Describe the figure, not the method.** A reading may use methods students haven't met yet. Teaching the method is the lecture's job; the description says what the figure shows.
 
 Where a figure lists items (the words in a word-frequency chart, say) and the text discusses only some of them, the description lists all of them: a sighted reader can see the rest.
 
-Show the instructor every description together, before anything is written into the file.
+Show the instructor every description together, before anything is written into the file. This differs from slides and worksheets, where the assistant writes into the file and the instructor reviews in place: a deck or an .Rmd is easy to edit again, but each edit to a publisher's PDF risks its existing tags, so the text is settled before the file is touched.
 
 **With an AI assistant.** The assistant reads each figure at full resolution alongside the paper's discussion of it and drafts the descriptions. The instructor approves every one.
 

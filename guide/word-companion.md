@@ -1,36 +1,40 @@
 # The Word companion
 
-A text-only Word document built from a remediated slide deck and posted beside its PDF. It reads like lecture notes: the slides' text in reading order, each figure replaced by its description, and equations kept as live Word equations. The PDF is made accessible for everyone; the companion is designed for listening. Students choose the format that works for them.
+For courses that choose to use one, a text-only Word document is built from a remediated slide deck and posted beside its PDF. It reads like lecture notes: the slides' text in reading order, each figure replaced by its description, and equations kept as live Word equations. Both the PDF and Word companion are made accessible for everyone, but the companion is designed with students who use a screen reader in mind. Students choose the format that works for them.
 
 ## Why a companion
 
-**What is written into a deck isn't always what is heard** ([P2](principles.md#p2)). In our testing, NVDA in PowerPoint skipped the descriptions on grouped figures, shapes, and equations, while in Word, equations could be read and explored piece by piece with a math add-on such as MathCAT ([Test results](../testing/README.md)).
+**What is written into a deck isn't always what is heard** ([P2](principles.md#p2)). In our testing, NVDA in PowerPoint skipped the descriptions on grouped figures, shapes, and equations, while in Word, equations could be read and explored piece by piece with a math add-on such as MathCAT ([test results](../testing/README.md)).
 
-A screen reader also handles a long Word document well: a listener can jump between headings, count the items in a list, and read a table with its headers. So the companion carries everything the deck says, in the form that reaches a listener most reliably.
+A screen reader also handles a long Word document well: a listener can jump between headings, count the items in a list, and read a table with its headers. So the companion carries everything the deck says, in a format that reaches a listener most reliably.
 
-**The companion is in addition to an accessible PDF, not instead of one.** Every file we post is made accessible, and each is designed for different readers. Under the federal rule, a separate accessible version is allowed only where the original can't be made accessible, so the PDF is remediated too ([What every posted file needs](pipeline.md#what-every-posted-file-needs)).
+**The companion is in addition to an accessible PDF, not instead of one.** In line with federal regulations, every posted document is made accessible ([what every posted file needs](pipeline.md#what-every-posted-file-needs)). Posting a Word companion alongside an accessible PDF better supports students who use a screen reader.
 
 **Evidence:** found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint); [NVDA with Word](../testing/README.md#nvda-with-word); October 2026).
 
-## What goes in it
+## What goes in the Word companion
 
-- Slide text in reading order, with decorative objects skipped, and content repeated from the previous slide dropped, so a build contributes only what it adds.
-- Each figure as its description, in place.
-- Equations as live Word equations, which a screen reader with a math add-on can read and step through ([E1](equations.md#e1)). A symbol or two inside a sentence becomes words, since Word announces the start of every equation ([E19](equations.md#e19)), and the pairing of a symbol with its name has to be in the text ([E20](equations.md#e20)).
-- Code marked where it begins and ends, with straight quotes, so it runs when pasted.
-- Tables as real tables, with a repeating header row.
+- Slide titles as Word headings, with section headings a level above them where the deck has sections, so a listener can move from slide to slide. Whether the headings carry slide numbers is a [formatting choice](#formatting-choices).
+- Slide text in reading order. Decorative objects, slide numbers, and hidden slides are left out, and content repeated from the previous slide is dropped, so a build contributes only what it adds. Speaker notes are left out too; a course may choose to include them ([speaker notes](house-style-template.md#speaker-notes-in-the-companion-document)).
+- Each figure as its description, in place, marked as a figure ("Figure." before it) so a listener can tell a description from slide text. The marker's wording is a house-style choice ([figures in the companion](house-style-template.md#figures-in-the-companion-document)).
+- Equations as live Word equations, which a screen reader with a math add-on can read and step through ([E3](equations.md#e3)). A symbol or two inside a sentence becomes words, since Word announces the start of every equation ([E17](equations.md#e17)), and the pairing of a symbol with its name has to be in the text ([E18](equations.md#e18)).
+- Code marked where it begins and ends ("Begin code block", "End code block"; the wording is a house-style choice, [code in the companion](house-style-template.md#code-in-the-companion-document)), with straight quotes within code, so it runs when pasted.
+- Tables as real tables. Where the slide's table has a header row, it is marked as a header row that repeats; empty spacer rows are left out. A merged cell's value is repeated in each row or column it spans, so every row reads complete on its own. A cell whose meaning is carried by color gets the word as well (higher, lower), because color is never the only signal ([F14](figures.md#f14)); the slide itself is unchanged. Word has no way to mark a header column, so a table's first-column headers are not announced as headers in the companion.
+- Numbered lists numbered as on the slide. A new list doesn't continue the previous list's numbering, which Word can otherwise do.
+- Space between blocks made with paragraph spacing, never with empty paragraphs, which NVDA announces as "blank" ([NVDA with Word](../testing/README.md#nvda-with-word), October 2026).
 - Narration on arrows, joined to the sentence it leads into.
 - A document title and a language, like every other posted file, so a screen reader announces the title rather than the file name and reads in the right voice. In Word, the title is under File › Info › Properties (Windows) or File › Properties › Summary (Mac); the language is under Review › Language › Set Proofing Language, with all the text selected. `pptx2notes.py` sets both.
 
 ## Formatting choices
 
-Beyond that list, the companion's format is a matter of house style. These are our course's preferences; [P7](principles.md#p7) explains why slide numbers and real bullets matter:
+Beyond that list, the companion's format is a matter of house style. These are our course's preferences; slide numbers and real bullets support peer communication and learning ([P7](principles.md#p7)).
 
-- every slide gets a numbered heading ("Slide 37:" plus its title, repeated titles included), matching the PDF's page numbers;
-- lists use real bullets, and numbered steps stay numbered;
-- R output that is a table becomes a real table;
-- no quote marks, and large numbers written so a screen reader doesn't voice their commas;
-- paragraph spacing in place of blank lines, which a screen reader announces as "blank".
+- Every slide gets a numbered heading ("Slide 37:" plus its title, repeated titles included), matching the PDF's page numbers.
+- Lists use real bullets, and numbered steps stay numbered.
+- R output that is a table becomes a real table.
+- No quote marks, colons in sentences turned into commas or dropped, and large numbers written so a screen reader doesn't voice their commas.
+- A label joined to the value or sentence it introduces (a percentage and what it counts, a hypothesis label and its hypothesis, a test and its result), where the slide puts them on separate lines; and a symbol joined to its meaning (n means sample size).
+- Short math, signs, and ranges written as words in the companion's text, tables included (beta sub 3, fewer than 5, 0.89 to 1.18; [short math and signs](house-style-template.md#short-math-and-signs-in-the-companions-text)).
 
 These are offered as settings, not rules: another course, or another listener, may choose differently. Our choices and their reasons are in the worked house style, [The companion document](house-style-example.md#the-companion-document); the questions to decide are in the template, [The companion document](house-style-template.md#the-companion-document).
 
@@ -38,18 +42,19 @@ These are offered as settings, not rules: another course, or another listener, m
 
 **By hand.** Copy the slide text into Word in reading order, replacing each figure with its description and retyping equations with Word's equation tool (Insert › Equation). Use Word's heading styles for slide titles, so a listener can move between them.
 
-**With the scripts.** `pptx2notes.py` builds the companion from the deck, with the formatting choices above as its default settings, and keeps a generated copy beside the instructor's edited one. It prints a review list (figures without descriptions, equations it rebuilt, anything else to check by hand) and every number and symbol it rewrote for listening, with where it was and what it became. It converts the remediation already in the deck; it does not do the remediation. See the [tools](../tools/README.md).
+**With the scripts.** `pptx2notes.py` builds the companion from the deck, with the formatting choices above as its default settings (except joining labels to their values and writing ranges and signs as words, done by hand for now; repeating merged cells and wording color-coded cells are also by hand for now), and keeps a generated copy beside the instructor's edited one. It prints a review list (figures without descriptions, equations it rebuilt, anything else to check by hand) and every number and symbol it rewrote for listening, with where it was and what it became. It converts the remediation already in the deck; it does not do the remediation. See the [tools](../tools/README.md).
 
 **With an AI assistant.**
 
 | Assistant | Instructor |
 |---|---|
-| Runs the converter; fixes what the review list flags; lists every number it rewrote | Reviews the companion; edits wording |
+| Runs the converter; fixes what the review list flags; does by hand what the converter doesn't yet; lists every number it rewrote | Reviews the companion; edits wording |
+| Without the converter, builds the companion from the list in [What goes in the Word companion](#what-goes-in-the-word-companion) and the house style | Checks headings, tables, and equations in Word |
 | Removes comments and tracked changes from the copy that will be posted | Posts it |
 
 ## Checking it
 
-- **Build it last,** from the finished deck, so it carries every fix ([Slides: Ship](slides.md#ship)).
+- **Build it last,** from the finished deck, so it carries every fix ([slides: Ship](slides.md#ship)).
 - **Listen to part of it** with a screen reader, especially the equations and any tables.
 - **Keep the generated copy and the edited copy apart.** Once the companion has been edited by hand, regenerating over it loses the edits; compare the two instead.
 - **After posting, a fix goes into every output:** the deck, a fresh PDF, and the companion ([After posting](slides.md#after-posting)).

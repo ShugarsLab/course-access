@@ -59,7 +59,7 @@ python3 pdf_audit.py --headings lecture.pdf
 
 ## pptx2notes.py: the companion document
 
-Screen readers handle a Word document, and especially its equations, far better than a slide deck. This converter writes a Word version of a deck that reads like lecture notes: slide text in reading order, each figure as its description, tables as real tables, and equations as live Word equations that a math-aware screen reader (for example NVDA with the MathCAT add-on) can read and step through. Every slide gets a numbered heading ("Slide 37: " and its title), so a listener can move from slide to slide and talk about the same slide as classmates.
+Screen readers handle a Word document, and especially its equations, far better than a slide deck. This converter writes a Word companion for a deck that reads like lecture notes: slide text in reading order, each figure as its description, tables as real tables, and equations as live Word equations that a math-aware screen reader (for example NVDA with the MathCAT add-on) can read and step through. Every slide gets a numbered heading ("Slide 37: " and its title), so a listener can move from slide to slide and talk about the same slide as classmates.
 
 ```
 python3 pptx2notes.py lecture.pptx
@@ -72,7 +72,7 @@ This writes `lecture.docx` beside the deck, and a copy as generated to `_snapsho
 
 ### Settings
 
-The converter's defaults are one course's preferences for the companion document, described in [The Word companion](../guide/word-companion.md#formatting-choices). Each can be changed or turned off:
+The converter's defaults are one course's preferences for the companion document, described in [the Word companion](../guide/word-companion.md#formatting-choices). Each can be changed or turned off:
 
 | Setting | Default |
 |---|---|

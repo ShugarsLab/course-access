@@ -2,7 +2,7 @@
 
 An orientation for instructors who have never used a screen reader. It explains what a screen reader does, what learning through one is like, and why the rest of this guide asks for what it does. The detailed findings from our own testing are in the chapters they affect, linked below.
 
-**Status:** draft. Most of this chapter is general background on how screen readers work, not our own testing.
+**Status:** draft. Most of this chapter is general background on how screen readers work; where it reports our own testing or published documentation, an Evidence line says so.
 
 ---
 
@@ -46,30 +46,62 @@ All of this means that properly structuring a document (for example, marking hea
 
 Few instructors have been trained to encode structure, and doing it perfectly by hand takes time. This is one reason why automated [tools](../tools/README.md) or support from an [AI assistant](../ai-assistant/README.md) can be so beneficial, **as long as those tools are instructor-led**. While structural decisions should be made by an instructor, automated tools can be better at implementing those decisions.
 
-
 ## What a listener can and can't get
 
-**Text** comes through, read as written, including punctuation. Depending on the screen reader's settings, parentheses, quote marks, and colons may be spoken aloud. In our testing, NVDA voiced all three in PowerPoint ([Describing figures](describing-figures.md#where-descriptions-are-read)).
+**Text** comes through, read as written, including punctuation. Depending on the screen reader's settings, parentheses, quote marks, and colons may be spoken aloud. In our testing, NVDA voiced all three in PowerPoint ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint)).
 
-**Pictures** come through only as the alt text attached to them. A chart with no description is silent, announced as "graphic," or announced by its file name. A student cannot learn from a poor description. The [figures chapter](describing-figures.md) goes into depth on writing alt text for educational content.
+**Pictures** come through only as the alt text attached to them. A chart with no description is silent, announced as "graphic," or announced by its file name. A student cannot learn from a poor description. The [figures chapter](figures.md) goes into depth on writing alt text for educational content.
 
 **Decoration** that has been marked decorative is skipped; decoration that hasn't is announced, often as "graphic" or by an internal name.
 
-**Math** is hard. An equation that is a picture is silent, and one typed as plain text loses its structure: where a fraction, a root, or a subscript starts and stops. Math made with the right tools can be read properly, and explored piece by piece, with a math add-on such as MathCAT for NVDA. Where that works, and where it doesn't, depends on the program: see [Where an equation reaches a listener](equations.md#where-an-equation-reaches-a-listener).
+**Math** is hard. An equation that is a picture is silent, and one typed as plain text loses its structure: where a fraction, a root, or a subscript starts and stops. Math made with the right tools can be read properly, and explored piece by piece, with a math add-on such as MathCAT for NVDA. Where that works, and where it doesn't, depends on the program: see [Math formats and where they are read](#math-formats-and-where-they-are-read), below.
 
 **Code** is mostly punctuation, and screen readers' default settings say little of it. Reading code means turning punctuation up, which makes everything else noisier.
 
-**Things that appear and disappear,** such as builds and animations, may be read all at once or not at all. A table revealed one cell at a time can give away its answers on the first slide ([Slides, stage 2](slides.md#2-plan)).
+**Things that appear and disappear,** such as builds and animations, may be read all at once or not at all. A table revealed one cell at a time can give away its answers on the first slide ([slides, stage 2](slides.md#2-plan)).
 
 ## The same file sounds different in different places
 
-What a listener hears depends on the file format, the program it is opened in, and the screen reader, not only on what was written. In our testing:
+What a listener hears depends on the file format, the program it is opened in, and the screen reader, not only on what was written. In our testing, NVDA in PowerPoint's Slide Show skipped descriptions written on grouped figures, shapes, and equations, and read the objects inside a group one by one instead, while a PDF exported from the same deck carried the descriptions. Equations differ most from one file to the next: see [What a listener gets in each file](#what-a-listener-gets-in-each-file), below. The details, with the software we used, are in [test results](../testing/README.md). This is why we post a text-only Word companion, designed for listening, beside a PDF that is accessible for everyone ([P2](principles.md#p2)).
 
-- In PowerPoint, NVDA skipped descriptions written on grouped figures, shapes, and equations, and read the objects inside a group one by one instead.
-- A PDF exported from PowerPoint carried the descriptions, and every equation got PowerPoint's own spoken reading; descriptions added to equations made them heard up to four times.
-- In Word, equations could be read and explored with a math add-on.
+## Math formats and where they are read
 
-The details, with the software we used, are in [Test results](../testing/README.md). This is why we post a text-only Word companion, designed for listening, beside a PDF that is accessible for everyone ([P2](principles.md#p2)).
+Equations can reach a listener in several forms, and the terms are easy to confuse. What matters is whether an equation arrives as **live math**, stored as math so that software knows its structure (where a fraction, a root, or a subscript starts and stops), or only as a picture or a string of words. A screen reader with math support can read live math and let the listener step through it; a picture is silent unless someone writes a reading for it, and a written reading is heard once, at speed. The [equations chapter](equations.md) says what to do in each case.
+
+### The formats
+
+| Term | What it is |
+|---|---|
+| Office Math | How PowerPoint and Word store equations made with their equation tool. Both use the same format, so an equation copies from one to the other as live math |
+| MathType | A commercial equation editor for Word and PowerPoint, with its own format. NVDA can read its equations |
+| LaTeX | A typesetting language widely used to write math (`\frac{a}{b}`). Writing in LaTeX doesn't make an equation accessible by itself: what matters is the form it ends up in, whether a picture, live math, or MathML |
+| MathML | The standard markup for math on the web, also used inside PDFs. Most software that reads math aloud works from MathML |
+| MathJax | Software that displays LaTeX math on web pages, including knitted R Markdown HTML, and adds hidden MathML for screen readers |
+| Tagged PDF | A PDF with a hidden structure (headings, figures, formulas, reading order) that screen readers use. An equation in a tagged PDF gets a formula tag, which can carry a written reading, MathML, or both |
+| PDF/UA | The accessibility standard for PDFs. Version 1 relies on written readings for formulas; version 2 requires MathML |
+| Alt text | Text attached to an object and read in its place. For an equation, a written reading such as "x squared" |
+| MathCAT | A free add-on for NVDA that reads math aloud from MathML or from Word's equations, lets the listener step through it, and can show it in braille |
+
+### What a listener gets in each file
+
+- **A .pptx, opened in PowerPoint:** not reliable. In Slide Show, NVDA read neither PowerPoint's equations nor alt text written on them. Normal (editing) view is untested, but NVDA's documentation doesn't list PowerPoint's own equations among those it reads as math (it lists MathType equations in PowerPoint).
+- **A PDF exported from PowerPoint:** PowerPoint's own reading of each equation, once, as long as no alt text is added ([equations, E4](equations.md#e4)).
+- **The Word companion:** live math, which the listener can hear and explore piece by piece with a math add-on such as MathCAT ([equations, E3](equations.md#e3)).
+- **Knitted R Markdown HTML:** display equations are read and can be explored (MathJax). Inline math is read as a separate item, which breaks up the sentence.
+- **Knitted R Markdown PDF:** display equations are missed until a reading is added, because automatic tagging marks them as figures. Some inline symbols are misread.
+
+**Evidence:** found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), [NVDA with Word](../testing/README.md#nvda-with-word), [VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), and [VoiceOver with Safari](../testing/README.md#voiceover-with-safari-on-knitted-html), October 2026); the PDFs' tags found by [inspecting files](../testing/README.md#found-by-inspecting-files).
+
+### MathML in PDFs
+
+*Checked November 2026; support is changing quickly.* A PDF can carry an equation as MathML, the math markup used on the web, and a screen reader with math support can then read it as math, as it does in Word.
+
+- **The standards.** PDF 2.0 can carry MathML in two ways: as MathML tags in the document's structure, or as a MathML file attached to each formula. PDF/UA-2 (2024) requires MathML for formulas; the older PDF/UA-1 relies on alternate text. WCAG requires neither. Many checkers still test only against PDF/UA-1, and some reportedly misjudge PDF/UA-2 math (Canvas Ally, for one).
+- **What writes it.** Word (all platforms) and PowerPoint for Windows export equations as MathML in PDF from February 2026, by a method the PDF Association notes is not yet standardized. In the PowerPoint PDFs we inspected (PowerPoint for Mac, October 2026), each formula tag carried PowerPoint's spoken reading as its alternate text and MathML in the tag's attributes. LaTeX's own tagging (LuaLaTeX with tagging turned on) writes MathML, but not yet for Beamer. A knitted R Markdown PDF made the usual way carries none.
+- **What reads it.** Viewers that pass MathML on: Firefox (from version 148) and Foxit read both forms; Adobe Reader reads MathML tags but not attached files; Chrome and macOS Preview don't. Screen readers: NVDA (2025 releases) with MathCAT, and JAWS with Firefox. VoiceOver doesn't read MathML in PDFs.
+- **What this means here.** Our PDF findings ([equations, E4](equations.md#e4)) were heard with VoiceOver in Preview, which reads the spoken reading, not the MathML. The same files with NVDA and MathCAT may do better; untested.
+
+**Evidence:** published documentation (the PDF Association, the LaTeX Project, NV Access, and MathCAT's documentation), checked November 2026; the PowerPoint PDFs' tags found by inspecting files.
 
 ## Learning through a screen reader
 
@@ -103,8 +135,8 @@ Two cautions:
 
 | A listener… | So… | See |
 |---|---|---|
-| Hears only what is written into the file | Every figure that carries meaning gets a description, written from what students see | [P10](principles.md#p10), [Describing figures](describing-figures.md) |
+| Hears only what is written into the file | Every figure that carries meaning gets a description, written from what students see | [P10](principles.md#p10), [figures](figures.md) |
 | Hears it serially | Lead with the point; describe what changed, not everything again | [P4](principles.md#p4), [P6](principles.md#p6) |
 | Skims by structure | Real headings, lists, and tables, with header rows marked | [P8](principles.md#p8) |
-| Gets different results in different formats | Check how each posted file is heard; offer a format designed for listening | [P2](principles.md#p2), [The Word companion](word-companion.md) |
-| Learns notation by ear | Name symbols and new terms before using them alone | [P9](principles.md#p9), [Equations](equations.md) |
+| Gets different results in different formats | Check how each posted file is heard; offer a format designed for listening | [P2](principles.md#p2), [the Word companion](word-companion.md) |
+| Learns notation by ear | Name symbols and new terms before using them alone | [P9](principles.md#p9), [equations](equations.md) |

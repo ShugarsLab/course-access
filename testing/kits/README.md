@@ -1,6 +1,6 @@
 # Test kits
 
-Small kits for checking how screen readers handle course materials, to run on your own setup. What we have found so far, with these kits and otherwise, is in [Test results](../README.md).
+Small kits for checking how screen readers handle course materials, to run on your own setup. What we have found so far, with these kits and otherwise, is in [test results](../README.md).
 
 ## Long files in RStudio (`rstudio-long-files/`)
 

@@ -1,160 +1,179 @@
-# Equations
+# Equations in teaching materials
 
-This chapter covers how to make the equations in lecture slides, and briefly in R Markdown documents, reach a student who uses a screen reader: where equations are read and where they are not, how to write a spoken reading, and what to do with equations that sit inside figures or sentences.
+This chapter provides guidance on how to make the equations in course materials reach a student who uses a screen reader. We derived most of these rules from one graduate-level quantitative methods course, and refined them each week from edits and from listening with a screen reader.
 
-Short version:
+We've aimed to keep this guidance general. Choices that are more subjective, such as the exact words for a symbol or sign, are kept in a separate house style. See the template, [house-style-template.md](house-style-template.md), and the worked example: [house-style-example.md](house-style-example.md).
 
-- **In PowerPoint itself, a screen reader may say nothing useful about an equation.** In our testing, NVDA read neither PowerPoint's equations nor the alt text written on them.
-- **Word reads equations well.** Native Word equations can be read and explored piece by piece with a math add-on. A text-only Word companion to each deck, with the equations kept as live equations, is the most reliable way to get equations to a listener.
-- **Don't add alt text to PowerPoint's own equations.** PowerPoint's tagged PDF already gives each equation its own spoken reading. Alt text added on top made a listener hear the same equation up to four times. Where PowerPoint's reading is wrong, fix the equation itself.
-- **Write a spoken reading where no native reading exists:** equations that exist only as pictures, equations in knitted R Markdown PDFs, and figure descriptions that quote an equation. Write it as you would say it aloud, with every symbol spelled out and no brackets.
-- **An equation that is part of a figure gets no reading of its own.** The figure's description covers it.
+This chapter serves as a detailed reference for an [AI assistant](../ai-assistant/README.md) to follow or for an instructor to look things up. The [principles](principles.md) (P2 and P9) provide more detail, and [how screen readers read course materials](screen-readers.md#math-formats-and-where-they-are-read) explains the math formats named here and how well each is supported today. The rules apply to [slides](slides.md) and [R Markdown worksheets](rmarkdown.md), but most of them are about slides, because PowerPoint's equations are the harder case. The table below says which rules apply where. Rules are numbered E1, E2, … so they can be referenced. *The numbering is provisional until the first formal release, while the order is still being reviewed; from then on, numbers won't change.*
 
-This chapter is the detailed reference. Most readers should start with the [principles](principles.md) (P2 and P9 cover equations) and come here when a question comes up. Rules are numbered E1, E2, … so they can be cited. *The numbering is provisional until the first formal release, while the order is still being reviewed; from then on, numbers won't change.* Rules from one course's practice are a starting point, not a standard. The instructor's own house style decides the details ([house-style-template.md](house-style-template.md)).
+## Learning from equations while using a screen reader
 
-### How to read each rule
+Equations are teaching material. Students are learning the notation as well as the result, so equations should be navigable when possible and notation should be progressively introduced (E10).
 
-Each rule gives the rule itself, the reason, and an **Evidence** line saying where it comes from, using the labels in [Where each rule comes from](README.md#where-each-rule-comes-from).
+**Live math first.** Wherever a format can store an equation as math (Office Math in PowerPoint and Word, MathJax in knitted HTML, MathML in a tagged PDF), keep it that way and let the screen reader's math support read it (E1). A written reading is the fallback, for the places math can't go.
 
-## Rule index
+### What to do with each kind of equation
+
+| Where the equation is | Live math or a written reading? | Rules |
+|---|---|---|
+| Made with PowerPoint's equation tool | Live math, with no alt text | E3 to E6 |
+| A picture of an equation, in any material | Convert to live math; a written reading only if conversion isn't possible | E2; E7 to E11 |
+| Part of a figure or a group on a slide | Covered by the figure's description | E12 to E14 |
+| A symbol or two inside a sentence on a slide | Ordinary text on the slide; words in the Word companion | E15 to E18 |
+| Quoted in a figure description, `fig.alt`, or narration | A written reading, because alt text can't hold math | E7 to E11 |
+| A display equation in R Markdown | Live math in the HTML; a written reading in the knitted PDF | E7 to E11; [R Markdown, step 4b](rmarkdown.md#4b-sort-what-autotag-called-a-figure) |
+| Inline math in R Markdown | Live math in the HTML; text in the knitted PDF, with misread symbols fixed | [R Markdown, step 4d](rmarkdown.md#4d-fix-inline-symbols-a-screen-reader-would-misread) |
+
+Where a written reading is needed, `tools/mathspeech.py` or an AI assistant can draft it, and the instructor reviews every one (E11). `mathspeech.py` also writes the Word companion's inline symbols as words (E17).
+
+## Rules for equations
+
+Each rule gives the rule itself, the reason, an example where one helps, any details or exceptions, and an **Evidence** line saying where it comes from, using the labels in [where each rule comes from](README.md#where-each-rule-comes-from). Each section opens by saying which materials it applies to.
+
+### Rule index
 
 | ID | Rule | Section |
 |---|---|---|
-| [E1](#e1) | Post a Word companion with live equations | Getting equations to a listener |
-| [E2](#e2) | Leave PowerPoint's own equations without alt text | Getting equations to a listener |
-| [E3](#e3) | Fix a bad reading in the equation itself | Getting equations to a listener |
-| [E4](#e4) | Review the readings after export | Getting equations to a listener |
-| [E5](#e5) | Never Autotag a PDF that PowerPoint has tagged | Getting equations to a listener |
-| [E6](#e6) | Read it aloud before saving it | Writing a spoken reading |
-| [E7](#e7) | Spell out every symbol and operation | Writing a spoken reading |
-| [E8](#e8) | Read fractions and roots by length | Writing a spoken reading |
-| [E9](#e9) | No brackets: say the quantity, and end the group with a comma | Writing a spoken reading |
-| [E10](#e10) | Say subscripts and powers, and always say accents | Writing a spoken reading |
-| [E11](#e11) | Say the case when both cases of a letter appear | Writing a spoken reading |
-| [E12](#e12) | Introduce notation in stages | Writing a spoken reading |
-| [E13](#e13) | Check every reading against the equation | Writing a spoken reading |
-| [E14](#e14) | An equation inside a group gets no reading of its own | Equations inside figures and groups |
-| [E15](#e15) | Leave annotated equations ungrouped | Equations inside figures and groups |
-| [E16](#e16) | Group, or rebuild, equations built from separate pieces | Equations inside figures and groups |
-| [E17](#e17) | Leave symbols in the sentence on the slide | Symbols inside sentences |
-| [E18](#e18) | Type the Greek letter, not a look-alike | Symbols inside sentences |
-| [E19](#e19) | In the Word companion, a lone symbol becomes words | The Word companion |
-| [E20](#e20) | Put the name-and-symbol pairing in the companion's text | The Word companion |
-| [E21](#e21) | Confirm that a checker counts equations | Tools and formats |
-| [E22](#e22) | Re-save Keynote exports in PowerPoint before remediating | Tools and formats |
-| [E23](#e23) | Convert pictures of equations to real equations | Tools and formats |
+| [E1](#e1) | Keep equations as live math | Live math first |
+| [E2](#e2) | Convert pictures of equations to live math | Live math first |
+| [E3](#e3) | Post a Word companion with live equations | Getting equations to a listener |
+| [E4](#e4) | Leave PowerPoint's own equations without alt text | Getting equations to a listener |
+| [E5](#e5) | Check PowerPoint's readings, and fix bad ones in the equation itself | Getting equations to a listener |
+| [E6](#e6) | Don't Autotag a PDF that already has usable tags | Getting equations to a listener |
+| [E7](#e7) | Read it aloud before saving it | Writing a spoken reading |
+| [E8](#e8) | Spell out every symbol and operation | Writing a spoken reading |
+| [E9](#e9) | Make the structure clear to a listener | Writing a spoken reading |
+| [E10](#e10) | Introduce notation in stages | Writing a spoken reading |
+| [E11](#e11) | Check every reading against the equation | Writing a spoken reading |
+| [E12](#e12) | An equation inside a group gets no reading of its own | Equations inside figures and groups |
+| [E13](#e13) | Leave annotations separate from equations | Equations inside figures and groups |
+| [E14](#e14) | Rebuild equations built from separate pieces | Equations inside figures and groups |
+| [E15](#e15) | Leave symbols in the sentence on the slide | Symbols inside sentences |
+| [E16](#e16) | Type the Greek letter, not a look-alike | Symbols inside sentences |
+| [E17](#e17) | In the Word companion, a lone symbol becomes words | The Word companion |
+| [E18](#e18) | Put the name-and-symbol pairing in the companion's text | The Word companion |
+| [E19](#e19) | Confirm that a checker counts equations | Tools and formats |
+| [E20](#e20) | Re-save Keynote exports in PowerPoint before remediating | Tools and formats |
 
 ---
 
-## Where an equation reaches a listener
+## Live math first
 
-What a listener hears depends on the file, so the rules below start from these findings.
+These rules apply to any material.
 
-### In PowerPoint: often nowhere
+<a id="e1"></a>
 
-PowerPoint stores an equation as live math plus a hidden picture of the same equation for programs that can't display the math. Neither carries a text alternative unless one is written. A screen reader can try to interpret the math, or fall back to the picture, which has no label.
+### E1. Keep equations as live math
 
-In our testing, **NVDA read neither the equation nor alt text written on it** in PowerPoint. NVDA's documented math support covers native equations in Word and equations made with MathType, not PowerPoint's own equations.
+**Keep every equation as live math wherever the format can carry it, and write a spoken reading only where it can't.** Live math is an equation stored as math rather than as a picture or as words: Office Math in PowerPoint and Word, MathJax in knitted HTML, MathML in a tagged PDF. A screen reader with math support, such as NVDA with MathCAT, reads it and lets the listener move through it piece by piece. A written reading is heard once, at speed, and can be wrong. Don't add a reading on top of live math: in PowerPoint's PDF, that made a listener hear the same equation up to four times (E4).
 
-**Evidence:** found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026). Other screen readers were not tested.
+**Details:**
 
-### In Word: yes, and explorable
+- **A written reading is needed only** for an equation quoted in a figure description, `fig.alt`, or narration (alt text can't hold math), for a display equation in a knitted R Markdown PDF (it has no math markup), and for a picture of an equation that can't be converted (E2).
+- **A symbol or two inside a sentence is the exception in the Word companion,** where it becomes words rather than live math (E17).
+- **A reading drafted by a script or an AI assistant is still a written reading:** `tools/mathspeech.py` drafts readings only for the cases above, and every one is reviewed (E11).
 
-Native Word equations are read by NVDA with a math add-on such as [MathCAT](https://github.com/NSoiffer/MathCAT), and the listener can move through an equation piece by piece (term, numerator, subscript) instead of hearing it once at speed. STEM accessibility specialists often provide math-heavy content in Word for this reason.
+**Evidence:** found in testing ([NVDA with Word](../testing/README.md#nvda-with-word) and [VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026); our practice.
 
-**Evidence:** found in testing ([NVDA with Word](../testing/README.md#nvda-with-word), October 2026).
+<a id="e2"></a>
 
-### In the PDF: read once, unless alt text is added
+### E2. Convert pictures of equations to live math
 
-A PDF exported from PowerPoint with accessibility tagging on gives every equation a formula tag that carries **PowerPoint's own spoken reading** and the math itself as MathML. It does this whether or not anyone wrote alt text.
+**Replace a picture of an equation with a live equation rather than describing it.** This includes screenshots of equations typeset in LaTeX, a common way to get well-set math onto a slide, as well as scanned handouts and other people's slides. A picture holds no math for a screen reader to read, and its alt text can only be a reading, heard once.
 
-- **Alt text on top of it repeats the equation.** When the equation also has authored alt text, PowerPoint adds a second tag holding the authored reading followed by PowerPoint's reading again. Listening to such a PDF, we heard one equation up to four times. An equation with no authored alt text was read once.
-- **PowerPoint's readings have defects of their own:** a function name spelled out letter by letter ("l o g sub e"), stray punctuation ("a. times b"), and "start equation mu" for a lone symbol in a sentence. These are fixed at the source (E3), not with alt text.
-- **Equations inside a described figure** still get their own formula tags, read after the figure's description. This can't be fixed from the slides.
-- **Acrobat's automatic readings can lose content.** On one deck, Acrobat read a long fraction as "numerator, 1 plus 1 plus 1 plus 3 … end numerator" and stopped: the denominator, the equals sign, and the result were missing. This matters for PDFs tagged by Acrobat rather than exported from PowerPoint, such as knitted R Markdown PDFs.
+**Details:**
 
-| Equation | Acrobat's automatic reading | Verdict |
-|---|---|---|
-| x ∈ S (a short expression) | "start equation element of" | awkward, no close |
-| = 1/6 | "equals 1 sixth" | correct |
-| (1 + 1 + 1 + 3 + 4 + 8 + 9 + 14) / 146 = 41 / 146 | "numerator, 1 plus 1 plus … 14 end numerator" | denominator and result lost |
+- **In PowerPoint, type the LaTeX into the equation tool.** PowerPoint's equation editor accepts LaTeX (Equation tab, LaTeX format), so the source behind a LaTeX screenshot can usually be pasted in and converted to a live equation.
+- **From Keynote,** equations written in LaTeX with Keynote's equation tool came through our exports to PowerPoint as live PowerPoint equations (re-save the export first, E20).
+- **For scans and PDFs,** math OCR tools such as MathPix can turn a page into editable math, which can then go into Word or PowerPoint.
+- **If a picture can't be converted,** write a reading for its alt text (E7 to E11).
 
-**Evidence:** found in testing ([VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026), and by inspecting the exported PDF's tags; Acrobat's readings found by [inspecting exported PDFs](../testing/README.md#found-by-inspecting-files).
+**Evidence:** our practice; PowerPoint's LaTeX input from published documentation (Microsoft).
 
 ---
 
 ## Getting equations to a listener
 
-<a id="e1"></a>
-
-### E1. Post a Word companion with live equations
-
-**Post a text-only Word companion for each deck alongside the PDF.** Each equation is copied into it as a live Word equation on its own line, which a listener can hear and explore with a math add-on. Word and PowerPoint use the same equation format, so nothing has to be retyped. The companion is built from the remediated slides (`tools/pptx2notes.py` does this automatically); see [The Word companion](word-companion.md).
-
-**Evidence:** found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint) and [NVDA with Word](../testing/README.md#nvda-with-word), October 2026); our practice.
-
-<a id="e2"></a>
-
-### E2. Leave PowerPoint's own equations without alt text
-
-**Equations made with PowerPoint's equation tool get no alt text.** We used to write a spoken reading as alt text for every standalone equation. After listening to the PDF, we stopped: PowerPoint already supplies a reading, and ours only repeated it. Remove alt text from equations carried over from older slides before exporting the PDF.
-
-This applies only to PowerPoint's own equations. Equations with no native reading still need one written (E6 to E13).
-
-**Evidence:** found in testing ([VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026); our practice since.
+These rules are for slides: decks made in PowerPoint, or brought into it. For R Markdown, see the table above.
 
 <a id="e3"></a>
 
-### E3. Fix a bad reading in the equation itself
+### E3. Post a Word companion with live equations
 
-Where PowerPoint's reading is wrong, change how the equation is built:
+**When a student uses a screen reader, post a text-only Word companion for each deck alongside the PDF, with each equation copied in as a live Word equation on its own line.** In our testing, NVDA in Slide Show read neither PowerPoint's own equations nor alt text written on them. It did read native Word equations with a math add-on such as [MathCAT](https://github.com/NSoiffer/MathCAT), and the listener could move through an equation piece by piece (term, numerator, subscript) instead of hearing it once at speed. STEM accessibility specialists often provide math-heavy content in Word for this reason.
 
-- Build a function name such as log with the Equation tab's Function structure, so it is read as a word, not letter by letter.
-- Set words inside an equation ("total effect") as normal text.
-- Type a lone symbol in a sentence as plain text rather than as a one-character equation (E17).
-- Check how letters were entered where a reading inserts stray punctuation.
+Word and PowerPoint use the same equation format, so nothing has to be retyped. The companion is built from the remediated slides (`tools/pptx2notes.py` does this automatically); see [the Word companion](word-companion.md).
 
-**Evidence:** found in testing ([VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026); our practice since.
+**Details:**
+
+- **This goes beyond what accessibility standards require.** WCAG doesn't ask for it: the accessible PDF, which every student gets, is the baseline (E4 to E6). The companion is a format designed for listening, for a course with a student who uses a screen reader, and isn't needed in every class.
+
+**Evidence:** found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint) and [NVDA with Word](../testing/README.md#nvda-with-word), October 2026); our practice.
 
 <a id="e4"></a>
 
-### E4. Review the readings after export
+### E4. Leave PowerPoint's own equations without alt text
 
-List each equation's reading from the exported PDF and read them through once. A script for this is planned for `tools/`; until then, a PDF checker that shows tag contents, or listening, does the job.
+**Equations made with PowerPoint's equation tool get no alt text.** A PDF exported from PowerPoint with accessibility tagging on gives every equation a formula tag that carries PowerPoint's own spoken reading, and the math as MathML ([MathML in PDFs](screen-readers.md#mathml-in-pdfs)), whether or not anyone wrote alt text. Alt text on top of it repeats the equation: PowerPoint adds a second tag holding the authored reading, followed by its own reading again. Listening to such a PDF, we heard one equation up to four times. An equation with no authored alt text was read once.
 
-PowerPoint writes equation letters in a special mathematical alphabet (a mathematical italic μ, not the ordinary Greek μ). Screen readers cover that alphabet less consistently, so listen for how such letters are read.
+**Details:**
 
-**Evidence:** our practice.
+- **Remove alt text carried over from older slides** before exporting the PDF. We used to write a reading as alt text for every standalone equation, and stopped after listening to the PDF.
+- **This applies only to PowerPoint's own equations.** Equations with no native reading still need one written (E7 to E11).
+- **We heard this with VoiceOver in Preview,** which reads the spoken reading, not the MathML. The LaTeX Project reports the same doubling with MathCAT in PDFs that carry both alt text and MathML, which supports the rule for other screen readers too.
+
+**Evidence:** found in testing ([VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026), and by inspecting the exported PDF's tags; our practice since. The doubling with MathCAT from published documentation (the LaTeX Project).
 
 <a id="e5"></a>
 
-### E5. Never Autotag a PDF that PowerPoint has tagged
+### E5. Check PowerPoint's readings, and fix bad ones in the equation itself
 
-Acrobat's automatic tagging discards PowerPoint's tags, including every equation's reading, and its own readings can drop part of an equation (see the table above). Run it only on a PDF that has no usable tags, such as a knitted R Markdown PDF, and then check its equations.
+**After exporting the PDF, read through each equation's reading, and where PowerPoint's reading is wrong, change how the equation is built, not its alt text.** With no alt text on PowerPoint's equations (E4), PowerPoint's own reading is the only one a PDF listener hears. It is written at export, so it can't be checked in PowerPoint itself, and it has defects of its own: a function name spelled out letter by letter ("l o g sub e"), and stray punctuation ("a. times b").
 
-**Evidence:** found by inspecting files (exported PDFs; [Test results](../testing/README.md#found-by-inspecting-files)).
+**Details:**
+
+- **List the readings from the PDF.** `tools/pdf_audit.py` shows the start of each one, and an option that lists them in full is planned. A PDF checker that shows tag contents, or listening, also works.
+- Build a function name such as log with the Equation tab's Function structure, so it is read as a word, not letter by letter.
+- Set words inside an equation ("total effect") as normal text.
+- Check how letters were entered where a reading inserts stray punctuation.
+- **Check letters in PowerPoint's mathematical alphabet.** PowerPoint writes equation letters in a special mathematical alphabet (a mathematical italic μ, not the ordinary Greek μ), which screen readers cover less consistently.
+
+**Evidence:** found in testing ([VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026); our practice since.
+
+<a id="e6"></a>
+
+### E6. Don't Autotag a PDF that already has usable tags
+
+**Do not run Acrobat's automatic tagging (Autotag) on a PDF that has usable tags.** Autotag discards PowerPoint's tags, including every equation's reading, and its own readings can drop part of an equation. On one deck it read a long fraction as "numerator, 1 plus 1 plus 1 plus 3 … end numerator" and stopped: the denominator, the equals sign, and the result were missing.
+
+**Details:**
+
+- **A knitted R Markdown PDF has no usable tags,** so it is Autotagged; check its equations afterwards ([R Markdown, step 4](rmarkdown.md#4-remediate-the-knitted-pdf)).
+- **A publisher's tagged article** is another case for leaving tags alone: on one well-tagged article, Autotag dropped the sections two heading levels, made the author's name a heading, and tagged the title twice ([readings, step 1](readings.md#1-audit-the-existing-tags)).
+
+**Evidence:** found by inspecting files (exported PDFs, Acrobat's readings, and a publisher's article; [test results](../testing/README.md#found-by-inspecting-files)).
 
 ---
 
 ## Writing a spoken reading
 
-Write a reading where an equation has no native reading: an equation that exists only as a picture, an equation in a knitted R Markdown PDF (automatic tagging marks these as figures with no reading), and any figure description or narration that quotes an equation. The rules also help when judging PowerPoint's own readings.
+These rules apply only where live math isn't possible (E1): an equation quoted in a figure description, `fig.alt`, or narration; a display equation in a knitted R Markdown PDF; and a picture of an equation that can't be converted (E2). Written readings also help when judging PowerPoint's own readings.
 
-The text is read out exactly as written. A screen reader does not interpret it as math, so it has to be in spoken form already. Readings are student-facing text like any other, so the course's [house style](house-style-template.md) applies to them too (spelling, preferred terms, quote marks).
-
-<a id="e6"></a>
-
-### E6. Read it aloud before saving it
-
-Write the equation the way the instructor would say it in class, then read the text aloud. If it would confuse someone hearing it once, rewrite it.
-
-**Evidence:** our practice.
+A text version of an equation is read out exactly as written, so it has to be in spoken form already. Readings are student-facing text, so the course's [house style](house-style-template.md) applies to them too (spelling, preferred terms, quote marks).
 
 <a id="e7"></a>
 
-### E7. Spell out every symbol and operation
+### E7. Read it aloud before saving it
 
-Never leave a glyph for the screen reader to interpret. Whether a screen reader announces a symbol depends on the program and its punctuation settings, so words are the safe choice.
+**Write the equation the way the instructor would say it in class, then check it as a listener would hear it: once, in order, with no way to look back.** If it would confuse someone hearing it that way, rewrite it. Reading it aloud is the simplest check.
+
+**Evidence:** our practice.
+
+<a id="e8"></a>
+
+### E8. Spell out every symbol and operation
+
+**Never leave a glyph for the screen reader to interpret.** Whether a screen reader announces a symbol depends on the program and its punctuation settings, so words are the safe choice. For example:
 
 | Instead of | Write |
 |---|---|
@@ -168,76 +187,54 @@ Never leave a glyph for the screen reader to interpret. Whether a screen reader 
 | % | percent |
 | P(A) = .31 | the probability of A is 0.31 (a leading decimal point can be dropped, and function parentheses aren't read) |
 
-The same applies to numbers quoted in figure descriptions: "r equals negative 0.7," "31 percent" ([F22](describing-figures.md#f22)).
+The exact words are a house-style choice ([symbols, signs, and numbers](house-style-template.md#symbols-signs-and-numbers)); what this rule requires is that every symbol becomes words. Numbers and symbols elsewhere in a figure description, outside a quoted equation, follow the house style.
 
 **Evidence:** our practice; the punctuation problems were found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026: parentheses, quote marks, and colons were voiced, and a superscript 2 was not read as "squared").
 
-<a id="e8"></a>
+<a id="e9"></a>
 
-### E8. Read fractions and roots by length
+### E9. Make the structure clear to a listener
 
-- **Short:** read it as a division. "sigma divided by the square root of n."
-- **Long or nested:** "a fraction where the numerator is … and the denominator is …." This marks where the fraction starts and stops without a closing phrase.
+**Say where each part of the equation starts and stops, so a listener hearing it once can follow it.** A sighted reader sees a fraction bar, a bracket, a subscript, or an accent at a glance; a listener only gets it if the reading says it. How to say each one is a house-style choice ([reading structure aloud](house-style-template.md#reading-structure-aloud)). Some examples, from our house style:
 
 > Z = ((μ̄ − μ)√n) / σ
 >
 > "Z equals a fraction where the numerator is the quantity mu bar minus mu, times the square root of n, and the denominator is sigma."
+>
+> (vᵢ − μ)² → "the quantity v sub i minus mu, squared," which keeps it distinct from vᵢ − μ², "v sub i minus mu squared"
 
-Say "end of the square root" only when nothing else shows where the root stops, as when a root over several terms is followed by more of the expression. Closing every fraction and root this way was too wordy.
+**Details:** whatever the style, three things are always said, because leaving them out changes the meaning.
 
-**Evidence:** our practice.
+- **Every boundary that matters:** where a fraction, root, or group starts, and where it ends if more of the equation follows. Reading brackets aloud ("left paren … right paren") does this badly; a lead-in word ("the quantity," "a fraction where") and a closing comma do it well. Spoken math styles such as ClearSpeak use the same principle (Frankel, L., Brownstein, B., Soiffer, N., & Hansen, E. G. (2016). *Development and initial evaluation of the ClearSpeak style for automated speaking of algebra* (ETS Research Report No. RR-16-23). [doi:10.1002/ets2.12103](https://doi.org/10.1002/ets2.12103)).
+- **Every subscript, power, and accent.** In a course where μ̄ is the sample mean and μ the population mean, a reading that drops the bar says the wrong thing.
+- **The case, where capital and lowercase forms of the same letter appear together,** every time: "capital N samples of lowercase n observations." Whether to state a letter's case on its first few mentions when only one case appears is house style too ([letter case](house-style-template.md#letter-case)).
 
-<a id="e9"></a>
-
-### E9. No brackets: say the quantity, and end the group with a comma
-
-Parentheses read badly ("left paren … right paren"). Introduce a group with "the quantity" and end it with a comma:
-
-> (vᵢ − μ)² → "the quantity v sub i minus mu, squared"
-
-This still distinguishes it from vᵢ − μ² ("v sub i minus mu squared"). Leave out "the quantity" when the group already opens with its own lead-in word, such as "the sum of" or "a fraction where."
-
-Spoken math styles that use explicit lead-in and closing words, such as ClearSpeak, follow the same principle (Frankel, L., Brownstein, B., Soiffer, N., & Hansen, E. G. (2016). *Development and initial evaluation of the ClearSpeak style for automated speaking of algebra* (ETS Research Report No. RR-16-23). [doi:10.1002/ets2.12103](https://doi.org/10.1002/ets2.12103)).
-
-**Evidence:** our practice; adopted after reviewing a full week's readings written this way.
+**Evidence:** our practice. The bracket style was adopted after reviewing a full week's readings written this way; the accent problem was found in review, where an automatic reader had been dropping bars and hats, so the sample mean was read as the population mean.
 
 <a id="e10"></a>
 
-### E10. Say subscripts and powers, and always say accents
+### E10. Introduce notation in stages
 
-- Subscripts: "v sub i," "beta sub 1."
-- Powers: "squared," "cubed," "to the power k."
-- **Accents change the meaning, so always say them:** "mu bar," "y hat," "x tilde." In a course where μ̄ is the sample mean and μ the population mean, a reading that drops the bar says the wrong thing.
+**Pair a symbol with its name a few times before using it alone.** A sighted student sees a symbol and its definition together on the slide. A listener needs the pairing spoken, and then needs to learn the symbol, not to be reminded of it forever.
 
-**Evidence:** our practice. We found the accent problem in review: an automatic reader had been dropping bars and hats, so the sample mean was read as the population mean.
-
-<a id="e11"></a>
-
-### E11. Say the case when both cases of a letter appear
-
-Where capital and lowercase forms of the same letter appear together, say which is which every time: "capital N samples of lowercase n observations." Where context keeps them apart, leave it alone.
-
-**Evidence:** our practice. Open: whether to state the case on the first few mentions of common notation (Pearson's r, mu) even when only one case appears.
-
-<a id="e12"></a>
-
-### E12. Introduce notation in stages
-
-A sighted student sees a symbol and its definition together on the slide. A listener needs the pairing spoken, and then needs to learn the symbol, not to be reminded of it forever.
-
-1. **Name only,** until the slides introduce the symbol: "the denominator is the standard error."
+1. **Name only,** until the slides or worksheet introduce the symbol: "the denominator is the standard error."
 2. **Name and symbol together** at the introduction and for the next two or three *spoken* mentions: "the standard error, SE."
 3. **Symbol alone** after that: "SE."
 
-Count what is heard: a repeated slide marked decorative doesn't count; visible slide text that pairs the two does. Pair them again after a long stretch with no spoken mention, and at the first mention in each new deck. Use the same name for a symbol everywhere: equation readings, figure descriptions, and any narration written for the listener.
+**Details:**
 
-**Evidence:** inferred from edits, then confirmed. The figures chapter applies the same rule to descriptions ([F21](describing-figures.md#f21)).
+- Count what is heard: a repeated slide marked decorative doesn't count; visible slide text that pairs the two does.
+- Pair them again after a long stretch with no spoken mention, and at the first mention in each new lecture or worksheet.
+- Use the same name for a symbol everywhere: equation readings, figure descriptions, and any narration written for the listener.
+- The figures chapter applies the same rule to descriptions ([F16](figures.md#f16)).
 
-<a id="e13"></a>
+**Evidence:** inferred from edits, then confirmed.
 
-### E13. Check every reading against the equation
+<a id="e11"></a>
 
-This applies to readings carried over from earlier materials and to readings drafted automatically: `tools/mathspeech.py` drafts readings from PowerPoint equations following the rules above, for figure descriptions that quote an equation and for checking PowerPoint's own readings. The instructor reviews every one.
+### E11. Check every reading against the equation
+
+**Check every reading against the equation it reads, including readings carried over from earlier materials and readings drafted automatically.** `tools/mathspeech.py` turns short inline symbols into words for the Word companion (E17), and its readings of PowerPoint equations can serve as drafts for figure descriptions that quote an equation. The instructor reviews every one.
 
 Look for a literal "/", a digit right after ")" or a letter with no "squared" or "to the" before it, and any untranslated symbol. Then compare the reading against the equation itself. A reading that sounds smooth but puts the end of a root or fraction in the wrong place is worse than an awkward one that is correct.
 
@@ -247,36 +244,45 @@ Look for a literal "/", a digit right after ")" or a letter with no "squared" or
 
 ## Equations inside figures and groups
 
-<a id="e14"></a>
+These rules are for slides. In R Markdown, an equation drawn inside a plot is part of the plot, and its `fig.alt` covers it.
 
-### E14. An equation inside a group gets no reading of its own
+<a id="e12"></a>
 
-When an equation is part of something larger, the larger thing's description carries it:
+### E12. An equation inside a group gets no reading of its own
+
+**When an equation is part of something larger, the larger thing's description carries it.** This covers:
 
 - symbols labeling parts of a chart (μ on one line, μ̄ on another);
-- an equation built by hand from several pieces and grouped (E16);
+- an equation built by hand from several pieces and grouped (E14);
 - a group that contains math, which PowerPoint stores as a single equation object.
 
 Describe the group like any other figure, and use the equation's spoken reading as raw material. Readings on the pieces as well would make the listener hear the same math twice.
 
-**Evidence:** our practice. In PowerPoint, NVDA read neither group alt text nor the pieces' equation text (found in testing, [NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026), so in practice the description reaches the listener through the Word companion and the PDF. In the PDF, the equations inside a group are also read after the description (found in testing, VoiceOver with Preview, October 2026); this can't be prevented from the slides.
+**Details:**
 
-<a id="e15"></a>
+- **In the PDF, the equations inside a group are still read after the description.** This can't be prevented from the slides (see *Untested or open*).
 
-### E15. Leave annotated equations ungrouped
+**Evidence:** our practice. In PowerPoint's Slide Show, NVDA read neither group alt text nor the pieces' equation text (found in testing, [NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026), so in practice the description reaches the listener through the Word companion and the PDF. The repeat in the PDF was found in testing ([VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026).
 
-An equation with labels and arrows pointing at its terms ("this is the intercept") is **not** grouped. The equation stays a live equation, read by PowerPoint's own reading in the PDF and as math in the Word companion. The labels stay readable text, and the arrows can carry short narration that leads into the label they point at ([F24](describing-figures.md#f24)).
+<a id="e13"></a>
+
+### E13. Leave annotations separate from equations
+
+**Don't group an equation with the labels and arrows that point at its terms** ("this is the intercept"). The equation stays a live equation, read by PowerPoint's own reading in the PDF and as math in the Word companion. The labels stay readable text, and the arrows can carry short narration that leads into the label they point at ([F18](figures.md#f18)).
 
 **Evidence:** our practice.
 
-<a id="e16"></a>
+<a id="e14"></a>
 
-### E16. Group, or rebuild, equations built from separate pieces
+### E14. Rebuild equations built from separate pieces
 
-Some equations are assembled from separate objects: a fraction bar drawn as a line with text boxes above and below it, or pieces placed side by side so that parts can be colored differently. A screen reader meets these as scattered fragments, such as a dangling "=" or a numerator with no denominator.
+**Rebuild an equation built from separate objects as one live equation.** Some equations are assembled from separate objects: a fraction bar drawn as a line with text boxes above and below it, or pieces placed side by side so that parts can be colored differently. A screen reader meets these as scattered fragments, such as a dangling "=" or a numerator with no denominator.
 
-- **Group the pieces** and describe the group as one equation.
-- Where possible, **rebuild it as one live equation**, keeping any colors. It then reads as math in the Word companion. `tools/pptx2notes.py` rebuilds two common hand-built shapes automatically (a drawn fraction, and rows of equations with small pictures in the gaps) and lists each one for checking.
+**Details:**
+
+- **A rebuilt equation keeps any colors,** and reads as math in the Word companion.
+- **If it can't be rebuilt,** group the pieces and describe the group as one equation (E12).
+- `tools/pptx2notes.py` rebuilds two common hand-built shapes automatically (a drawn fraction, and rows of equations with small pictures in the gaps) and lists each one for checking.
 
 **Evidence:** our practice.
 
@@ -284,21 +290,29 @@ Some equations are assembled from separate objects: a fraction bar drawn as a li
 
 ## Symbols inside sentences
 
-A sentence such as "If μ̄ is more than 2 SE from μ, reject the null" can't carry alt text for its symbols. Alt text belongs to a whole object, and a reading on the text box would replace the whole sentence.
+These rules are for slides; for inline math in R Markdown, see the table above. A sentence such as "If μ̄ is more than 2 SE from μ, reject the null" can't carry alt text for its symbols. Alt text belongs to a whole object, and a reading on the text box would replace the whole sentence.
 
-<a id="e17"></a>
+<a id="e15"></a>
 
-### E17. Leave symbols in the sentence on the slide
+### E15. Leave symbols in the sentence on the slide
 
-In the slides, leave the symbols in the sentence. In our testing NVDA read Greek letters typed as ordinary text correctly, so "alpha (α)" on first use is not needed for the screen reader's sake. (It may still be good teaching; see E12.)
+**In the slides, leave the symbols in the sentence.** In our testing NVDA read Greek letters typed as ordinary text correctly, so "alpha (α)" on first use is not needed for the screen reader's sake. (It may still be good teaching; see E10.)
 
-**Evidence:** found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026).
+**Details:**
 
-<a id="e18"></a>
+- **Type a lone symbol as plain text, not as a one-character equation.** In PowerPoint's PDF, a one-character equation is announced as "start equation mu" in the middle of the sentence.
 
-### E18. Type the Greek letter, not a look-alike
+**Evidence:** found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026); the one-character equation in the PDF found in testing ([VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026).
 
-A mu typed on a Mac with Option-M is the micro sign, which NVDA's symbol list reads as "micro." Use the Greek letter μ, for example from the Symbol menu or an equation.
+<a id="e16"></a>
+
+### E16. Type the Greek letter, not a look-alike
+
+**Use the Greek letter μ, not the micro sign that looks like it.** A mu typed on a Mac with Option-M is the micro sign, which NVDA's symbol list reads as "micro." Type the Greek letter from the Symbol menu or an equation instead.
+
+**Details:**
+
+- **The same look-alike turns up in knitted PDFs,** where `\mu` comes through as the micro sign ([R Markdown, step 4d](rmarkdown.md#4d-fix-inline-symbols-a-screen-reader-would-misread)).
 
 **Evidence:** published documentation (NVDA's symbol list); not yet checked by ear.
 
@@ -306,21 +320,25 @@ A mu typed on a Mac with Option-M is the micro sign, which NVDA's symbol list re
 
 ## The Word companion
 
-The companion document carries the equations themselves, not their readings. Standalone equations are live Word equations on their own line, which the listener hears through the math add-on and can explore. A group of pure equation pieces becomes one live equation; a group with words or drawn parts stays a figure description.
+These rules are for slides, in a course that posts a Word companion (E3): the companion is built from a deck. It carries the equations themselves, not their readings. Standalone equations are live Word equations on their own line, which the listener hears through the math add-on and can explore. A group of pure equation pieces becomes one live equation; a group with words or drawn parts stays a figure description.
 
-<a id="e19"></a>
+<a id="e17"></a>
 
-### E19. In the Word companion, a lone symbol becomes words
+### E17. In the Word companion, a lone symbol becomes words
 
-A symbol or two inside a sentence (mu, beta sub 1, alpha = 0.05) becomes words in the companion. Word stores even one symbol as an equation and announces "begin equation" each time, which helps for a full equation and gets in the way for a single letter. Full equations stay live math.
+**In the Word companion, a symbol or two inside a sentence (mu, beta sub 1, alpha = 0.05) becomes words.** Word announces "begin equation" before each equation. For a full equation that helps: it tells the listener they can step into the equation with the math add-on. A symbol or two has nothing to explore, so there the announcement only interrupts the sentence. Full equations stay live math.
+
+**Details:**
+
+- **`tools/mathspeech.py` writes these words** for a short symbol with no structure (μ, β₁), and nothing longer; full equations are left as live math for the screen reader's math support.
 
 **Evidence:** found in testing ([NVDA with Word](../testing/README.md#nvda-with-word), October 2026).
 
-<a id="e20"></a>
+<a id="e18"></a>
 
-### E20. Put the name-and-symbol pairing in the companion's text
+### E18. Put the name-and-symbol pairing in the companion's text
 
-Readings written as alt text don't reach the companion, so the pairing from E12 has to be in the companion's text (slide text, a symbol key such as "n means sample size", or a figure description) before the first equation that uses the symbol alone.
+**Put the name-and-symbol pairing from E10 in the companion's text before the first equation that uses the symbol alone:** in slide text, a symbol key ("n means sample size"), or a figure description. Readings written as alt text don't reach the companion.
 
 **Evidence:** our practice; found in testing ([NVDA with Word](../testing/README.md#nvda-with-word), October 2026).
 
@@ -328,44 +346,36 @@ Readings written as alt text don't reach the companion, so the pairing from E12 
 
 ## Tools and formats
 
-<a id="e21"></a>
+These rules are for slides.
 
-### E21. Confirm that a checker counts equations
+<a id="e19"></a>
 
-Many automated checkers never look at PowerPoint equations. The equation sits inside an "alternate content" wrapper that common software libraries skip, so a checker can report every object as handled while ignoring every equation. When auditing a deck, confirm the checker counts equations. `tools/` includes one that does.
+### E19. Confirm that a checker counts equations
+
+**When auditing a deck, confirm that the checker counts equations.** Many automated checkers never look at PowerPoint equations. The equation sits inside an "alternate content" wrapper that common software libraries skip, so a checker can report every object as handled while ignoring every equation. A script that counts them is planned for `tools/`.
 
 **Evidence:** our practice; found by inspecting files (our own decks).
 
-<a id="e22"></a>
+<a id="e20"></a>
 
-### E22. Re-save Keynote exports in PowerPoint before remediating
+### E20. Re-save Keynote exports in PowerPoint before remediating
 
-Decks written in Keynote and exported to PowerPoint can carry equations in a form some tools cannot see until the file has been opened and re-saved in PowerPoint. A hat or bar can also come through drawn far above its letter. Re-save the export in PowerPoint before remediating, and check equations there rather than in other viewers.
-
-**Evidence:** our practice.
-
-<a id="e23"></a>
-
-### E23. Convert pictures of equations to real equations
-
-Scanned handouts, screenshots, and other people's slides may hold equations only as images. Convert them to real equations rather than describing them: math OCR tools such as MathPix can turn a PDF into editable math, which can then go into Word.
+**Re-save a deck exported from Keynote in PowerPoint before remediating, and check its equations there rather than in other viewers.** Keynote exports can carry equations in a form some tools cannot see until the file has been opened and re-saved in PowerPoint. A hat or bar can also come through drawn far above its letter.
 
 **Evidence:** our practice.
-
-### R Markdown
-
-How equations come through in knitted HTML and PDF, and how to fix them, is in [R Markdown worksheets](rmarkdown.md): [the HTML](rmarkdown.md#3-check-the-knitted-html) and [inline symbols in the PDF](rmarkdown.md#4d-fix-inline-symbols-a-screen-reader-would-misread). Display equations in a knitted PDF need written readings (E6 to E13).
 
 ---
 
 ## Untested or open
 
-- **PowerPoint's PDF with other screen readers.** Settled for VoiceOver with Preview: no alt text on PowerPoint equations (E2). How NVDA or JAWS read the same PDF's formula tags is untested.
+- **PowerPoint's PDF with other screen readers.** Settled for VoiceOver with Preview: no alt text on PowerPoint equations (E4). NVDA with MathCAT, in Acrobat or Firefox, may read the PDF's MathML instead of PowerPoint's spoken reading, and could do better than what we heard ([MathML in PDFs](screen-readers.md#mathml-in-pdfs)); untested.
 - **Equations inside described figures** are read again after the description in the PDF. Whether to accept that or work around it (for example, flattening the figure to a picture) is open.
 - **Where an automatic draft can be trusted.** We treat one-symbol and flat equations (μ = 190) as safe to draft automatically and anything nested as needing a careful check. That line is a judgment, not a tested threshold.
+- **PowerPoint's Normal view.** NVDA was tested in Slide Show only. Whether it reads PowerPoint's own equations, or their alt text, while a deck is open for editing is untested; NVDA's documentation suggests it doesn't read them as math.
 - **Other screen readers.** Slides and Word were tested with NVDA; the PDF and R Markdown HTML with VoiceOver. JAWS was not tested.
 - **R Markdown HTML equations with NVDA,** and whether inline math stays within the sentence when read straight through; the inline-symbol fix for knitted PDFs has not been heard by a screen reader.
-- **Explaining what a symbol means.** A reading says "mu," not "mu, the population mean." Where meanings belong (the reading, the slide text, or a first-mention convention) is partly answered by E12 and not settled.
+- **LaTeX sources (.tex, Beamer).** LaTeX's own tagging can write MathML into the PDF, which would make written readings unnecessary for knitted or LaTeX PDFs, but not yet from Beamer, and we haven't built or tested that route; see [Beamer](beamer.md).
+- **Explaining what a symbol means.** A reading says "mu," not "mu, the population mean." Where meanings belong (the reading, the slide text, or a first-mention convention) is partly answered by E10 and [F15](figures.md#f15), and not settled.
 
 ## Retired IDs
 

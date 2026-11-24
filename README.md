@@ -4,13 +4,13 @@
 
 This repository aims to help instructors make their content more accessible. We focus specifically on making quantitative content—including equations, figures, and code—accessible to students using a screen reader. However, the included guidance and tools are developed more broadly for instructors working to meet the federal accessibility requirements for course materials at public colleges and universities (WCAG 2.1 Level A and AA, under the ADA Title II rule). Support for specific elements of WCAG is tracked in [WCAG coverage](guide/wcag-coverage.md).
 
-This repository is designed to enable three possible implementation approaches:
+We expect most instructors to do this work with the support of an [AI assistant](ai-assistant/README.md), though using one isn't required. The guide and the scripts can be used by a person or handed to an AI assistant. The work can be done in three ways:
 
-- **By hand.** Everything in the [guide](guide/README.md) can be done manually, with no technical background: slides in PowerPoint and Word, and PDFs in Adobe Acrobat Pro. Materials for working with R and RStudio are also included.
+- **With an AI assistant.** An assistant can work through the pipeline with you: drafting figure descriptions and equation readings in the course's house style, checking materials against the guide's rules, and, if it can work on the files themselves, making the changes (grouping, reading order, tables, the Word companion) and writing its findings into the slides' speaker notes for you to answer. This is how we remediated our own course. Prompts for any AI chat tool are in [working with an AI assistant](ai-assistant/README.md); a Claude plugin and a custom GPT are planned for the first release. Either way, the instructor makes the teaching decisions and reviews everything the assistant writes.
 
 - **With scripts.** The [tools](tools/README.md) speed up parts that are tedious to manually check or implement. Scripts can be run by anyone with Python 3.10 or later.
 
-- **With an AI assistant.** Any AI tool that can read images can draft and check text, starting with figure descriptions, using the prompts in [Working with an AI assistant](ai-assistant/README.md). An assistant that can work on the files themselves can also carry out changes such as grouping and reading order, checked with the [tools](tools/README.md). Either way, the instructor makes the teaching decisions and reviews everything the assistant writes.
+- **By hand.** Everything in the [guide](guide/README.md) can be done manually, with no technical background: slides in PowerPoint and Word, and PDFs in Adobe Acrobat Pro. Materials for working with R and RStudio are also included.
 
 ## Making learning accessible
 
@@ -30,19 +30,19 @@ These are four of the [principles](guide/principles.md) behind the guide; each p
 
 ## What existing tools miss
 
-We developed this pipeline in part because existing accessibility tools failed to adequately identify and address the needs of students who use a screen reader:
+We build on existing tools wherever we can: the accessibility features and checkers in PowerPoint and Word, the checkers in learning management systems (Canvas Ally, for example), Acrobat Pro's tagging, MathCAT for reading math with NVDA, and MathJax in knitted HTML. The guide points to newer routes where they may help, such as LaTeX's own tagging, Quarto, and maidr for explorable plots. Our work starts where these tools stop. Checkers measure whether something is present, not whether it teaches, and in our experience they missed the needs of students who use a screen reader in these ways:
 
 - **A filled-in alt-text field is not a description.** Many accessibility checkers count "image.jpg" as completed alt text. [`alt_audit.py`](tools/README.md#alt-text-audit) sorts real descriptions from file names and placeholder text.
 
-- **Checkers often miss equations.** Many automated checkers never look at PowerPoint's equations, so a deck can pass every check with none of its equations checked. See [Equations](guide/equations.md), especially [E2](guide/equations.md#e2) and [E21](guide/equations.md#e21).
+- **Checkers often miss equations.** Many automated checkers never look at PowerPoint's equations, so a deck can pass every check with none of its equations checked. See [equations](guide/equations.md), especially [E4](guide/equations.md#e4) and [E19](guide/equations.md#e19).
 
 - **Hidden is not silent.** A table revealed one cell at a time, by covering cells with shapes, still holds every answer, and a screen reader reads them on every slide of the build, starting with the first. [`cells.py`](tools/README.md#covered-cells) finds and empties the covered cells.
 
-- **What is written isn't always what is heard.** In our testing, raw PowerPoint slides and remediated PDFs didn't reliably deliver content to a screen reader ([test results](testing/README.md)). We recommend slides come with a text-only Word companion built for listening, beside a tagged PDF for everyone; see [The Word companion](guide/word-companion.md). [`pptx2notes.py`](tools/README.md#word-companion) builds one from a remediated deck.
+- **What is written isn't always what is heard.** In our testing, raw PowerPoint slides and remediated PDFs didn't reliably deliver content to a screen reader ([test results](testing/README.md)). Every deck gets a tagged PDF. For a course with a student who uses a screen reader, we recommend a text-only Word companion built for listening as well; see [the Word companion](guide/word-companion.md). [`pptx2notes.py`](tools/README.md#word-companion) builds one from a remediated deck.
 
 ## The pipeline
 
-Whether done by hand, by scripts, or with an AI assistant, our remediation pipeline follows an ordered process in which the instructor makes every decision. We have developed related pipelines for [slides](guide/slides.md), [R Markdown](guide/rmarkdown.md), and [readings](guide/readings.md); the [pipeline overview](guide/pipeline.md) compares them. All pipelines share conventions for describing [figures](guide/describing-figures.md) and [equations](guide/equations.md), and draw from a [house style](guide/house-style-template.md) that can be customized for each course.
+Whether done with an AI assistant, by scripts, or by hand, our remediation pipeline follows an ordered process in which the instructor makes every decision. We have developed related pipelines for [slides](guide/slides.md), [R Markdown](guide/rmarkdown.md), and [readings](guide/readings.md); the [pipeline overview](guide/pipeline.md) compares them. All pipelines share conventions for describing [figures](guide/figures.md) and [equations](guide/equations.md), and draw from a [house style](guide/house-style-template.md) that can be customized for each course.
 
 ## What's here
 
@@ -62,7 +62,7 @@ Also at the top level: the [roadmap](ROADMAP.md), how to [contribute](CONTRIBUTI
 
 **WCAG is the floor, not the goal.** A 2024 federal rule requires public institutions to meet WCAG 2.1 AA for course materials. The pipeline doesn't yet cover all of it, and the gaps are tracked in [WCAG coverage](guide/wcag-coverage.md). For students who use screen readers, though, it goes well beyond what WCAG asks. WCAG requires a text alternative for every figure, but not one that teaches. It requires headings and a meaningful reading order, but says nothing about a listener hearing the same chart six times across a build, or meeting a symbol before anyone has named it. Our conventions start from what a listening student needs in order to learn.
 
-These materials come from one course, one semester, and testing with two screen readers (NVDA on Windows, VoiceOver on a Mac); the results are in [Test results](testing/README.md). Each rule in the guide says [where it comes from](guide/README.md#where-each-rule-comes-from): our practice, a pattern confirmed from our edits, a result found in testing (with the date and software), and so on. What has not been tested is listed as such. The readings pipeline rests on only a few articles, and our one prompt has been tested with one AI tool. Rule numbers (F1, E1, …) are provisional until the first formal release; from then on, changes are recorded in the [CHANGELOG](CHANGELOG.md). The scripts were written for decks exported from Keynote and PowerPoint and carry some of one course's habits; their README lists them.
+These materials come from one course, one semester, and testing with two screen readers (NVDA on Windows, VoiceOver on a Mac); the results are in [test results](testing/README.md). Each rule in the guide says [where it comes from](guide/README.md#where-each-rule-comes-from): our practice, a pattern confirmed from our edits, a result found in testing (with the date and software), and so on. What has not been tested is listed as such. The readings pipeline rests on only a few articles, and our one prompt has been tested with one AI tool. Rule numbers (F1, E1, …) are provisional until the first formal release; from then on, changes are recorded in the [CHANGELOG](CHANGELOG.md). The scripts were written for decks exported from Keynote and PowerPoint and carry some of one course's habits; their README lists them.
 
 ## Feedback
 

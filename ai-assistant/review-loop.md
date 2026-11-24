@@ -1,27 +1,65 @@
 # The speaker-notes review loop
 
-When an AI assistant, or a collaborator, does part of the work on a deck, the slide's own speaker notes are a good place for the conversation between it and the instructor: each finding sits beside the slide it concerns, and replies go in the same place. This works best with an assistant that can read and write the deck file itself; with a chat tool, the instructor copies the blocks in and out.
+When an AI assistant, or a collaborator, does part of the work on a deck, the slide's own speaker notes are a good place for the conversation between it and the instructor: each item sits beside the slide it concerns, and replies go in the same place. This works best with an assistant that can read and write the deck file itself; with a chat tool, the instructor copies the blocks in and out.
 
-A block for one slide might read:
+## The notes block
+
+Every slide gets a block, even one with nothing to review, so there is always a place to write. A slide with nothing to review:
 
 ```
-=== ACCESSIBILITY NOTES ===
-Stage 2 · plan (SKIP any item you don't want)
+=== A11Y NOTES (assistant) ===
+NO ACTION NEEDED
 
-1. Fix the typo "the the default" to "the default".
-2. Turn [b] (a picture of R code) into a text box.
-3. Describe [a].
-4. Mark [c] decorative (same chart as the previous slide).
-
---- replies below this line ---
-SKIP 2: keep the screenshot; describe the highlighted line instead
+--- your replies below this line ---
 ```
 
-- **Every item is a plan the instructor can skip.** A skip reason can say what to do instead. Saying "done" with the stage approves everything not skipped.
-- **Every slide gets a block,** even one with nothing to do, so there is always a place to write.
+A slide with items to review:
+
+```
+=== A11Y NOTES (assistant) ===
+single-stage review · 2026-11-05 · OPEN items need a reply; DONE items are already made, SKIP undoes one
+
+OPEN
+1. COLOR: the colored cells in [b] mark the significant differences by color alone.
+   If no reply, ASSISTANT will add higher or lower to those cells in the Word companion. The slide is unchanged.
+
+--- your replies below this line (any OPEN or DONE items) ---
+OK / SKIP 2 / SKIP 2: reason / ASSISTANT: instruction
+
+---
+
+DONE
+2. ALTTEXT: [a] The paper's Figure 1, a stacked horizontal bar chart. …
+3. TABLE: [b] header row and first column flagged.
+4. DECORATIVE: [c], the box behind the bottom line.
+```
+
+- **OPEN items need the instructor's direction.** Each gives its default on its own line, "If no reply, ASSISTANT will …", with the assistant's name in capitals (CLAUDE, CHATGPT) so the proposal is easy to find. An item with no reply takes its default.
+- **DONE items are already made.** A visible change is shown as before → after, and SKIP undoes it. With nothing open, the block says OPEN: NO ACTION NEEDED; with nothing done, DONE: NO ACTION TAKEN.
+- **One reply area, right after the OPEN items, on every slide,** so the open question stays in view while the instructor types in the small notes pane. Replies to DONE items go there too. With nothing open, the reply line follows OPEN: NO ACTION NEEDED. The reply syntax appears only on slides with OPEN items.
+- **Replies:** OK approves; SKIP 2 declines or undoes item 2, and SKIP 2: reason records why; ASSISTANT: followed by an instruction asks for something else (CLAUDE: shorten this). OK or SKIP with no number applies to every item on the slide. Saying "done" in the chat approves everything not answered.
+- **Items are numbered across both sections,** OPEN first, so a number points at one item wherever the reply is typed. **Every item has a capitalized tag:** QUESTION, ALTTEXT, REVEALS, NARRATION, CONTENT, CONTRAST, COLOR, TABLE, GROUP, DECORATIVE, ORDER, TITLE, EQUATION, DELETE, WORD. REVEALS marks a description that gives away a conclusion the slide sets up for students to reach ([F4](../guide/figures.md#f4)). NARRATION proposes a short phrase for an arrow that joins two callouts in an argument, with no narration as the default ([F18](../guide/figures.md#f18)).
+- **ALTTEXT items quote the full description,** so it can be reviewed in the notes and recovered if it is cleared by accident.
+- **WORD items say how the slide will come out in the Word companion,** naming the house-style choice already agreed (a label joined to its value, program output as a table), so the instructor doesn't have to remember what is settled. A new kind of handling is an OPEN item.
+- **The first slide's block** adds the instructor's next steps (what to check, how many OPEN items and on which slides, what happens after they say they are done) and the changes made across the whole deck, so each slide's DONE list doesn't repeat them.
+- **The instructor's own notes are kept apart.** The block opens with a fixed header, so the assistant can find and remove its own text, and text below a `***` line is the instructor's and never changed.
 - **Objects are named by labels both sides can see.** Short labels such as [a] and [b] are written into the objects' names, which the Selection Pane shows, so a finding and the pane point at the same object. Never refer to an object by an internal id: PowerPoint shows it nowhere.
-- **Clear the review blocks before shipping** (screen readers read speaker notes), and the labels from the object names. Speaker notes kept for teaching stay.
+- **Keep a copy with the notes, then clear the review blocks before shipping** (screen readers read speaker notes), along with any requests to the assistant and the labels in the object names. The copy is the only record of the review. Speaker notes kept for teaching stay.
 
-The stages these blocks follow are in [Slides](../guide/slides.md).
+In a multi-stage review ([slides](../guide/slides.md)), each stage's block lists that stage's proposals as OPEN items whose default is to carry them out, and saying "done" approves everything not skipped. In a [single-stage review](../guide/slides.md#single-stage-review), most items are already DONE, and only what needs direction is OPEN.
+
+## Requests before the review
+
+The rules and the house style settle most things, but an instructor sometimes knows in advance that a slide should depart from them: a reading order that follows the lecture rather than the layout (on a regression slide, discussing the independent variable on the right read before the dependent variable on the left), a repeat kept readable rather than marked decorative, a screenshot kept as a picture. Saying so before the pass saves a round of OPEN items and SKIPs.
+
+- **For one slide:** a line in that slide's notes that starts with the assistant's name in capitals, outside the review block: `CLAUDE: read the IV box (right) before the DV box (left).`
+- **For the whole deck:** in the first slide's notes, or in the chat when starting the pass.
+- **For every deck:** in the house style. When the same request comes up in deck after deck, the assistant suggests adding it there.
+- **The assistant follows the request and reports it** as a DONE item that says so (ORDER: IV before DV, as asked), so the review shows the request was read. A request it can't carry out, or one that seems to contradict the slide, becomes an OPEN item.
+- **A request that would leave something inaccessible** (a figure that carries content marked decorative, a table's header row removed) is still the instructor's call. The assistant makes it an OPEN item that says what a listener would lose, with the request as the default.
+- **Requests last.** When the pass is a script rerun from the untouched copy, each request goes into the script, so a rerun doesn't undo it.
+- **Requests are cleared before shipping,** with the review blocks.
+
+**Evidence:** our practice; the format revised after two weeks of single-stage reviews (October and November 2026).
 
 **With the scripts.** Writing and reading these blocks automatically is planned.

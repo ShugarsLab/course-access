@@ -1,6 +1,6 @@
 # The remediation pipeline
 
-The pipeline is an ordered, instructor-led process for making course materials accessible. We currently have pipelines for three kinds of material: lecture slides, readings, and R Markdown worksheets. All three share one set of conventions for describing [figures](describing-figures.md) and [equations](equations.md), and draw from a [house style](house-style-template.md).
+The pipeline is an ordered, instructor-led process for making course materials accessible. We currently have pipelines for three kinds of material: lecture slides, readings, and R Markdown worksheets. All three share one set of conventions for describing [figures](figures.md) and [equations](equations.md), and draw from a [house style](house-style-template.md).
 
 Each kind of material at a glance: [slides](#slides-at-a-glance), [readings](#readings-at-a-glance), and [R Markdown worksheets](#r-markdown-worksheets-at-a-glance).
 
@@ -20,20 +20,20 @@ Whatever the material, each posted file should have:
 - **alt text** on every figure that carries information, and the decorative flag on everything that doesn't;
 - a **reading order** that follows the argument.
 
-Every file we post is made accessible, and each is designed for different readers. The PDF of the slides is tagged and described for everyone; the [Word companion](word-companion.md), with live equations and minimal repeated content, is built for listening. Students choose the format that works for them.
+Every file we post is made accessible, and each is designed for different readers. The PDF of the slides is tagged and described for everyone; the [Word companion](word-companion.md), with live equations and minimal repeated content, is built for listening, for a course with a student who uses a screen reader. For R Markdown, the knitted HTML is accessible as knitted. Students choose the format that works for them.
 
 ## Slides at a glance
 
-*Full chapter: [Slides](slides.md).* A deck is remediated in a copy of its .pptx, where PowerPoint's accessibility features are, and the original stays as it is for teaching. Structure comes first, because every later stage depends on which objects exist. We post two files per deck: a tagged PDF of the slides and a text-only [Word companion](word-companion.md) built for listening. Decks made in Keynote, Google Slides, or Beamer are covered in [Keynote and Google Slides](keynote-google-slides.md) and [Beamer](beamer.md) (both in progress).
+*Full chapter: [Slides](slides.md).* A deck is remediated in a copy of its .pptx, where PowerPoint's accessibility features are, and the original stays as it is for teaching. Structure comes first, because every later stage depends on which objects exist. Every deck gets a tagged PDF of the slides; a course with a student who uses a screen reader also posts a text-only [Word companion](word-companion.md) built for listening. The stages can be reviewed one at a time, or all at once in a [single-stage review](slides.md#single-stage-review), usually done by an AI assistant. Decks made in Keynote, Google Slides, or Beamer are covered in [Keynote and Google Slides](keynote-google-slides.md) and [Beamer](beamer.md) (both in progress).
 
 | Step | What happens | Why here |
 |---|---|---|
-| [Before you start](slides.md#before-you-start) | Put the Accessibility tab on the ribbon; keep an untouched copy; decide what happens to speaker notes; carry over slides already remediated in an earlier deck; work from the slides as students see them; check the theme's colors; have a house style | Every later step works from what students actually see, and nothing settled before is redone |
+| [Before you start](slides.md#before-you-start) | Once a semester: put the Accessibility tab on the ribbon, have a house style, check the theme's colors, set up an AI assistant if you use one. For each deck: keep an untouched copy, re-save a Keynote export in PowerPoint, carry over slides already remediated in an earlier deck, work from the slides as students see them | Every later step works from what students actually see, and nothing settled before is redone |
 | [1. Structure](slides.md#1-structure) | Group the pieces of each drawn figure; ungroup callout boxes so their text is read as text; split builds whose later steps cover earlier content | Changes which objects exist, so everything else depends on it |
 | [2. Plan](slides.md#2-plan) | Proofread; turn pictures of text and code into real text; rebuild pictures of tables as real tables with header rows; empty table cells hidden under shapes; check text contrast, meaning carried by color alone, link text, and wording that only works by sight; decide which figures need a description and which repeats are decorative | Settles what each object is before anyone writes a word about it |
 | [3. Draft and review](slides.md#3-draft-and-review) | Write figure descriptions from the slides as students see them, one build at a time, in the course's house style; review every description in place | Descriptions of a build depend on each other, so they are written as a sequence |
 | [4. Reading order and decorative](slides.md#4-reading-order-and-decorative) | Put the title first, then the rest in the order the lecture follows; mark repeated content decorative | Any structural change undoes reading order, so it goes last |
-| [Ship](slides.md#ship) | Set the document title; export a tagged PDF and check it; build the [Word companion](word-companion.md); check each as students will receive it | Problems that only show in the posted files are caught before students see them |
+| [Ship](slides.md#ship) | Set the document title and language; run Check Accessibility; export a tagged PDF and check it; build the [Word companion](word-companion.md) if the course posts one; check each as students will receive it | Problems that only show in the posted files are caught before students see them |
 
 ## Readings at a glance
 
@@ -51,16 +51,16 @@ Every file we post is made accessible, and each is designed for different reader
 
 ## R Markdown worksheets at a glance
 
-*Full chapter: [R Markdown worksheets](rmarkdown.md).* A worksheet can be knitted again every semester, so fixes belong in the source wherever possible. We post every worksheet in three formats: the .Rmd file, the knitted HTML, and a PDF.
+*Full chapter: [R Markdown worksheets](rmarkdown.md).* A worksheet can be knitted again every semester, so fixes belong in the source wherever possible. We recommend posting the .Rmd file and the knitted HTML, which is accessible as knitted; a PDF is optional and has to be remediated after every knit.
 
 | Step | What happens | Why here |
 |---|---|---|
 | [Describe](rmarkdown.md#1-describe-figures-in-the-source) | Read each plot from the knitted HTML and write a fixed-text description into the chunk's `fig.alt` option, so students see no extra code | A fix in the source survives every re-knit |
 | [Repair](rmarkdown.md#2-repair-the-source) | Fix heading levels, math that won't render in HTML, broken links, wording that assumes one format, and typos | HTML output, and screen readers, depend on structure that a PDF hides |
-| [Verify](rmarkdown.md#3-check-the-knitted-html) | Re-knit, then check the HTML: every plot has its description, headings nest, math renders | Nothing is finished until it is checked on the re-knitted file |
-| [PDF](rmarkdown.md#4-remediate-the-knitted-pdf) | Run Acrobat's Autotag on the knitted PDF, then correct it in passes: figure descriptions and equation readings, misfiled equations and false headings, reading-order breaks, and inline symbols a screen reader would misread (scripts planned) | A knitted PDF has no tags at all, and every knit starts over |
+| [Verify](rmarkdown.md#3-check-the-knitted-html) | Re-knit, then check the HTML: every plot has its description, headings nest, math renders, the page has a title and a language | Nothing is finished until it is checked on the re-knitted file |
+| [PDF, if posted](rmarkdown.md#4-remediate-the-knitted-pdf) | Run Acrobat's Autotag on the knitted PDF, then correct it in passes: figure descriptions and equation readings, misfiled equations and false headings, reading-order breaks, and inline symbols a screen reader would misread (scripts planned) | A knitted PDF has no tags at all, and every knit starts over |
 
-A knitted LaTeX PDF carries no tags at all, so it needs a tagging step before it can be remediated. **That step uses Acrobat's Autotag, which requires Adobe Acrobat Pro**, a commercial product. Equations in a knitted PDF still need written readings: Autotag tags them as figures with nothing to say. Quarto and LaTeX's own tagging may remove the Autotag step in future; we have not tried them. **Evidence:** our practice; the PDF passes have not yet been heard with a screen reader.
+If you post a PDF: a knitted LaTeX PDF carries no tags at all, so it needs a tagging step before it can be remediated. **That step uses Acrobat's Autotag, which requires Adobe Acrobat Pro**, a commercial product. Equations in a knitted PDF still need written readings: Autotag tags them as figures with nothing to say. Quarto and LaTeX's own tagging may remove the Autotag step in future; we have not tried them. **Evidence:** our practice; the PDF passes have not yet been heard with a screen reader.
 
 ## What the pipeline does not yet cover
 

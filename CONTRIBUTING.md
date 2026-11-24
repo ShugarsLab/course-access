@@ -18,7 +18,7 @@ This repository is a draft, shared so it can be improved. Corrections, results f
 
 ## Share test-kit results
 
-Each kit's README says what to run and what to report: the screen reader and its version, the operating system, the program and its version, and what you heard. Use the *Test kit results* issue template. New results are added to [Test results](testing/README.md).
+Each kit's README says what to run and what to report: the screen reader and its version, the operating system, the program and its version, and what you heard. Use the *Test kit results* issue template. New results are added to [test results](testing/README.md).
 
 ## Test an AI prompt
 

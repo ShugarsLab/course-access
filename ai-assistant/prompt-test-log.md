@@ -6,7 +6,7 @@ What has been tested, how, and what we changed as a result. Results from other i
 
 | Prompt | Versions | Tested with | Status |
 |---|---|---|---|
-| [Draft figure descriptions](prompts/draft-descriptions.md) | 1 tested; 1.1 and 1.2 not yet | Claude, October 2026 | One test, 13 figures, one lecture |
+| [Draft figure descriptions](prompts/draft-descriptions.md) | 1 tested; 1.1 to 1.3 not yet | Claude, October 2026 | One test, 13 figures, one lecture |
 | All other prompts | — | — | Planned, not yet written |
 
 ## Test 1: figure descriptions, version 1 (Claude, October 2026)
@@ -27,8 +27,9 @@ What has been tested, how, and what we changed as a result. Results from other i
 
 - **Version 1.1:** descriptions always state the figure's point, and the assistant flags any sentence that reveals a conclusion the slide sets up for students to reach (REVEALS), so the instructor decides. Withholding the point by rule proved stricter than the instructor's own judgment. Shorter notes; a leading zero before decimals in the default house style.
 - **Version 1.2:** eight rules from the instructor's ratings and edits, including: say what a figure is for when it introduces a new idea; explain terms, not only symbols; name the kind of figure the first time; describe a feature by its meaning in the lesson; axes before data; one description per figure; lead with the key fact; and small words (the, labeled) that help a listener picture the figure.
+- **Version 1.3** (November 2026): brought in line with the guide's figure rules after the rules review: numbers as precise as the figure shows (F5), a build announced before it starts (F6), only what the slide shows (F8), pictures of text and tables flagged for conversion (F11), notation introduced in stages (F16), and arrow narration proposed in the notes (F18).
 
-Versions 1.1 and 1.2 have not yet been tested.
+Versions 1.1 to 1.3 have not yet been tested. The next blind rating uses 1.3.
 
 ## Not yet tested
 
