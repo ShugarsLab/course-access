@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+'''
+ooxml.py -- information about a .pptx file that is needed for many deck scripts.
+
+Several scripts need the same facts about a deck: whether a shape is decorative, whether a slide is
+hidden, where a shape sits on the slide, whether it hides what is drawn under it. This script
+gathers that information into one place. It is a module for the other scripts; it has no command line.
+The functions take lxml elements from a slide's XML (python-pptx's `shape._element`, `slide._element`)
+unless they say otherwise:
+
+    local(el)                 an element's tag without its namespace ('sp', 'grpSp')
+    unwrap(el)                the shape inside an mc:AlternateContent (an equation's live branch)
+    cnvpr(el)                 a shape's cNvPr: its id, name and description
+    is_decorative(el)         the decorative flag, on a shape or on a cNvPr
+    is_hidden(slide)          a hidden slide (left out of the exported PDF)
+    is_placeholder(el)        a placeholder (title, body, ...) rather than a free shape
+    get_slide(prs, n)         slide n of a python-pptx Presentation, counted from 1, or a clear error
+    walk(shapes)              every python-pptx shape, inside groups too
+    own_box(el)               a shape's box from its own transform, in its parent's coordinates
+    to_slide(el, box)         that box placed on the slide, through the groups around the shape
+    is_opaque(el)             whether a shape hides what is drawn under it
+'''
+
+# XML namespaces. PresentationML (p): the slide's shape tree, shape names and ids (cNvPr), groups,
+# placeholders, hidden slides. DrawingML (a): positions and sizes (xfrm), fills, text. Markup
+# compatibility (mc): the wrapper holding an equation and its fallback picture. adec: the
+# decorative flag. P, A and MC write a tag in full (P + 'cNvPr'); NS is for find() with prefixes.
+NS = {'p': 'http://schemas.openxmlformats.org/presentationml/2006/main',
+      'a': 'http://schemas.openxmlformats.org/drawingml/2006/main',
+      'mc': 'http://schemas.openxmlformats.org/markup-compatibility/2006',
+      'adec': 'http://schemas.microsoft.com/office/drawing/2017/decorative'}
+P = '{%s}' % NS['p']
+A = '{%s}' % NS['a']
+MC = '{%s}' % NS['mc']
+DECORATIVE = '{%s}decorative' % NS['adec']
+
+# XML booleans: an attribute may say true as "1" or "true", and false as "0" or "false".
+TRUE = ('1', 'true')
+FALSE = ('0', 'false')
+
+# A fill at or above this opacity hides what is under it; below it, it is a wash.
+OPAQUE = 0.90
+
+# The ways a shape can be filled, as PowerPoint writes them (noFill and grpFill handled apart).
+FILLS = ('solidFill', 'gradFill', 'blipFill', 'pattFill')
+
+
+def local(el):
+    '''An element's tag without its namespace ('sp', 'pic', 'grpSp').'''
+    return el.tag.split('}')[-1] if isinstance(el.tag, str) else ''
+
+
+def unwrap(el):
+    '''The shape inside an mc:AlternateContent (the live branch, mc:Choice, else the fallback);
+    any other element unchanged. None for an empty wrapper.'''
+    if local(el) != 'AlternateContent':
+        return el
+    for branch in (el.find(MC + 'Choice'), el.find(MC + 'Fallback')):
+        if branch is not None and len(branch):
+            return branch[0]
+    return None
+
+
+def cnvpr(el):
+    '''A shape's cNvPr (its id, name and description), or None. Takes a shape, group, picture,
+    table frame or connector, or an mc:AlternateContent around one; a cNvPr is returned as is.'''
+    if el is None:
+        return None
+    if local(el) == 'cNvPr':
+        return el
+    el = unwrap(el)
+    if el is None:
+        return None
+    c = el.find('./*/' + P + 'cNvPr')          # the shape's own nv*Pr, not a piece inside a group
+    return c if c is not None else el.find('.//' + P + 'cNvPr')
+
+
+def is_decorative(el):
+    '''Whether PowerPoint's decorative flag is set on a shape (or on a cNvPr given directly).
+    The flag is an extension on the cNvPr: <adec:decorative val="1"/>; "0" means explicitly not.'''
+    c = cnvpr(el)
+    return c is not None and any(d.get('val') in TRUE for d in c.iter(DECORATIVE))
+
+
+def is_hidden(slide):
+    '''Whether a slide is hidden (show="0"). Takes a python-pptx slide or its p:sld element.'''
+    el = getattr(slide, '_element', slide)
+    return el.get('show') in FALSE
+
+
+def is_placeholder(el):
+    '''Whether a shape is a placeholder (a title, body or other slot from the layout).'''
+    el = unwrap(el)
+    return el is not None and el.find('./*/' + P + 'nvPr/' + P + 'ph') is not None
+
+
+def get_slide(prs, n):
+    '''Slide n of a python-pptx Presentation, counting from 1 as PowerPoint does. Anything else
+    (0, a negative number, past the end) stops the script with a message, rather than letting
+    Python count from the end and act on the wrong slide.'''
+    count = len(prs.slides)
+    if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= count:
+        raise SystemExit(f'no slide {n}: slides are numbered 1 to {count}')
+    return prs.slides[n - 1]
+
+
+def walk(shapes):
+    '''Every python-pptx shape, descending into groups.'''
+    for sh in shapes:
+        yield sh
+        if local(sh._element) == 'grpSp':
+            yield from walk(sh.shapes)
+
+
+def own_box(el):
+    '''(x0, y0, x1, y1) in EMU from the shape's own transform, in the coordinates of whatever holds
+    it (the slide, or a group's child coordinates; to_slide() places it on the slide). None for a
+    shape with no transform of its own, such as a placeholder that takes its layout's position.'''
+    el = unwrap(el)
+    if el is None:
+        return None
+    for path in (P + 'spPr/' + A + 'xfrm', P + 'grpSpPr/' + A + 'xfrm', P + 'xfrm', './/' + A + 'xfrm'):
+        xf = el.find(path)
+        if xf is None:
+            continue
+        off, ext = xf.find(A + 'off'), xf.find(A + 'ext')
+        if off is not None and ext is not None:
+            x, y = int(off.get('x')), int(off.get('y'))
+            return x, y, x + int(ext.get('cx')), y + int(ext.get('cy'))
+    return None
+
+
+def to_slide(el, box):
+    '''A box in el's own coordinates, placed on the slide through the groups it sits in (each group
+    maps its child extents, chOff/chExt, onto its own position, off/ext).'''
+    x0, y0, x1, y1 = box
+    anc = el.getparent()
+    while anc is not None:
+        if local(anc) == 'grpSp':
+            g = anc.find(P + 'grpSpPr/' + A + 'xfrm')
+            parts = [g.find(A + k) for k in ('off', 'ext', 'chOff', 'chExt')] if g is not None else [None]
+            if None not in parts:
+                off, ext, choff, chext = parts
+                sx = int(ext.get('cx')) / int(chext.get('cx')) if int(chext.get('cx')) else 1
+                sy = int(ext.get('cy')) / int(chext.get('cy')) if int(chext.get('cy')) else 1
+                fx = lambda v: int(off.get('x')) + (v - int(choff.get('x'))) * sx
+                fy = lambda v: int(off.get('y')) + (v - int(choff.get('y'))) * sy
+                x0, x1, y0, y1 = fx(x0), fx(x1), fy(y0), fy(y1)
+        anc = anc.getparent()
+    return x0, y0, x1, y1
+
+
+def _opacity(fill):
+    '''A fill's opacity from 0 to 1: its color's alpha, or a picture fill's alphaModFix.'''
+    a = fill.find('.//' + A + 'alpha')
+    if a is not None:
+        return int(a.get('val')) / 100000
+    m = fill.find('.//' + A + 'alphaModFix')
+    return int(m.get('amt', '100000')) / 100000 if m is not None else 1.0
+
+
+def is_opaque(el):
+    '''
+    Whether a shape hides what is drawn under it:
+      * a picture, unless made see-through (alphaModFix below OPAQUE);
+      * a table or chart (a graphic frame);
+      * a shape or group with a fill of its own at or above OPAQUE, or the fill of the group it
+        sits in (grpFill), or, with no fill said, a theme fill (p:style's fillRef 1 to 3).
+    A text box (noFill, or no fill and no theme fill) and an outline (a fill only on its line,
+    a:ln, which is not a direct child of spPr) don't. A group is opaque only through its own fill;
+    which of its pieces hide something is for the caller to ask piece by piece.
+    '''
+    el = unwrap(el)
+    if el is None:
+        return False
+    tag = local(el)
+    if tag == 'graphicFrame':
+        return True
+    if tag == 'pic':
+        fill = el.find(P + 'blipFill')
+        return fill is None or _opacity(fill) >= OPAQUE
+    if tag not in ('sp', 'grpSp'):
+        return False
+    pr = el.find(P + ('grpSpPr' if tag == 'grpSp' else 'spPr'))
+    for child in (pr if pr is not None else []):
+        t = local(child)
+        if t == 'noFill':
+            return False
+        if t == 'grpFill':
+            grp = el.getparent()
+            while grp is not None and local(grp) != 'grpSp':
+                grp = grp.getparent()
+            return grp is not None and is_opaque(grp)
+        if t in FILLS:
+            return _opacity(child) >= OPAQUE
+    ref = el.find(P + 'style/' + A + 'fillRef')
+    return ref is not None and ref.get('idx', '0') != '0'

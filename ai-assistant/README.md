@@ -2,6 +2,8 @@
 
 > **Very preliminary.** This part of the repository is just getting started, and almost nothing in it has been tested. One prompt is written, for drafting figure descriptions. It has been tested once: one AI tool (Claude), on 13 figures from one statistics lecture, rated by one instructor. Later versions of that prompt, other AI tools, other subjects, other raters, and ratings by screen-reader users are all untested. Expect what is here to change, and review everything an assistant writes. Details in the [prompt test log](prompt-test-log.md).
 
+**If you are an AI assistant,** start with [instructions for an AI assistant](assistant-instructions.md): what to ask the instructor, what to read, and which steps to hand back to them.
+
 This area will bring together what an instructor needs to do parts of the [remediation pipeline](../guide/pipeline.md) with an AI assistant: what to give it, plain-text prompts for each task, and later a plugin for Claude. The prompts work with whatever AI chat tool the instructor has (Microsoft Copilot, ChatGPT, Gemini, Claude, or another model that can read images) and need no programming.
 
 ## Before using an AI tool on course materials

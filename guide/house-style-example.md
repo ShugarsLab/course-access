@@ -16,6 +16,10 @@ Items marked **(course preference)** are this course's preferences, often set at
 
 - **My course:** none. Students are assumed to start with no background in statistics or coding, so every kind of figure, every piece of notation, and R itself are new when students first meet them.
 
+### Programming language
+
+- **My course:** R.
+
 ### Students who use a screen reader
 
 - **My course:** yes.
@@ -59,7 +63,7 @@ Items marked **(course preference)** are this course's preferences, often set at
 - **My choice:** spell out symbols in alt text, and take the safest screen-reader reading every time.
   - plus or minus, not ±
   - negative 3, not −3 or -3 (a hyphen can be read as dash, and the minus sign is skipped at some punctuation settings)
-  - times or to the negative 8, never a bare x or ^
+  - times or to the power of negative 8, never a bare x or ^
   - equals, percent, less than
   - r equals negative 0.7, not r = negative 0.7
   - the probability of squirrels is 0.31, not P(squirrels) = .31 (a leading decimal point can be dropped, and function parentheses are not read)
@@ -93,7 +97,7 @@ Items marked **(course preference)** are this course's preferences, often set at
 
 ### Reading structure aloud
 
-- **My choice:** short fractions and roots as divisions, long or nested ones as "a fraction where the numerator is … and the denominator is …". Groups open with "the quantity" and close with a comma, without "the quantity" when the group has its own lead-in ("the sum of", "a fraction where"). "End of the square root" only where nothing else shows where the root stops; closing every fraction and root this way was too wordy. Subscripts as sub, powers as squared, cubed, or to the power k.
+- **My choice:** short fractions and roots as divisions, long or nested ones as "a fraction where the numerator is … and the denominator is …". Groups open with "the quantity" and close with a comma, without "the quantity" when the group has its own lead-in ("the sum of", "a fraction where"). "End of the square root" only where nothing else shows where the root stops; closing every fraction and root this way was too wordy. Subscripts as sub, powers as squared, cubed, or to the power of k.
 - **Evidence:** our practice; the group style adopted after reviewing a full week's readings written this way.
 
 ### Abbreviations and units
@@ -153,7 +157,7 @@ These are the companion Word document's formatting choices. All are **(course pr
 
 ### Labels and values
 
-- **My choice:** labels joined to what they introduce. Where a slide sets a label on its own line above its value or sentence (24% above "of respondents…", H1 above its hypothesis, a test's name above its result), the companion puts them on one line, so a listener hears them as one item rather than two. Reported statistics stay as text, not live equations. The converter doesn't do this yet. A symbol key is joined with means (n means sample size), which the converter does.
+- **My choice:** labels joined to what they introduce. Where a slide sets a label on its own line above its value or sentence (24% above "of respondents…", H1 above its hypothesis, a test's name above its result), the companion puts them on one line, so a listener hears them as one item rather than two. Reported statistics stay as text, not live equations. A symbol key is joined with means (n means sample size), which the converter does.
 
 ---
 

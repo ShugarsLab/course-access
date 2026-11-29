@@ -4,7 +4,7 @@ A **house style** captures instructor- and course-specific choices about wording
 
 It can be used as instructions for an [AI assistant](../ai-assistant/README.md) or as a reference for an instructor keeping a consistent style. It supplements the general rules for describing [figures](figures.md) and [equations](equations.md). The rules cover what accessibility standards such as WCAG require and what a student learning through a screen reader needs, so they take precedence: where an entry here conflicts with a rule, the rule applies. To override a rule for your course, say so in your house style, naming the rule and the reason.
 
-**This is a form.** Copy this file and fill in each entry's **My choice**. To accept the default, write *default*. **Evidence** is optional: fill it in when a choice comes from information beyond your preference (a test, a listener's request, a pattern in your edits), or to record changes during the semester. If you are working with an AI assistant or scripts, write *not applicable* for an entry that doesn't apply, so your house style keeps the same headings. For one course's filled-in version, see [house-style-example.md](house-style-example.md).
+**This is a form.** Copy this file and fill in each entry's **My choice**. To accept the default, write *default*. **Evidence** is optional: fill it in when a choice comes from information beyond your preference (a test, a listener's request, a pattern in your edits), or to record changes during the semester. If you are working with an AI assistant or scripts, write *not applicable* for an entry that doesn't apply, so your house style keeps the same headings. For one course's filled-in version, see [house-style-example.md](house-style-example.md). The Word companion's converter reads the companion entries from this form when it is saved as `house-style.md` beside your decks or in a folder above them ([settings](../tools/README.md#settings)), so keep the headings and the field names as they are.
 
 We recommend:
 
@@ -30,6 +30,13 @@ These entries describe the course rather than record a choice, so each has **My 
 - **Question:** beyond the general background of students at this level, what can students be assumed to know when the course starts: about its subject, its notation, the kinds of figures it uses, and any software or programming language?
 - **Where it matters:** how much a first description explains ([F1](figures.md#f1)) and when notation needs introducing ([F16](figures.md#f16)) both depend on what students already know. Record only what holds at the start of the course; don't track what students learn during the semester here.
 - **Default:** no prior knowledge of the course's subject, its notation, or the kinds of figures it uses, beyond the general background of students at the course's level. List what students do already know.
+- **My course:** ______
+
+### Programming language
+- **Question:** what programming language, if any, do students read or write code in?
+- **Options:** R; Python; Stata; another (name it); several (name each); none.
+- **Where it matters:** code on slides and in worksheets is marked where it begins and ends, and the marker can name the language (*Code in the companion document*). Program output that prints as a table (regression coefficients, model estimates) can become a real table in the companion; naming the language lets the line before it say whose output it is, and keeps one language's output from being read as another's (the converter recognizes R's output so far, [tools](../tools/README.md#settings)).
+- **Default:** none.
 - **My course:** ______
 
 ### Students who use a screen reader
@@ -177,10 +184,10 @@ These entries apply only if a student uses a screen reader (see *Students who us
 - **Evidence:** ______
 
 ### Slide numbers and headings
-- **Question:** does each slide get a heading in the companion document, and does it carry the slide number?
-- **Options:** a heading for every slide, with its number and title (Slide 37: …); headings only where the title changes; headings only at section breaks; one heading for a run of build slides (Slides 37 to 40).
-- **Where it matters:** headings are how a screen-reader user moves through a long document. Slide numbers let a listener talk about the same slide as classmates ([P7](principles.md#p7)), but if the deck taught from has slides the posted files don't, the numbers drift from what is on screen.
-- **Default:** every slide gets a numbered heading matching the PDF's page numbers (Slide 37: …), so a listener can find and refer to the same slide as classmates.
+- **Question:** does each slide get a heading in the companion document, does it carry the slide number, and which slides with the same title share one heading?
+- **Options:** a heading for every slide, with its number and title (Slide 37: …); headings only where the title changes; headings only at section breaks. Slides with the same title share one heading (Slides 37 to 40) only when each keeps everything on the slide before (a build), or whenever the title repeats.
+- **Where it matters:** headings are how a screen-reader user moves through a long document. Slide numbers let a listener talk about the same slide as classmates ([P7](principles.md#p7)), but if the deck taught from has slides the posted files don't, the numbers drift from what is on screen. Sharing a heading whenever the title repeats makes a shorter document to listen to straight through, but a listener can no longer name each of those slides by its number. This is a question for the student.
+- **Default:** every slide gets a numbered heading matching the PDF's page numbers (Slide 37: …), so a listener can find and refer to the same slide as classmates; only a build shares one heading.
 - **My choice:** ______
 - **Evidence:** ______
 

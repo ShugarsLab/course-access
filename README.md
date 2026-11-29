@@ -6,7 +6,7 @@ This repository aims to help instructors make their content more accessible. We 
 
 We expect most instructors to do this work with the support of an [AI assistant](ai-assistant/README.md), though using one isn't required. The guide and the scripts can be used by a person or handed to an AI assistant. The work can be done in three ways:
 
-- **With an AI assistant.** An assistant can work through the pipeline with you: drafting figure descriptions and equation readings in the course's house style, checking materials against the guide's rules, and, if it can work on the files themselves, making the changes (grouping, reading order, tables, the Word companion) and writing its findings into the slides' speaker notes for you to answer. This is how we remediated our own course. Prompts for any AI chat tool are in [working with an AI assistant](ai-assistant/README.md); a Claude plugin and a custom GPT are planned for the first release. Either way, the instructor makes the teaching decisions and reviews everything the assistant writes.
+- **With an AI assistant.** An assistant can work through the pipeline with you: drafting figure descriptions and equation readings in the course's house style, checking materials against the guide's rules, and, if it can work on the files themselves, making the changes (grouping, reading order, tables, the Word companion) and writing its findings into the slides' speaker notes for you to answer. This is how we remediated our own course. To start, point your assistant to [instructions for an AI assistant](ai-assistant/assistant-instructions.md), which tells it what to ask you, what to read, and which steps to hand back to you. Prompts for any AI chat tool are in [working with an AI assistant](ai-assistant/README.md); a Claude plugin and a custom GPT are planned for the first release. Either way, the instructor makes the teaching decisions and reviews everything the assistant writes.
 
 - **With scripts.** The [tools](tools/README.md) speed up parts that are tedious to manually check or implement. Scripts can be run by anyone with Python 3.10 or later.
 
@@ -49,7 +49,7 @@ Whether done with an AI assistant, by scripts, or by hand, our remediation pipel
 | Folder | What | Status |
 |---|---|---|
 | [`guide/`](guide/) | Principles, the pipeline, house style, rules for figures and equations, WCAG coverage, and chapters for slides, the Word companion, R Markdown, and readings; all doable by hand | Draft |
-| [`tools/`](tools/) | Python scripts: deck checks, a PDF tag audit, and the Word companion converter | Working; tested on one course's decks |
+| [`tools/`](tools/) | Python scripts: the Word companion converter, checks and fixes for decks and PDFs, and the R Markdown and readings tools | Working; tested on one course's decks |
 | [`ai-assistant/`](ai-assistant/) | Working with an AI assistant: what to give it, prompts for any AI chat tool, a rubric | Very preliminary: one prompt, tested once |
 | [`students/`](students/) | Guides for students: working in R with a screen reader | Draft |
 | [`testing/`](testing/) | What we found when we tested our materials (the evidence the guide's rules cite), and test kits to run with a screen reader | Two screen readers so far; one kit, partly tested |

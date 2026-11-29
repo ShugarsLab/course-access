@@ -16,7 +16,7 @@ Figure descriptions are written in the .Rmd itself: each plot chunk's `fig.alt` 
 
 **Evidence:** our practice; the HTML and PDF behavior found by inspecting files (knitted HTML and PDFs).
 
-The stages below follow one order: describe and repair in the source, check the HTML, then remediate the PDF if posting. Everything in stages 1 to 3 can be done in RStudio. Stage 4 is needed only if you post the PDF, and needs Adobe Acrobat Pro. The scripts we use for stage 4 are not yet in [tools](../tools/README.md); until they are, it is described here as done by hand. Rules from [figures](figures.md) and [equations](equations.md) apply throughout and are cited by ID.
+The stages below follow one order: describe and repair in the source, check the HTML, then remediate the PDF if posting. Everything in stages 1 to 3 can be done in RStudio. Stage 4 is needed only if you post the PDF, and needs Adobe Acrobat Pro. Stage 4 is described as done by hand; the script for it, `rmd_pdf.py`, is in [tools](../tools/README.md) (*With an AI assistant or the scripts*, in [4e](#4e-check-before-posting)). Rules from [figures](figures.md) and [equations](equations.md) apply throughout and are cited by ID.
 
 **Status:** draft. Nothing in the knitted PDFs has yet been heard with a screen reader.
 
@@ -147,11 +147,11 @@ Autotag leaves math inside sentences as text, and some of pdfTeX's characters re
 |---|---|---|---|
 | `\neq` | A slash drawn over "=" | "equals" | "not equal to" |
 | `\mu` | The micro sign | "micro" | "mu" |
-| `e^{\beta_1}` | e, then a raised beta and 1, with nothing marking the superscript | "e beta 1" | "e to the power beta sub 1" |
+| `e^{\beta_1}` | e, then a raised beta and 1, with nothing marking the superscript | "e beta 1" | "e to the power of beta sub 1" |
 
 Not every symbol is a problem: `\ll` came through as the much-less-than character, which is likely read correctly ("much less than").
 
-The not-equal problem matters most: an alternative hypothesis sounds like its null. We fix the first two in the PDF by giving each symbol its own replacement text (a span with `ActualText`), which leaves the page looking the same. This is impractical by hand in Acrobat and is done by one of the planned scripts. Superscripts need the same fix, which our script doesn't do yet. Two source-level fixes may remove the need, though we have not tried them: LaTeX's `accsupp` package can attach replacement text to `\neq` in the source, and the newer LaTeX tagging route (below) handles math differently.
+The not-equal problem matters most: an alternative hypothesis sounds like its null. We fix the first two in the PDF by giving each symbol its own replacement text (a span with `ActualText`), which leaves the page looking the same. This is impractical by hand in Acrobat and is done by `tools/rmd_pdf.py`. Superscripts need the same fix, which our script doesn't do yet. Two source-level fixes may remove the need, though we have not tried them: LaTeX's `accsupp` package can attach replacement text to `\neq` in the source, and the newer LaTeX tagging route (below) handles math differently.
 
 Students who use screen readers can also work from the HTML, where MathJax stores these symbols correctly; past worksheets with the problem are a lower priority than new ones.
 
@@ -169,7 +169,7 @@ Students who use screen readers can also work from the HTML, where MathJax store
 
 `tools/pdf_audit.py` lists a PDF's tags, figures with their alt text, and headings in order, for the checks that don't need Acrobat.
 
-**With an AI assistant or the scripts.** Our scripts, planned for `tools/`, carry out 4b to 4d from a list of the approved texts and run the checks in 4e. An assistant drafts the equation readings for the instructor to approve. The instructor knits, runs Autotag, and approves every text before it is written.
+**With an AI assistant or the scripts.** `tools/rmd_pdf.py` carries out 4b to 4d from a file of the approved texts (`config` drafts it from the .Rmd: headings, real lists, the `fig.alt` texts) and runs the checks in 4e, except Acrobat's own checker. Two things stay by hand, and the checks point to them: a code or output block Autotag split so that its reading order still jumps (name the block's range in the file), and a whole page Autotag tagged as one paragraph. An assistant drafts the equation readings for the instructor to approve. The instructor knits, runs Autotag, and approves every text before it is written.
 
 **Evidence:** our practice.
 

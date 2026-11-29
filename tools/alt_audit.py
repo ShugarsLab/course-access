@@ -1,13 +1,32 @@
 #!/usr/bin/env python3
 '''
-alt_audit.py — triage figure alt text in .pptx decks (especially those exported from Keynote).
+alt_audit.py —- triage the alt text on every picture in a .pptx deck.
 
-Why this exists: Keynote auto-fills PowerPoint's alt-text field with the source
-filename ('Screen Shot 2021-03-24 at 8.39.33 PM.png') or a generic label
-('Image'). Every presence-based checker — PowerPoint's own and most
-automated tools — reports those slides as fully compliant. This script checks
-whether alt text is *useful*, not whether it exists, and separates figures that
-carry content from decorative/repeated images that do not.
+Why this exists: alt-text fields that contain uninformative content (a file
+name, the word 'Image') are counted as complete by checkers that only ask
+whether alt text exists. This script checks whether it is *useful*. It sorts
+every picture's alt text into real descriptions, file names, generic labels,
+text too short to describe a figure, and empty; counts pictures already marked
+decorative, or covered by their group's description, separately; estimates how
+many of the rest need a real description and how many are possibly decorative;
+and prints a worklist by slide. Every verdict is a lead to check on the slide:
+a small picture can carry meaning, and a long description can still be wrong.
+It reports; it doesn't change the deck.
+
+How it decides (see audit() below):
+  1. Each picture gets a verdict from its alt text (classify()), unless it is
+     already marked decorative, or sits in a group that is described or
+     decorative (the group's description covers it).
+  2. A picture already shown earlier in the same build (the same image on an
+     earlier slide of a run with the same title) is a repeat: possibly
+     decorative, since the first slide carries the description.
+  3. Otherwise it is *possibly decorative* if it is small (under SIZE_FLOOR of
+     the slide) or the same image appears in more than REPEAT_CEIL places in
+     the deck (a logo, an icon), counting each build once.
+  4. The action combines these: a real description, a decorative flag already
+     set, or a described group is 'ok'; otherwise a repeat or a possibly
+     decorative picture is 'possibly-decorative', and anything else
+     'NEEDS-DESCRIPTION'.
 
 Usage:
     python3 alt_audit.py deck.pptx [deck2.pptx ...]
@@ -21,23 +40,32 @@ try:
 except ImportError:
     sys.exit('python-pptx required:  pip3 install python-pptx')
 
+import ooxml
+
 FILE_EXT   = re.compile(r'\.(png|jpe?g|gif|tiff?|pdf|mov|svg|heic|emf|wmf)$', re.I)
-SCREENSHOT = re.compile(r'^(screen\s?shot|screenshot|pasted)', re.I)
+# A screenshot's file name ("Screen Shot 2022-04-09 at 10.32.11", "Screenshot", "Pasted Graphic 3"),
+# not a description that starts with the word ("Screenshot of the penguins data set ...").
+SCREENSHOT = re.compile(r'^(?:(?:screen\s?shot|screenshot)(?:[\s_-]*\d|\s*$)|pasted(?:[\s_-]*(?:image|graphic|movie|file))?[\s_-]*\d*\s*$)', re.I)
 GENERIC    = re.compile(
-    r'^(image|picture|graphic|photo|shape|line|object|content placeholder'
+    r'^(image|picture|graphic|photo|shape|line|object|equation|content placeholder'
     r'|pasted[- ]?(image|movie|file))([ _-]?\d+)?$', re.I)
 REPEATWORD = re.compile(r'^(\w+)( \1)+$', re.I)      # e.g. 'Line Line'
 
-# A figure smaller than this fraction of the slide is assumed decorative.
+# A figure smaller than this fraction of the slide is possibly decorative.
 SIZE_FLOOR = 0.03
-# An identical image appearing more than this many times is assumed branding.
+# An identical image in more than this many places (each build counted once) is possibly branding.
 REPEAT_CEIL = 3
 # Shorter than this is too terse to describe a quantitative figure.
 MIN_USEFUL_LEN = 15
 
 
 def classify(alt, shape_name):
-    '''Return one of MISSING / FILENAME / GENERIC / ECHOES_NAME / TOO_SHORT / SUBSTANTIVE.'''
+    '''Step 1: a verdict from the alt text alone. Checked in this order, first match wins:
+    MISSING (empty), FILENAME (ends in .png etc., or a screenshot's name: "Screen Shot 2022-04-09 at
+    10.32.11"), GENERIC
+    ("Image", "Picture 3", "Line Line"), ECHOES_NAME (same as the shape's name in the
+    Selection Pane), TOO_SHORT (under MIN_USEFUL_LEN characters), else SUBSTANTIVE.
+    (Pictures already marked decorative get DECORATIVE in audit() and never reach this.)'''
     alt = (alt or '').strip()
     if not alt:
         return 'MISSING'
@@ -53,86 +81,145 @@ def classify(alt, shape_name):
 
 
 def alt_of(shape):
-    try:
-        return shape._element._nvXxPr.cNvPr.get('descr')
-    except Exception:
-        return None
+    '''A shape's alt text (its cNvPr's descr), or None.'''
+    c = ooxml.cnvpr(shape._element)
+    return c.get('descr') if c is not None else None
 
 
-def walk(shapes):
-    '''Yield every shape, descending into groups (builds are usually groups).'''
-    for shape in shapes:
-        yield shape
-        if str(shape.shape_type).startswith('GROUP'):
-            try:
-                yield from walk(shape.shapes)
-            except Exception:
-                pass
+def marked_decorative(shape):
+    '''True if the picture already carries PowerPoint's decorative flag.'''
+    return ooxml.is_decorative(shape._element)
+
+
+def is_picture(shape):
+    '''A picture, including one in a picture placeholder (python-pptx reports those as PLACEHOLDER).'''
+    return shape._element.tag.endswith('}pic')
+
+
+walk = ooxml.walk                         # every shape, descending into groups
+
+
+def covering_group(shape):
+    '''The group whose description, or decorative flag, covers this shape (the outermost such
+    group), or None.'''
+    found = None
+    for anc in shape._element.iterancestors():
+        if ooxml.local(anc) != 'grpSp':
+            continue
+        c = ooxml.cnvpr(anc)
+        if ooxml.is_decorative(anc) or classify(c.get('descr') if c is not None else '', '') == 'SUBSTANTIVE':
+            found = anc
+    return found
+
+
+def _title(slide):
+    '''A slide's title, normalized, for telling which slides make up one build.'''
+    t = slide.shapes.title
+    return ' '.join(t.text_frame.text.split()).lower() if t is not None and t.has_text_frame else ''
 
 
 def audit(path):
+    '''One record per picture: its verdict (step 1), whether it repeats an earlier slide of
+    its build (step 2) or is possibly decorative (step 3), and the action that follows
+    (step 4). Two passes, because a repeat can only be counted once every picture in the
+    deck has been seen. Slides count from 1.'''
     prs = Presentation(path)
     slide_area = prs.slide_width * prs.slide_height
-    records, hashes = [], collections.Counter()
+    records = []
+    places = collections.defaultdict(set)        # image -> the builds it appears in
+    first_in_run = {}                            # (build, image) -> the slide it first appears on
 
+    # First pass: every picture on every slide, including pictures inside groups. A build is a
+    # run of consecutive slides with the same title (untitled slides each stand alone).
+    run, prev_title = 0, None
     for index, slide in enumerate(prs.slides, 1):
+        title = _title(slide)
+        if not title or title != prev_title:
+            run += 1
+        prev_title = title
         for shape in walk(slide.shapes):
-            if 'PICTURE' not in str(shape.shape_type):
+            if not is_picture(shape):
                 continue
+            # A short fingerprint of the image file, to count repeats across the deck.
             try:
                 digest = hashlib.md5(shape.image.blob).hexdigest()[:8]
             except Exception:
-                digest = '?'
-            hashes[digest] += 1
+                digest = f'?{index}-{shape.shape_id}'   # a linked or unreadable image: never a repeat
+            places[digest].add(run)
+            first = first_in_run.setdefault((run, digest), index)
+            # Share of the slide the picture covers (0.03 = 3%).
             try:
                 size = (shape.width * shape.height) / slide_area
             except Exception:
                 size = 0.0
+            # Step 1: a decorative flag already set wins, then a group's description or flag;
+            # otherwise judge the alt text.
+            if marked_decorative(shape):
+                verdict = 'DECORATIVE'
+            elif covering_group(shape) is not None:
+                verdict = 'IN_GROUP'
+            else:
+                verdict = classify(alt_of(shape), shape.name)
             records.append({
                 'slide': index,
                 'shape': shape.name,
                 'hash': digest,
                 'size': size,
                 'alt': (alt_of(shape) or '').strip(),
-                'verdict': classify(alt_of(shape), shape.name),
+                'verdict': verdict,
+                'repeat_of': first if first != index else None,
             })
 
+    # Second pass, once every repeat has been counted.
     for record in records:
-        decorative = record['size'] < SIZE_FLOOR or hashes[record['hash']] > REPEAT_CEIL
-        record['decorative'] = decorative
-        if record['verdict'] == 'SUBSTANTIVE':
+        # Steps 2 and 3: a repeat within a build; small; or in more than REPEAT_CEIL builds.
+        if record['repeat_of']:
+            record['why'] = f'a repeat of slide {record["repeat_of"]}'
+        elif record['size'] < SIZE_FLOOR:
+            record['why'] = f'small: {record["size"] * 100:.0f}% of the slide'
+        elif len(places[record['hash']]) > REPEAT_CEIL:
+            record['why'] = f'the same image in {len(places[record["hash"]])} places'
+        else:
+            record['why'] = ''
+        record['decorative'] = bool(record['why'])
+        # Step 4: the action. A real description, an existing decorative flag or a covering
+        # group is left alone, even on a small or repeated picture; the rest need a decision.
+        if record['verdict'] in ('SUBSTANTIVE', 'DECORATIVE', 'IN_GROUP'):
             record['action'] = 'ok'
-        elif decorative:
-            record['action'] = 'mark-decorative'
+        elif record['decorative']:
+            record['action'] = 'possibly-decorative'
         else:
             record['action'] = 'NEEDS-DESCRIPTION'
     return records
 
 
 def report(path, records):
+    '''Print the counts by verdict, the two totals that need work, and a worklist by slide.'''
     counts = collections.Counter(r['verdict'] for r in records)
     todo = [r for r in records if r['action'] == 'NEEDS-DESCRIPTION']
-    decor = [r for r in records if r['action'] == 'mark-decorative']
+    decor = [r for r in records if r['action'] == 'possibly-decorative']
 
     print(f'\n{os.path.basename(path)}')
+    other = counts.get('TOO_SHORT', 0) + counts.get('ECHOES_NAME', 0)
     print(f'  {len(records)} images: '
           f"{counts.get('SUBSTANTIVE', 0)} described, "
+          f"{counts.get('DECORATIVE', 0)} marked decorative, "
+          f"{counts.get('IN_GROUP', 0)} covered by their group's description, "
           f"{counts.get('FILENAME', 0)} filename, "
           f"{counts.get('GENERIC', 0)} generic, "
+          f"{other} too short or the shape's name, "
           f"{counts.get('MISSING', 0)} empty")
     print(f'  -> {len(todo)} need a real description; '
-          f'{len(decor)} should be marked decorative')
+          f'{len(decor)} possibly decorative (check each on its slide)')
 
-    if todo:
-        print('\n  WORKLIST')
-        by_slide = collections.defaultdict(list)
-        for record in todo:
-            by_slide[record['slide']].append(record)
-        for slide in sorted(by_slide):
-            for record in by_slide[slide]:
-                current = record['alt'] or '(empty)'
-                print(f"    slide {slide:>3}  {record['size']*100:>4.0f}% of slide  "
-                      f"currently: {current[:58]!r}")
+    for heading, rows in (('WORKLIST: needs a description', todo), ('POSSIBLY DECORATIVE (check)', decor)):
+        if not rows:
+            continue
+        print(f'\n  {heading}')
+        for record in sorted(rows, key=lambda r: r['slide']):
+            current = record['alt'] or '(empty)'
+            print(f"    slide {record['slide']:>3}  {record['size']*100:>4.0f}% of slide  "
+                  f"currently: {current[:50]!r}" + (f"  ({record['why']})" if record['why'] else ''))
 
 
 def main():
@@ -144,15 +231,16 @@ def main():
 
     everything = []
     for deck in args.decks:
-        records = audit(deck)
+        records = audit(deck)          # a record per picture
         for record in records:
             record['deck'] = os.path.basename(deck)
-        report(deck, records)
+        report(deck, records)          # print the summary and worklist
         everything.extend(records)
 
+    # Optionally, every picture's record from every deck, for sorting in a spreadsheet.
     if args.csv:
-        with open(args.csv, 'w', newline='') as handle:
-            fields = ['deck', 'slide', 'shape', 'size', 'verdict', 'decorative', 'action', 'alt']
+        with open(args.csv, 'w', newline='', encoding='utf-8') as handle:
+            fields = ['deck', 'slide', 'shape', 'size', 'verdict', 'decorative', 'why', 'action', 'alt']
             writer = csv.DictWriter(handle, fieldnames=fields, extrasaction='ignore')
             writer.writeheader()
             writer.writerows(everything)

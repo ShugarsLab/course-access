@@ -1,98 +1,350 @@
 # Tools
 
-Five Python scripts that support the accessibility work described in the guide. None of them uses AI, and none of them is needed to follow the guide: everything they check can be done by hand. They save time on the parts of remediation that are tedious to check by eye, and the converter builds a companion document that would take hours to make by hand.
+This page collects Python scripts that support the guide's accessibility work. The scripts can be run by a person or handed to an [AI assistant](../ai-assistant/assistant-instructions.md) along with the guide.
 
-| Script | What it does |
-|---|---|
-| `alt_audit.py` | Checks whether a deck's alt text is *useful*, not just present |
-| `cells.py` | Finds table cells hidden under a shape during a build, which a screen reader still reads |
-| `pdf_audit.py` | Lists what is tagged in a PDF: language, headings, figures, and their alt text |
-| `pptx2notes.py` | Turns a remediated .pptx into a text-only Word document with live equations |
-| `mathspeech.py` | Reads an equation aloud as words; used by `pptx2notes.py`, not run on its own |
+These tools save time on the parts of remediation that are tedious to check manually, and the converter builds a Word companion that would take hours to make by hand. They report what is present and flag what looks wrong by following fixed rules, so the same deck always gives the same result.
 
 ## Install
 
-The instructor needs Python 3.10 or later. In a terminal, from this folder:
+To run the scripts yourself, or with an AI assistant that works on your computer, you need Python 3.10 or later. In a terminal, from this folder:
 
 ```
 pip install -r requirements.txt
 ```
 
-`pptx2notes.py` needs `mathspeech.py` in the same folder. The other scripts stand alone.
+An assistant that runs code in its own environment, in the cloud, needs these packages there instead; whether it has them, or can install them, depends on the tool. An assistant that can run code can run these scripts, read their output, and flag follow-up items for the instructor to review.
+
+## Available scripts
+The scripts are grouped into categories by use: (1) a converter to create the Word companion, (2) checks, (3) fixes, and (4) helper scripts. Most scripts have a longer description below.
+
+
+### Word companion
+
+| Script | When | What it does |
+|---|---|---|
+| `pptx2notes.py` | After the deck is remediated ([Word companion](../guide/word-companion.md)) | Turns a remediated .pptx into a text-only Word document with live equations |
+
+### Checks
+
+Report only: nothing they read is changed.
+
+| Script | When | What it does |
+|---|---|---|
+| `reuse.py` | [Before you start](../guide/slides.md#before-you-start) | Finds the slides and pictures in a new deck already remediated in an earlier one |
+| `alt_audit.py` | Before you start; stages 2 and 3 | Flags pictures with missing or placeholder alt text (a file name, "Image"), and possible decoration |
+| `triage.py` | [Stage 1](../guide/slides.md#1-structure) | Lists slides needing a structural fix: a build that covers its own content, loose figure pieces, no title |
+| `contrast.py` | [Stage 2](../guide/slides.md#2-plan) | Measures each piece of text's contrast against what is behind it, and lists the failures by slide |
+| `order.py` | [Stage 4](../guide/slides.md#4-reading-order-and-decorative) | Checks reading order (title first, side-by-side panels left to right), and records it to show what changed |
+| `equations.py` | [Ship](../guide/slides.md#ship), before and after the export ([E19](../guide/equations.md#e19)) | Counts a deck's equations, which most checkers can't see, and compares their readings in the exported PDF with drafted ones |
+| `pdf_audit.py` | [Ship](../guide/slides.md#ship) | Lists what is tagged in a PDF (language, title, headings, figures and formulas, and their alt text), lists equation readings in full, and flags mechanical problems |
+
+### Fixes
+
+Change a deck or PDF, or write a corrected copy. They take shape ids, cell positions or a file of approved texts, which come from the checks' output, so they are easiest to run with an AI assistant.
+
+| Script | When | What it does |
+|---|---|---|
+| `group.py` | [Stage 1](../guide/slides.md#1-structure) | Groups a figure's pieces under one description, or dissolves a group without losing its pieces' fill |
+| `cells.py` | [Stage 2](../guide/slides.md#2-plan) | Finds table cells hidden under a shape during a build, which a screen reader still reads, and empties them |
+| `decorate.py` | [Stage 4](../guide/slides.md#4-reading-order-and-decorative) | Marks shapes decorative without deleting their alt text (PowerPoint's checkbox deletes it) |
+| `review_notes.py` | Reviewing any stage, in the [review loop](../ai-assistant/review-loop.md) | Writes, reads and clears the review blocks in a deck's speaker notes |
+| `pdf_alt.py` | [Ship](../guide/slides.md#ship) (`strip`); [readings](../guide/readings.md#4-write-the-descriptions-and-the-language) (`write`) | Removes PowerPoint's " (Grouped Object)" and other shape types from a PDF's alt text, or writes approved alt text into a reading's figures |
+| `rmd_pdf.py` | [R Markdown](../guide/rmarkdown.md#4-remediate-the-knitted-pdf), stage 4 | Corrects an Autotagged R Markdown PDF's tags from a file of approved texts, and checks the result |
+
+### Helper scripts
+
+Used by the other scripts.
+
+| Script | When | What it does |
+|---|---|---|
+| `guard.py` | Whenever a script edits a deck | Keeps a script from writing over a deck that is open in PowerPoint, and copies the deck before each write |
+| `ooxml.py` | Every deck script | Answers the questions every deck script asks (is a shape decorative, is a slide hidden, where is a shape, does it hide what is under it), so the scripts agree; not run on its own |
+| `mathspeech.py` | The converter and `equations.py` | Writes a piece of math as words; not run on its own |
+
+
+## Dependencies
+Keep the scripts together in one folder, since several use others:
+
+| Script | Needs |
+|---|---|
+| `alt_audit.py`, `cells.py`, `decorate.py`, `equations.py`, `group.py`, `order.py`, `pptx2notes.py`, `reuse.py`, `triage.py` | `ooxml.py` |
+| `pptx2notes.py` | `mathspeech.py`, `alt_audit.py` |
+| `equations.py` | `mathspeech.py`; `pdf_audit.py` for `--pdf` |
+| `cells.py`, `group.py`, `decorate.py` | `guard.py` |
+| `triage.py` | `contrast.py` |
+| `reuse.py` | `alt_audit.py` |
+| `pdf_audit.py --check` | `alt_audit.py`, `pdf_alt.py` |
+| `pdf_alt.py` | `pdf_audit.py`; poppler's `pdftoppm` for its page check |
+| `rmd_pdf.py` | `remediate_rmd_pdf.py`, `rmd_pdf_postfix.py`, `rmd_pdf_inline_math.py`; poppler's `pdftoppm` |
+
+`qpdf`, suggested after `pdf_alt.py` and `rmd_pdf.py`, is a separate program. Slides are numbered from 1 everywhere, as in PowerPoint; a number outside the deck stops a script before it changes anything.
+
+## Outputs
+
+The checks change nothing they read; `--csv` writes their findings to a file, replacing one already there, and `order.py snapshot` won't replace its CSV without `--force`, since it may be the "before" record. `cells.py blank`, `group.py` and `decorate.py` edit the deck in place unless given `-o`, never while it is open in PowerPoint and always after saving a dated copy in `_snapshots/` (`guard.py`). `review_notes.py`, `pdf_alt.py` and `rmd_pdf.py` write a new file, and stop rather than replace one. The converter writes `<deck>.docx` beside the deck, but never over one already there, which it treats as the instructor's edited copy ([its section](#word-companion) says more).
 
 <a id="alt-text-audit"></a>
 
 ## alt_audit.py: is the alt text any good?
 
-Decks exported from Keynote fill PowerPoint's alt-text field with the picture's file name (`Screen Shot 2021-03-24 at 8.39.33 PM.png`) or the word `Image`. Checkers that only ask whether alt text *exists*, PowerPoint's own included, count those as done. We found a deck that reported alt text on 112 of 112 images and had no real descriptions at all. This script sorts every picture's alt text into real descriptions, file names, generic labels, and empty, estimates how many pictures need a real description and how many should be marked decorative (repeats across slides, for example), and prints a worklist by slide.
+Some tools populate alt-text fields with uninformative content (for example, the picture's file name, or the word `Image`). Checkers that only ask whether alt text *exists*, such as PowerPoint's built-in tool, count those as done. We found a deck that reported alt text on 112 of 112 images and had no real descriptions at all.
+
+This script sorts every picture's alt text into real descriptions, file names, generic labels, text too short to describe a figure, and empty. It counts the pictures already marked decorative or covered by a described group, and prints a worklist by slide: pictures that need a description, and pictures that are possibly decorative, each with its reason (a repeat within a build, a small picture, or the same image in many places, such as a logo).
 
 ```
 python3 alt_audit.py lecture.pptx
 python3 alt_audit.py --csv findings.csv lecture.pptx
 ```
 
+Each item is a lead to check on the slide: a small picture can carry meaning, and a repeated plot may have something new on it. The script can't tell whether a description is accurate or teaches what it should. `--csv` saves the worklist, replacing a file already there.
+
 <a id="covered-cells"></a>
 
 ## cells.py: does a table build give away the answer?
 
-A table revealed a piece at a time is usually built by covering the parts not yet shown with an opaque shape. That hides them from the eye only. The text is still in the cells, so a screen-reader user hears the finished table on every slide of the build, often before the class has reached the answer. `detect` lists covered cells; `blank` empties the ones you name, leaving the slide looking exactly the same.
+A table revealed a piece at a time is usually built by covering the parts not yet shown. That hides them from the eye only. The text is still in the cells, so a screen-reader user hears the finished table on every slide of the build, often before the class has reached the answer. `detect` lists covered cells; `blank` empties the ones an instructor names, leaving the slide looking exactly the same.
 
 ```
 python3 cells.py detect lecture.pptx
 python3 cells.py blank lecture.pptx --slide 12 --cells '1,2;2,2' -o lecture_fixed.pptx
 ```
 
-Run `detect` first and check each finding against the slide: a rectangle drawn as an outline around a row is not a cover, and the script tells the two apart, but the instructor decides which cells to empty.
+Run `detect` first and check each finding against the slide; the instructor decides which cells to empty. A cover is an opaque picture, table, chart or filled shape, also inside a group; a rectangle drawn as an outline around a row is not. Rows and columns count from 0, as `detect` prints them; if a slide has more than one table, give `blank` the table's id with `--table`. `blank` removes equations as well as text, and saves nothing if anything is left in a cell. Without `-o`, it changes the deck in place, after saving a dated copy in `_snapshots/`, and not while the deck is open in PowerPoint (`guard.py`).
+
+## contrast.py: is the text readable against its background?
+
+Text needs a contrast ratio of at least 4.5:1 against its background, or 3:1 if it is large: 18 point, or 14 point bold (WCAG 1.4.3). This script checks, for each run of text, its color and the color drawn behind it.
+
+```
+python3 contrast.py lecture.pptx
+python3 contrast.py --all lecture.pptx
+```
+
+Each failing pair of colors is listed once, with its slides, its ratio, both colors, the text's size and the start of the text; `--all` lists passing pairs too. Font sizes are scaled to a standard 13.33-inch slide first, since Keynote's larger slides use larger point sizes. Text over a picture, a photo fill or a gradient, and text whose color can't be worked out, is listed as "not checked", for checking by eye, so "no contrast failures found" doesn't hide anything.
+
+Check each finding on the slide: a label running partly over a colored shape is judged by its middle. When the same pair fails on many slides, the color comes from the theme or a reused shape, and can be fixed once there.
+
+## decorate.py: decorative without deleting the description
+
+When you tick **Mark as decorative** in PowerPoint, PowerPoint deletes the shape's alt text, and unticking the box doesn't bring it back. In the file, the flag and the alt text are stored separately, so this script sets or clears the flag and never touches the alt text. A screen reader and the exported PDF skip a decorative shape either way. The difference comes later: `unmark` makes the shape non-decorative again with its description intact.
+
+- `mark` sets the flag on the shapes named; their alt text stays in the file, unused.
+- `unmark` clears the flag; the alt text, which was never removed, is read again.
+- `sweep` marks the pieces of every group that has a description, other than pieces with text of their own, since the group's description already covers them.
+
+Unmark with the script, not in PowerPoint. We haven't tested what PowerPoint does with the kept text when you untick the box on a shape the script marked.
+
+```
+python3 decorate.py mark lecture.pptx --slide 12 --ids 5,9
+python3 decorate.py unmark lecture.pptx --slide 12 --ids 5
+python3 decorate.py sweep lecture.pptx
+```
+
+Without `-o`, it changes the deck in place, after saving a dated copy in `_snapshots/`, and not while the deck is open in PowerPoint (`guard.py`).
+
+## equations.py: counting the equations other checkers miss
+
+PowerPoint stores each equation inside an "alternate content" wrapper (the live equation, with a picture as a fallback) that common libraries skip without an error, so a checker can pass a deck without ever seeing its equations ([E19](../guide/equations.md#e19)). This reads the slide XML directly and counts the equations PowerPoint's PDF export will tag as Formulas (all but decorative ones, on slides that aren't hidden): the number to give `pdf_audit.py --check --expect-formulas`.
+
+- `--list` adds a reading of each equation drafted by `mathspeech.py`; nested ones are marked "check", since the draft is only a starting point.
+- `--pdf` puts each slide's equations beside the Formula readings PowerPoint wrote on its page, so a bad reading can be fixed in the equation before exporting again. A slide whose counts differ is marked (an equation lost or exported as a picture, or a deck changed since the export).
+
+```
+python3 equations.py lecture.pptx
+python3 equations.py --list lecture.pptx
+python3 equations.py lecture.pptx --pdf lecture.pdf
+```
+
+## group.py: one description for a figure made of pieces
+
+A figure drawn from many pieces (bars, labels, arrows) should be read as one figure, so its pieces are grouped and the group carries the description ([stage 1](../guide/slides.md#1-structure)). By hand, PowerPoint does this in two clicks. This script is for an assistant or another script editing the file, which has to get three things right, and does: nothing that sat on top of the pieces ends up under the group; every piece stays where it was drawn, including when a scaled group is dissolved; and dissolving a group copies its fill down to the pieces that use it, which would otherwise lose their color. A shape that sat between two pieces ends up above the group and is read after it: the script names it, to check.
+
+```
+python3 group.py group lecture.pptx --slide 12 --ids 5,6,9 --alt "Bar chart of ..."
+python3 group.py ungroup lecture.pptx --slide 12 --ids 14
+```
+
+Shape ids are the ones the other tools print. The script stops rather than:
+
+- group a placeholder (the slide's title or body text), which would lose its place as the title;
+- dissolve a group with a description, unless given `--drop-description`; it then prints the description and names any pieces marked decorative, which would be left with nothing for a screen reader to read;
+- group or dissolve shapes with a build (animation), since PowerPoint can't animate a piece inside a group, and drops every animation on a slide if one points at a shape that is gone. `--drop-builds` removes just those builds; to keep one, move it in PowerPoint's Animation Pane first.
+
+A rotated or flipped group is dissolved in PowerPoint instead. Without `-o`, the script changes the deck in place, after saving a dated copy in `_snapshots/`; render the slide afterwards and compare it with that copy.
+
+## guard.py: two editors, one file
+
+When an instructor edits a deck in PowerPoint and a script or an assistant edits the same file, work is easily lost: the script writes while the deck is open, and the next save in PowerPoint discards its changes; or the script reads the deck before the instructor has saved. `cells.py blank`, `group.py` and `decorate.py` go through this module when they change a deck: they refuse while the deck is open (PowerPoint, Word and LibreOffice leave a lock file beside a file they have open), save a dated copy in `_snapshots/` first, never over an earlier copy, and record the file's time afterwards, so a later read can say whether it has been saved since. An assistant writing its own scripts can use it the same way.
+
+```
+python3 guard.py status lecture.pptx       # open? saved since the last script write?
+python3 guard.py snapshot lecture.pptx     # a dated copy in _snapshots/
+```
+
+The lock file only exists on the computer where the deck is open, so a deck open on another computer, or one synced by a cloud service that doesn't copy lock files, isn't caught.
+
+## order.py: reading order
+
+A screen reader reads a slide's objects in their order in the file, which is also their drawing order ([stage 4](../guide/slides.md#4-reading-order-and-decorative)).
+
+- `check` lists slides where the title isn't read first (or sits inside a group), or where two pictures, groups, tables or charts side by side are read right before left. Decorative objects are left out, as a screen reader skips them. The other rules need a person.
+- `snapshot` writes every slide's order to a CSV, and `diff` compares it with the deck later, or with another snapshot, so changes made by hand in the Reading Order Pane are on record. Slides are matched by their id, so adding or moving a slide doesn't throw off the rest.
+
+```
+python3 order.py check lecture.pptx
+python3 order.py snapshot lecture.pptx -o before.csv
+python3 order.py diff before.csv lecture.pptx
+```
+
+## pdf_alt.py: fixing a PDF's alt text without touching anything else
+
+PowerPoint for Mac's PDF export adds the shape's type to some descriptions on every export: " (Grouped Object)" on a group, and " (Rectangle)", " (Oval)", " (Straight Connector)" and others on a described shape. A screen reader reads it aloud. `strip` removes these from the end of each tag's alt text (only the shape types listed in the script, so a description ending in a parenthesis of its own is left alone) and lists each change.
+
+`write` puts approved descriptions into a reading's figure tags, one per page, from a file mapping page numbers to text (`{"9": "Nine small line charts ..."}`), and sets the language if the PDF has none. It refuses a page with no figure tag or several, rather than guessing which is which.
+
+```
+python3 pdf_alt.py strip lecture.pdf                  # writes lecture_alt.pdf
+python3 pdf_alt.py write reading.pdf alt.json -o reading_described.pdf
+```
+
+Both change only the alt text (and `write`, a missing language): no retagging, no page content. The output is a new file, never one that exists, and each run checks its own work: the alt text reads back, the tags and pages are otherwise unchanged, and every page renders the same (needs poppler's `pdftoppm` and `pdfplumber`; a check that can't run says so). A failed check ends with exit status 1. Then run `qpdf --check` on the output.
 
 <a id="pdf-tags"></a>
 
-## pdf_audit.py: what does the PDF actually carry?
+## pdf_audit.py: listing PDF tags
 
-A PDF is read by a screen reader through its tags. This lists them: whether the PDF is tagged, its language, how many of each tag it has (figures, formulas, tables, headings, and so on), and the start of the alt text on each page's figures. `--headings` lists the headings in order. Use it on a PDF exported from PowerPoint, on a knitted R Markdown PDF, or on a publisher's PDF of a reading.
+A screen reader reads a PDF through its tags. This lists them: whether the PDF is tagged, its language, its title and whether a viewer shows the title rather than the file name, how many of each tag it has, how many figures and formulas have alt text, and the start of the alt text on each page. Use it on a PDF exported from PowerPoint, a knitted R Markdown PDF, or a publisher's PDF of a reading.
+
+- `--headings` lists the headings in order (it needs `pdfplumber`).
+- `--formulas` gives each equation's reading in full, for checking against what the equation says.
+- `--check` lists only what is mechanically wrong, and exits with status 1 if anything is: not tagged; no language; no title, or one the viewer doesn't show; a figure or formula without alt text, or with a placeholder (a file name, "Image"); alt text ending in a shape type PowerPoint added (`pdf_alt.py strip` removes these); a skipped heading level; and, with `--expect-formulas N` (from `equations.py`), a formula count that doesn't match the deck.
 
 ```
 python3 pdf_audit.py lecture.pdf
 python3 pdf_audit.py --headings lecture.pdf
+python3 pdf_audit.py --formulas lecture.pdf
+python3 pdf_audit.py --check lecture.pdf --expect-formulas 15
 ```
+
+Judgment calls stay with a person: whether a reading is right, whether an undescribed figure is an artifact, reading order.
 
 <a id="word-companion"></a>
 
 ## pptx2notes.py: the companion document
 
-Screen readers handle a Word document, and especially its equations, far better than a slide deck. This converter writes a Word companion for a deck that reads like lecture notes: slide text in reading order, each figure as its description, tables as real tables, and equations as live Word equations that a math-aware screen reader (for example NVDA with the MathCAT add-on) can read and step through. Every slide gets a numbered heading ("Slide 37: " and its title), so a listener can move from slide to slide and talk about the same slide as classmates.
+Screen readers handle a Word document far better than a slide deck, and in Word a listener can explore an equation piece by piece. This converter generates such a Word companion from a remediated slide deck.
+
+The output file puts slide text in reading order, each figure as its description, tables as real tables, and equations as live Word equations that a math-aware screen reader (for example NVDA with the MathCAT add-on) can read and step through. Every slide gets a heading, so a listener can move from slide to slide; by default the heading carries the slide's number ("Slide 37: " and its title), so they can talk about the same slide as classmates.
+
+**It converts the remediation already in the deck; it does not do the remediation.** Descriptions come from the alt text, what is skipped comes from the decorative flags, and the order comes from the deck's reading order. A deck with no remediation produces a document with `Figure. [No description]` in place of every picture, chart and SmartArt diagram, each flagged in the review list; a description that is a file name or a placeholder ("image.png", "Picture 3") is written as it is and flagged too.
 
 ```
 python3 pptx2notes.py lecture.pptx
 python3 pptx2notes.py lecture.pptx --changes lecture_changes.csv
+python3 pptx2notes.py lecture.pptx --house-style ../house-style.md
 ```
 
-This writes `lecture.docx` beside the deck, and a copy as generated to `_snapshots/` beside it. If `lecture.docx` already exists, it is treated as the instructor's edited version and is not overwritten; only the generated copy is updated, so the two can be compared in Word (Review › Compare). `-o other.docx` writes only that file. The script prints a review list of things to check by hand (figures without descriptions, equations it rebuilt, and similar), then every number and symbol it rewrote for listening, with the slide, the original, and the new wording. `--changes` also saves that list as a CSV file.
-
-**It converts the remediation already in the deck; it does not do the remediation.** Descriptions come from the alt text, what is skipped comes from the decorative flags, and the order comes from the deck's reading order. A deck with no remediation produces a document with `Figure. [No description]` in place of every picture.
+The script writes `lecture.docx` beside the deck, and a copy, as generated, in `_snapshots/` beside it. If `lecture.docx` already exists, it is treated as the instructor's edited version and left alone; only the copy is updated, so the two can be compared in Word (Review › Compare). `-o other.docx` writes the companion there instead, with no copy in `_snapshots/`. The script prints a review list of things to check by hand (figures without descriptions, equations it rebuilt, and similar) and a list of every number, sign, symbol and label it rewrote for listening, and saves both beside the file it wrote (`lecture_generated_report.txt` and `lecture_generated_changes.csv` beside the generated copy; `--changes` puts the CSV elsewhere).
 
 ### Settings
 
-The converter's defaults are one course's preferences for the companion document, described in [the Word companion](../guide/word-companion.md#formatting-choices). Each can be changed or turned off:
+The converter's settings are a course's choices for the companion document. **It reads them from the course's house style:** a copy of the [house-style template](../guide/house-style-template.md) with its entries filled in, saved as `house-style.md` beside the decks or in a folder above them (the converter uses the nearest one), or named with `--house-style`. It prints what it read from each entry. A choice it can't match to the template's options, or one it can't do yet (speaker notes in the companion, for one), keeps the default and is flagged in the review list, so check those by hand. Entries written *default* take the template's default. Without a house style (or with `--house-style none`), it uses the template's defaults.
+
+The table gives each setting and its default, the template's; the house-style entry that sets it is in brackets. Our course's choices differ in three: its programming language (R), exact large numbers in words, and code markers that name R ([house-style-example.md](../guide/house-style-example.md)).
 
 | Setting | Default |
 |---|---|
-| `SLIDE_HEADINGS`, `BUILD_RANGES` | A heading for every slide, "Slide 37: " and the title as on the slide; one heading for a build that only adds to the slide before, "Slides 37 to 40: " |
-| `REAL_BULLETS` | Bullets as real Word bulleted lists, nested as on the slide |
-| `NUMBER_RULE`, `NUMBER_WORD_HYPHENS` | Numbers of 1,000 or more outside code: "140 thousand" when round, words when exact, digits without the comma for decimals and table cells; years and page numbers left as digits |
-| `R_OUTPUT_TABLES` | R output that prints as a table (`summary()` coefficients, `aov()`, `anova()`, lavaan estimates, named vectors) as a real Word table |
-| `SUPERSCRIPTS_AS_WORDS`, `SUBSCRIPTS_AS_WORDS`, `TIMES_AS_WORD` | "R-squared", "beta sub k", and "times" in prose |
-| `COLONS_TO_COMMAS`, `QUOTES` | Quote marks removed from text; colons in sentences become commas |
-| `CODE_LANGUAGE` | Code marked "Begin R code block." and "End R code block." |
-| `AGENDA_RE` | Slides titled "Today's agenda" mark the document's sections |
-| `LANGUAGE`, `BODY_FONT`, `CODE_FONT` | en-US; Times New Roman and Consolas |
+| `SLIDE_HEADINGS`, `BUILD_RANGES` [Slide numbers and headings] | A heading for every slide, "Slide 37: " and the title as on the slide, the title slide included; one heading for a build that only adds to the slide before (or fills in its table), "Slides 37 to 40: " |
+| `BUILD_JOIN` [same] | `'all kept'`: slides join one heading only when each keeps everything on the slide before, so every other slide keeps its own number for talking about it with classmates. `'same title'` joins every run of slides with the same title, a shorter document for listening straight through |
+| `REAL_BULLETS` [Lists and bullets] | Bullets as real Word bulleted lists, nested as on the slide |
+| `NUMBER_RULE`, `NUMBER_WORD_HYPHENS` [Large numbers] | `'digits'`: numbers of 1,000 or more outside code, "140 thousand" when round or approximate ("about 170.8 thousand dollars"), otherwise digits without the comma (2413), table cells and arithmetic included; years and page numbers left as digits. `'words'` writes exact whole numbers in words ("two thousand four hundred thirteen"); `'off'` leaves numbers as they are |
+| `OUTPUT_TABLES` [Program output that is a table] | Program output that prints as a table as a real Word table, after a line saying so ("R output as a table"). Output is recognized by its printed format; only R's formats so far: `summary()` coefficients, `aov()`, `anova()`, lavaan estimates, named vectors, and printed matrices and small data frames (`cor()`, `fa()`'s variance table; a matrix printed with a cutoff, read by column position with blank cells) |
+| `CODE_LANGUAGES` [Programming language] | None: every recognized format is tried, the lead-in line is "Output as a table", and the review list asks for the language. With R named, the lead-in is "R output as a table" and a slide's own "In R:" label before code is dropped (the code marker replaces it). With only other languages named, R's formats aren't tried, so their output stays as code |
+| `SHORT_MATH`, `SUPERSCRIPTS_AS_WORDS`, `SUBSCRIPTS_AS_WORDS`, `TIMES_AS_WORD` [Short math and signs in the companion's text] | A symbol or two stored as an equation written as words (`'single symbol'`: only a symbol with no sign or operator); "R-squared", "beta sub k", and "times" in prose, for a superscript typed as a character (0.68²) too; with a subscript, a power typed before it goes after it (sigma sub i squared), an accent is a word (theta hat sub i), and letters that are separate indices are spaced (lambda sub j 1; max and obs kept); a letter left with an accent is flagged |
+| `REMOVE_QUOTES`, `COLONS_TO_COMMAS` [Quote marks and colons] | Quote marks removed from text; colons in sentences become commas |
+| `CODE_MARKERS` [Code in the companion document] | Code marked "Begin code block." and "End code block."; a house style can name the language ("Begin R code block.") |
+| `FIGURE_PREFIX` [Figures in the companion document] | "Figure. " before each description |
+| `SIGNS_AS_WORDS` [Short math and signs in the companion's text] | In sentences and tables, ranges with "to" (18 to 44, $35k to $75k, between 16 and 35), and comparison signs, the tilde, arrows and check marks as words ($34999 or less, less than 5, about 13%, safety up, H1 supported; "≈ 0.64" after a number is "is about 0.64", or ", about 0.64" when the sentence already has "is"); not in headings, code, equations, R output tables, or a sum with an equals sign |
+| `JOIN_LABELS` [Labels and values] | A short label in its own box just above or left of a sentence or value is joined to it on one line ("H1. More frequent contact …", "Example, Black vs White …", "38.78% of adults …"); not a label laid over other text, a list item, or one leading into an equation. A symbol beside its meaning is joined with "means" either way |
+| `TABLE_PALETTE` [Table palette] | None: table cells set apart by a fill other than white are flagged, since the color may carry a meaning their text doesn't say; the palette's header, body and total fills aren't. Whole rows or columns in one color (banding, emphasis) and colors that match their cells' words (Higher, Lower) aren't flagged either |
+| `LANGUAGE` [Spelling variety] | en-US |
+| `AGENDA_RE`, `PART_RE` | Slides titled Agenda, Today's agenda, Today's plan, Outline or Roadmap mark the document's sections: each later agenda opens the section it shows in bold, and one whose list was written before becomes a line, "Today's Agenda, as on slide 2; next, Measurement." Without agendas, slides titled "Part 1: …" mark them |
+| `MONO` | Code is recognized by its font: a paragraph whose text is all in a monospace font (Courier New, Consolas, Menlo, or any font with Mono or Code in its name) is code. The report names the fonts it read as code, and the review list flags lines that look like code (an assignment arrow, a pipe, `library(`) in any other font |
+| `GRID_TABLES`, `GRID_FLAG` | A schedule laid out in text boxes (a column of row labels like Week 12, Week 13, and two or more boxes beside one of them) becomes a table, flagged for a header row, since the slide doesn't name its columns. Other text boxes laid out in rows and columns are flagged as possibly better as a table, to make by hand |
+| `VECTOR_WIDE_MAX` | R's named vectors up to 8 entries become one row; longer ones (and ones R wraps over several lines) one row per name |
+| `BODY_FONT`, `CODE_FONT` | Times New Roman and Consolas |
 
-Each is described in the "Settings you may want to change" block at the top of `pptx2notes.py`. There is no settings file yet; the instructor edits the values in the script.
+Settings without a house-style entry (the last five rows) are changed in the `Settings` class near the top of `pptx2notes.py`, which describes each; a script can also pass its own (`convert(deck, settings=Settings(BUILD_JOIN='same title'))`).
+
+Not settings: a merged cell's value is repeated in each row or column it spans, and empty spacer rows are left out. Color-coded cells are flagged, not worded, since what a color means is the instructor's to say (add the word in the companion, and a cue on the slide). A short tag laid over another text box (a verdict beside a bullet) is flagged too, since the deck doesn't say which line it belongs to.
+
+## reuse.py: slides already done in an earlier deck
+
+Slides which have been remediated in a past week can be copied over rather than remediated again ([before you start](../guide/slides.md#before-you-start)). This script lists reused slides, and pictures already described in an earlier deck. Give each earlier deck as both an untouched copy (as exported, before remediation) and as shipped: slides are matched against the untouched copy, which came out of the same export as the new deck, then found in the shipped deck by their words.
+
+Slides are tagged as *reused*, *reused+edited* (with the words the shipped slide lacks: possible new edits), *related* (a rewrite or a recurring slide, such as an agenda, sharing a title), or *new*. A picture with no description that is the same image as a described or decorative picture in a shipped deck is listed with that description, which may carry over or may need rewriting for the new slide.
+
+```
+python3 reuse.py lecture5.pptx --prior lecture4_untouched.pptx lecture4.pptx --prior lecture3_untouched.pptx lecture3.pptx
+python3 reuse.py lecture5.pptx --prior lecture4.pptx          # no untouched copy: less reliable
+```
+
+Check each match on the slides before copying. The shipped match is weakest on builds (several shipped slides hold the same words) and on slides that are mostly one picture.
+
+## review_notes.py: the review loop in the speaker notes
+
+The [review loop](../ai-assistant/review-loop.md) keeps the conversation about each slide in its speaker notes: an assistant's OPEN items (each with a default) and DONE items, and the instructor's replies beside them. The reply syntax is in that chapter.
+
+- `write` puts a block on every slide from a JSON file of items (tag, text, and for OPEN items the default), replacing any block already there and keeping the instructor's own notes below a `***` line. It stops, writing nothing, if an item names a slide the deck doesn't have.
+- `read` gives each item's decision: no reply takes the default; OK approves; SKIP declines or undoes; an instruction starts with the assistant's name, as in the block's header ("CLAUDE: …"). A reply it can't read, one naming an item the slide doesn't have, or OK and SKIP on the same item, is listed for the assistant to ask about, not guessed at. It also lists requests the instructor wrote outside the blocks.
+- `clear` removes the blocks, the requests and the [a] labels written into object names, before shipping, since screen readers read speaker notes.
+
+```
+python3 review_notes.py write deck.pptx items.json      # writes deck_notes.pptx
+python3 review_notes.py read deck_notes.pptx [--json]
+python3 review_notes.py clear deck_notes.pptx            # writes deck_notes_cleared.pptx
+```
+
+`write` and `clear` write a new file, never over an existing one, so the deck with the notes is kept as the record of the review. Deciding what the items say, and carrying out the replies, stay with the assistant.
+
+## rmd_pdf.py: the knitted PDF after Autotag
+
+pdfTeX, which knits R Markdown to PDF, writes no tags, so the PDF's first tags come from Acrobat Pro's Autotag, which guesses wrong in consistent ways ([R Markdown, step 4](../guide/rmarkdown.md#4-remediate-the-knitted-pdf)). This corrects them from a config file of approved texts, kept beside the .Rmd, since every knit needs Autotag and the corrections again.
+
+```
+python3 rmd_pdf.py config worksheet.Rmd --not-headings "Course 101" "May 2027"   # drafts worksheet_pdf_config.json
+python3 rmd_pdf.py fix worksheet_autotagged.pdf worksheet_pdf_config.json -o worksheet.pdf --rmd worksheet.Rmd
+python3 rmd_pdf.py check worksheet.pdf worksheet_pdf_config.json --rmd worksheet.Rmd --against worksheet_autotagged.pdf
+```
+
+1. `config` drafts the file from the .Rmd: the headings, the first item of each list (so real lists stay lists), and the `fig.alt` texts in order.
+2. **The instructor reviews the file**, and adds the display equations' readings once approved.
+3. `fix` runs on the knitted PDF after Autotag: it sorts what Autotag called figures into plots, equations and text; corrects headings and reading order; makes page numbers artifacts; describes links; and gives inline symbols a screen reader misreads (not-equal, mu) spoken text. `fix` runs its three passes (`remediate_rmd_pdf.py`, `rmd_pdf_postfix.py`, `rmd_pdf_inline_math.py`) in order.
+4. `check` (also run at the end of `fix`) exits with status 1 if anything fails: text outside the tags, the approved texts, the headings against the .Rmd, title and language, links, reading order (it says where a block jumps, for the file's `merge_ranges`), page numbers, and every page rendering as the Autotagged file did. Then run `qpdf --check` and Acrobat's accessibility checker.
+
+Not handled: a whole page Autotag tagged as one paragraph (the headings check flags it). It needs `pdfplumber` and poppler's `pdftoppm`, and can take a few minutes on a long worksheet.
+
+## triage.py: what needs a structural fix
+
+Stage 1 of the [slides chapter](../guide/slides.md#1-structure) fixes structure before anything is described. This lists the slides that may need a structural change:
+
+- **SPLIT:** a build (animation) whose later steps cover earlier content. The PDF shows each slide in its final state, so the covered content is never seen; split the build into slides, or, for a table revealed under covers, use `cells.py`.
+- **GROUP:** four or more loose pictures, likely a figure's pieces (`group.py`).
+- **TITLE:** no title, an empty one, or one inside a group, so the slide has no heading in the PDF.
+
+```
+python3 triage.py lecture.pptx [--csv triage.csv]
+```
+
+Each finding is a place to look, not a verdict: a callout placed over a picture on purpose is listed too. On our untouched Keynote exports, every SPLIT it found was a table revealed under covers.
 
 ## Known limits
 
 - **English only.** The rules that rejoin sentence fragments, and the equation readings, use English word lists.
-- **Built around one course.** The heuristics come from one instructor's decks: decks authored in Keynote, exported to .pptx, re-saved in PowerPoint (which Keynote's equations need) and remediated in PowerPoint. Decks from other sources may surface cases the scripts don't handle. The review list is there to catch them.
-- **Tested** with Python 3.10.12, python-pptx 1.0.2, python-docx 1.2.0, lxml 6.1.3, and pikepdf 10.13.0.post1.
+- **`mathspeech.py` is narrow.** In the companion, it writes a symbol or two inside a sentence as words (mu, beta sub 1), since Word announces the start of every equation ([E17](../guide/equations.md#e17)). Full equations stay live Word equations, read by the listener's screen reader and math add-on, not by this script; it can also draft a written reading of a full equation for the instructor to review ([E11](../guide/equations.md#e11)). It follows the guide's own reading conventions, not ClearSpeak, and reads S followed by E or D as SE or SD, a statistics habit.
+- **Code needs a code font.** Code set in a proportional font is read as prose, without code markers or straight quotes. The review list flags lines that look like code, but only by common R and Python patterns.
+- **Built around one course.** The heuristics come from one instructor's decks: decks authored in Keynote, exported to .pptx, re-saved in PowerPoint ([before you start](../guide/slides.md#before-you-start)) and remediated in PowerPoint. Decks from other sources may surface cases the scripts don't handle. The review list is there to catch them.
+- **Tested** with Python 3.10.12, python-pptx 1.0.2, python-docx 1.2.0, lxml 6.1.3, pikepdf 10.13.0.post1, and pdfplumber 0.11.10.
 
 ## How these were developed
 

@@ -2,19 +2,42 @@
 '''
 pdf_audit.py -- inventory a PDF's tag structure (a tagged-PDF audit).
 
-    python3 pdf_audit.py paper.pdf [other.pdf ...]      # counts, language, figures and alt text
-    python3 pdf_audit.py --headings paper.pdf           # heading tags with their text, in order
+A screen reader reads a PDF through its tags. This script lists them: whether the PDF
+is tagged, its language, its title and whether a viewer shows the title rather
+than the file name, how many of each tag it has, how many figures and formulas
+have alt text, and the start of the alt text on each page. --headings lists the
+headings in order; --formulas lists each equation's reading in full; --check flags what is
+mechanically wrong. Use it on a PDF exported from PowerPoint, a knitted R Markdown PDF, or a
+publisher's PDF of a reading. It reports; it changes nothing.
+
+    python3 pdf_audit.py paper.pdf [other.pdf ...]      # language, title, tag counts, figures and formulas with alt text
+    python3 pdf_audit.py --headings paper.pdf           # heading tags with their text, in order (needs pdfplumber)
+    python3 pdf_audit.py --formulas lecture.pdf         # each Formula tag's reading in full: /Alt, ActualText, MathML
+    python3 pdf_audit.py --check lecture.pdf [--expect-formulas 15]   # problems only; exit status 1 if any
+
+--check flags: not tagged; no language; no title, or a title the viewer doesn't show; a figure or
+formula with no alt text, or a placeholder for one (a file name, "Image", "Line Line": alt_audit.py's
+rules; a formula PowerPoint read as just "equation,", which a one-symbol equation gets); alt text
+ending in a shape type PowerPoint added (" (Grouped Object)": pdf_alt.py strip removes these);
+a heading level skipped (H1 then H3); and, with --expect-formulas, a formula count
+that doesn't match (the deck's equation count). The judgment calls stay with a person: whether a
+reading is right, whether an undescribed figure is an artifact, the reading order.
+
+Custom tags are counted as the standard tag the PDF's RoleMap maps them to. The summary also gives
+the PDF version and any PDF/UA claim in its metadata.
 
 Walks the WHOLE structure tree (every child at every level). An early version stopped after the
 first child of each node and reported a fully tagged paper as nearly empty -- if a count looks
 implausibly low, suspect the walker before the file.
 '''
-import sys
 from collections import Counter, defaultdict
+import re, sys
 import pikepdf
 
 
 def walk(node, pages, visit, pg=None, seen=None):
+    '''Visit every tag in the structure tree, depth first, tracking the page each is on.
+    `seen` stops a loop if the tree refers back to a tag it has already visited.'''
     seen = set() if seen is None else seen
     if isinstance(node, pikepdf.Array):
         for child in node:
@@ -36,31 +59,133 @@ def walk(node, pages, visit, pg=None, seen=None):
         walk(kids, pages, visit, pg, seen)
 
 
-def audit(path):
-    pdf = pikepdf.open(path)
+def role(node, rolemap):
+    '''A tag's standard type, following the RoleMap (a custom /Equation mapped to /Formula).'''
+    s, seen = str(node.get('/S')), set()
+    while rolemap is not None and s in rolemap and s not in seen:
+        seen.add(s); s = str(rolemap[s])
+    return s
+
+
+def inventory(pdf):
+    '''(tagged, counts by standard type, [(page, type, node)] for figures and formulas, [(page,
+    level)] for headings in order). The nodes stay valid only while pdf is open.'''
     pages = {p.objgen: i + 1 for i, p in enumerate(pdf.pages)}
-    counts = Counter(); figures = []
-    def visit(node, pg):
-        s = str(node.get('/S')); counts[s] += 1
-        if s in ('/Figure', '/Formula'):
-            alt = node.get('/Alt')
-            figures.append((pg, s, str(alt) if alt is not None else None))
     st = pdf.Root.get('/StructTreeRoot')
+    rolemap = st.get('/RoleMap') if st is not None else None
+    counts = Counter(); items = []; heads = []
+    def visit(node, pg):
+        s = role(node, rolemap); counts[s] += 1
+        if s in ('/Figure', '/Formula'): items.append((pg, s, node))
+        m = re.fullmatch(r'/H(\d)', s)
+        if m: heads.append((pg, int(m.group(1))))
     if st is not None:
         walk(st.get('/K'), pages, visit)
+    return st is not None, counts, items, heads
+
+
+def pdfua(pdf):
+    '''The PDF/UA part claimed in the XMP metadata, or None.'''
+    try:
+        with pdf.open_metadata() as meta:
+            return meta.get('pdfuaid:part')
+    except Exception:
+        return None
+
+
+def audit(path):
+    '''Print the summary for one PDF.'''
+    pdf = pikepdf.open(path)
+    tagged, counts, items, _ = inventory(pdf)
+    figures = [(pg, s, str(n.get('/Alt')) if n.get('/Alt') is not None else None) for pg, s, n in items]
     print(f'===== {path}')
-    print(f'  Lang: {pdf.Root.get("/Lang")!s}   tagged: {st is not None}   pages: {len(pdf.pages)}')
+    ua = pdfua(pdf)
+    print(f'  Lang: {pdf.Root.get("/Lang")!s}   tagged: {tagged}   pages: {len(pdf.pages)}   '
+          f'PDF {pdf.pdf_version}' + (f', claims PDF/UA-{ua}' if ua else ', no PDF/UA claim'))
+    # The title a viewer can show, and whether it is set to show it instead of the file name.
+    title = pdf.docinfo.get('/Title') if pdf.trailer.get('/Info') is not None else None
+    vp = pdf.Root.get('/ViewerPreferences')
+    shown = bool(vp.get('/DisplayDocTitle')) if vp is not None else False
+    print(f'  Title: {str(title) if title else "(none)"}   shown as the window title: {shown}')
     print('  tags: ' + ', '.join(f'{k[1:]} {v}' for k, v in counts.most_common()))
     per_page = defaultdict(list)
     for pg, s, alt in figures:
         per_page[pg].append(alt)
-    print(f'  figures: {len(figures)}, with alt text: {sum(1 for f in figures if f[2])}')
+    for kind in ('/Figure', '/Formula'):
+        these = [f for f in figures if f[1] == kind]
+        print(f'  {kind[1:].lower()}s: {len(these)}, with alt text: {sum(1 for f in these if f[2])}')
     for pg in sorted(per_page, key=lambda x: (x is None, x)):
         alts = per_page[pg]
-        print(f'    p{pg}: {len(alts)} figure(s); ' + '; '.join((a[:60] + '...') if a else '(no alt)' for a in alts))
+        print(f'    p{pg}: {len(alts)} figure(s) or formula(s); ' + '; '.join((a[:60] + '...') if a else '(no alt)' for a in alts))
+
+
+def formulas(path):
+    '''Print each Formula tag's reading in full: its /Alt, its ActualText, and whether MathML is
+    attached (an associated file, as PDF 2.0 allows).'''
+    pdf = pikepdf.open(path)
+    tagged, counts, items, _ = inventory(pdf)
+    print(f'===== {path}')
+    fs = [(pg, n) for pg, s, n in items if s == '/Formula']
+    print(f'  formulas: {len(fs)}')
+    for k, (pg, n) in enumerate(fs, 1):
+        alt, act = n.get('/Alt'), n.get('/ActualText')
+        mathml = any('mathml' in str(f.get('/Subtype', '')).lower() or str(f.get('/F', '')).endswith('.mml')
+                     for f in (n.get('/AF') or []) if isinstance(f, pikepdf.Dictionary))
+        print(f'  {k:3}. p{pg}: {str(alt) if alt is not None else "(no alt text)"}')
+        if act is not None: print(f'       ActualText: {act}')
+        if mathml: print('       MathML attached')
+
+
+def check(path, expect_formulas=None):
+    '''Print only what is mechanically wrong. Returns the number of problems.'''
+    from alt_audit import classify            # the same rules as for a deck's alt text
+    from pdf_alt import SUFFIX_RE
+    pdf = pikepdf.open(path)
+    tagged, counts, items, heads = inventory(pdf)
+    probs = []
+    if not tagged:
+        probs.append('not tagged: no structure tree (a screen reader gets no headings, figures or reading order)')
+    if not str(pdf.Root.get('/Lang', '')).strip():
+        probs.append('no document language (/Lang): a screen reader may use the wrong voice')
+    title = pdf.docinfo.get('/Title') if pdf.trailer.get('/Info') is not None else None
+    vp = pdf.Root.get('/ViewerPreferences')
+    if not (title and str(title).strip()):
+        probs.append('no document title')
+    elif not (vp is not None and bool(vp.get('/DisplayDocTitle'))):
+        probs.append('the title is not shown: a viewer shows the file name (set DisplayDocTitle)')
+    for pg, s, n in items:
+        alt = n.get('/Alt'); text = str(alt) if alt is not None else ''
+        kind = s[1:].lower()
+        verdict = classify(text.strip(' ,.;:'), '')   # "equation,": PowerPoint's reading failed
+        if s == '/Formula' and text.strip(' ,.;:').lower() == 'equation':
+            probs.append(f'p{pg}: a formula PowerPoint wrote no reading for ("equation,"): usually a one-symbol '
+                         'equation; type the symbol as plain text (equations.md, E15)')
+        elif verdict == 'MISSING':
+            probs.append(f'p{pg}: a {kind} with no alt text')
+        elif verdict in ('FILENAME', 'GENERIC'):
+            probs.append(f'p{pg}: a {kind} whose alt text is a placeholder ({verdict.lower()}): "{text[:50]}"')
+        if SUFFIX_RE.search(text):
+            probs.append(f'p{pg}: alt text ends in a shape type PowerPoint added: "...{text[-40:]}" (pdf_alt.py strip)')
+    prev = None
+    for pg, lvl in heads:
+        if prev is not None and lvl > prev + 1:
+            probs.append(f'p{pg}: heading level skipped, H{prev} then H{lvl}')
+        prev = lvl
+    nf = sum(1 for _, s, _ in items if s == '/Formula')
+    if expect_formulas is not None and nf != expect_formulas:
+        probs.append(f'{nf} formula tags, {expect_formulas} expected: an equation was lost or exported as a picture')
+    print(f'===== {path}')
+    if probs:
+        for x in probs: print('  - ' + x)
+    else:
+        print('  nothing flagged' + (f' ({nf} formulas, as expected)' if expect_formulas is not None else ''))
+    return len(probs)
 
 
 def headings(path):
+    '''Print each heading tag with its text. Tags hold only references (marked-content
+    ids) to text on the page, so pdfplumber reads the page's text by id and the two
+    are matched up.'''
     import pdfplumber
     pdf = pikepdf.open(path); pl = pdfplumber.open(path)
     pages = {p.objgen: i for i, p in enumerate(pdf.pages)}
@@ -100,6 +225,8 @@ def headings(path):
             first = refs[0][0] + 1 if refs and refs[0][0] is not None else '?'
             print(f'  {s[1:]:6} p{first:<3} {text[:90]}')
     print(f'===== {path}')
+    if pdf.Root.get('/StructTreeRoot') is None:
+        print('  not tagged: no headings to list'); return
     walk(pdf.Root.StructTreeRoot.get('/K'), pages1, visit)
 
 
@@ -109,6 +236,14 @@ if __name__ == '__main__':
                                              'with the start of their alt text, and (with --headings) the headings in order.')
     ap.add_argument('pdfs', nargs='+', metavar='pdf', help='one or more PDF files')
     ap.add_argument('--headings', action='store_true', help='list the heading tags with their text, in order')
+    ap.add_argument('--formulas', action='store_true', help="list each formula's reading in full")
+    ap.add_argument('--check', action='store_true', help='flag only what is mechanically wrong; exit status 1 if anything is')
+    ap.add_argument('--expect-formulas', type=int, metavar='N', help='with --check: the number of equations the deck has')
     args = ap.parse_args()
+    bad = 0
     for p in args.pdfs:
-        headings(p) if args.headings else audit(p)
+        if args.check: bad += check(p, args.expect_formulas)
+        elif args.formulas: formulas(p)
+        elif args.headings: headings(p)
+        else: audit(p)
+    sys.exit(1 if bad else 0)

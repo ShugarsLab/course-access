@@ -36,11 +36,11 @@ Each stage is described further below. For those working by hand, we've included
 These steps apply however the deck is remediated.
 
 1. **Keep an untouched copy** of the deck before anything changes. Later stages compare against it, and it is the only record of what the export looked like.
-2. **Re-save an exported deck in PowerPoint.** Open a deck exported from Keynote in PowerPoint and save it once before any script or assistant works on it: until then, some tools can't see its equations ([E20](equations.md#e20)).
+2. **Re-save an exported deck in PowerPoint.** Open a deck exported from another app (Keynote, Google Slides) in PowerPoint and save it once before any script or assistant works on it, so every later step works on the file as PowerPoint will export it. We have tested this with Keynote's exports. Either way, check equations in PowerPoint ([E20](equations.md#e20)).
 3. **Carry over slides already remediated** in an earlier deck rather than redoing them. Copy them from the remediated deck and paste with _Keep Source Formatting_, which keeps alt text, groups, decorative flags, and table settings. Then review them in the new deck like any other slide: a description that was right in one lecture can be wrong in the next.
 4. **Work from the slides as students see them.** PowerPoint's Normal view, with its slide thumbnails, shows each slide with everything drawn on top of its pictures, which is what students see in the posted PDF. Describe from the slide there, not from a picture file opened on its own. To see a build step by step, play it in Slide Show. An assistant works from images of the rendered slides ([two ways an assistant can work](../ai-assistant/README.md#two-ways-an-ai-assistant-can-work)).
 
-**With the scripts.** `alt_audit.py` gives a first measure of the scope of work: how many pictures have real descriptions, how many carry a file name or a placeholder, and how many look like repeats that could be decorative. Reuse matching across decks is planned.
+**With the scripts.** `alt_audit.py` gives a first measure of the scope of work: how many pictures have real descriptions, how many carry a file name or a placeholder, and how many look like repeats that could be decorative. `reuse.py` lists the slides already remediated in an earlier deck, and pictures already described there.
 
 **With an AI assistant.**
 
@@ -70,7 +70,7 @@ Note that grouping removes any animation on the pieces. This is one reason to re
 6. **Make a typed title a real title:** choose a layout with a title (Home › Layout), move the text into the title placeholder, and match the old formatting.
 7. **Dissolve a group that holds a whole slide,** regroup any figure inside it, and check that no piece lost its fill.
 
-**With the scripts.** None released yet. Checks for content covered later in a build, and for loose figure pieces, are planned.
+**With the scripts.** `group.py` groups a figure's pieces under one description, keeping the drawing order, and dissolves a group, copying its fill down to the pieces that use it (*Editing the file directly*, below). `triage.py` lists the slides to look at: a build whose later steps cover earlier content, loose pictures that may be one figure's pieces, and a missing or grouped title.
 
 **With an AI assistant.**
 
@@ -92,7 +92,7 @@ Note that grouping removes any animation on the pieces. This is one reason to re
 
 **What and why.** Before anyone writes a description, settle what each object *is*. In our first full deck, a quarter of the drafted descriptions were for objects later marked decorative, deleted, or turned into text. This stage also catches problems that aren't about description:
 
-- **Typos and errors** in slide text, titles, table cells, and code. Code is checked for curly quotes, which break code students paste.
+- **Typos and errors** in slide text, titles, table cells, and code. Code is checked for curly quotes, which break code students paste, and is in a monospace font, which is how the Word companion tells code from prose.
 - **Pictures of text become real text,** and pictures of equations become live equations ([E2](equations.md#e2)). A screenshot kept to show a highlighted part in context stays a picture ([F11](figures.md#f11)).
 - **Pictures of tables become real tables** with their header row (and header column) marked, with the exceptions in [F11](figures.md#f11).
 - **Table cells hidden under shapes are emptied:** a screen reader reads them on every slide of the build, giving the answers away.
@@ -113,7 +113,7 @@ Note that grouping removes any animation on the pieces. This is one reason to re
 6. In the **Alt Text** pane (right-click › View Alt Text), clear placeholder text, and note which figures need a description and which will be decorative.
 7. Check contrast where text sits on color or a picture. Check Accessibility flags some of it; a contrast checker with an eyedropper covers the rest.
 
-**With the scripts.** `cells.py detect` lists table cells hidden under a covering shape, and `cells.py blank` empties the ones the instructor names. `alt_audit.py` lists placeholder alt text by slide.
+**With the scripts.** `cells.py detect` lists table cells hidden under a covering shape, and `cells.py blank` empties the ones the instructor names. `alt_audit.py` lists placeholder alt text by slide. `contrast.py` lists text below the contrast ratios, by slide, with both colors; text on a picture or gradient is listed for checking by eye.
 
 **With an AI assistant.**
 
@@ -178,7 +178,7 @@ Repeated **text** is marked decorative here: a title repeated across a build, a 
 2. Mark repeated text and pure decoration decorative: Accessibility › **Mark as Decorative**, or the checkbox in the Alt Text pane.
 3. Check each reordered slide for text that has slipped behind a shape.
 
-**With the scripts.** None released yet. A check for the title-first and left-to-right rules is planned.
+**With the scripts.** `decorate.py` marks shapes decorative without clearing their alt text, as PowerPoint's checkbox does, and `decorate.py sweep` marks the pieces of every described group. `order.py check` lists slides where the title isn't read first or side-by-side panels are read right before left; `order.py snapshot` and `diff` record the order before the pass and show what changed.
 
 **With an AI assistant.**
 
@@ -222,11 +222,11 @@ Repeated **text** is marked decorative here: a title repeated across a build, a 
 2. **Run Check Accessibility** last before exporting (Accessibility › Check Accessibility; turn off "Show only issues on current slide"). It checks that alt text exists, not that it is any good, and flags some deliberate choices, such as a title kept across a run of slides. Treat it as a quick check, not a sign-off.
 3. **Export the PDF from PowerPoint** with the accessibility option: on Windows, File › Save As › PDF › Options › **Document structure tags for accessibility**; on Mac, File › Save As › PDF › **Best for electronic distribution and accessibility**. On a Mac this uploads the deck to a Microsoft service; check that your institution allows it.
 4. **Check the PDF:** tagged, language set, title shown, alt text on every figure, header cells on tables, a heading for each slide (Acrobat's accessibility checker covers these). List each equation's reading and fix any bad one in the equation itself ([E5](equations.md#e5)).
-5. **Remove " (Grouped Object)"** from the PDF's alt text. PowerPoint appends it to every grouped figure's description on each export. In Acrobat Pro, edit the figure's alternate text in the tags.
+5. **Remove " (Grouped Object)"** from the PDF's alt text. PowerPoint appends it to every grouped figure's description on each export, and the shape's type (" (Rectangle)", " (Oval)", " (Straight Connector)") to some described shapes. In Acrobat Pro, edit the figure's alternate text in the tags.
 6. **Never run Acrobat's Autotag on a PowerPoint export:** it discards PowerPoint's tags, including every equation's reading ([E6](equations.md#e6)).
 7. **If the .pptx itself is shared:** remove animations, comments, and speaker notes not meant for students, and give objects short meaningful names, since screen readers read both.
 
-**With the scripts.** `pdf_audit.py` lists the PDF's tags: language, headings, figures, and their alt text. A script to remove " (Grouped Object)" is planned.
+**With the scripts.** `pdf_audit.py` lists the PDF's tags: language, headings, figures, and their alt text; `--check` flags what is mechanically wrong (with `--expect-formulas`, a lost equation), and `--formulas` lists each equation's reading in full. `pdf_alt.py strip` removes " (Grouped Object)" and the other shape types PowerPoint adds.
 
 **With an AI assistant.**
 

@@ -1,22 +1,39 @@
 '''mathspeech.py -- spoken reading of Office Math, walked as a tree.
 
-Reading a linearized STRING of the maths loses structure: a sub-and-superscript (d_i squared)
+Used by pptx2notes.py for a symbol or two inside a sentence, or for a symbol joined to
+its meaning ("n means sample size"), within the Word companion. These improve the
+listening experience, since symbols would otherwise be announced as an equation (E17
+in the guide). Full equations stay live Word equations, navigable and read by the listener's
+own screen reader.
+
+It can also read a full equation, though live equations are better wherever they are
+possible. equations.py --list uses this to draft a reading of each equation in a deck, to
+compare with the reading PowerPoint writes into the PDF (E11, E19).
+
+speak(math) -> str, where math is a list of m:oMath elements (ElementTree or lxml).
+
+How it works: _node() turns each piece of the equation tree into Items (an operand, an
+operator, a bracket); _join() turns a list of Items into words, deciding where to say
+"times", "negative", "the quantity" and where a comma closes a group; speak() runs the
+two over each equation.
+
+Reading a linearized STRING of the math loses structure: a sub-and-superscript (d_i squared)
 comes out as "di2", a summation's limits run together ("j equals 1nx"), and a bar over a
-subscripted symbol breaks the parse. This reads the m:oMath tree directly and applies the
+subscripted symbol breaks the parse. This script reads the m:oMath tree directly and applies the
 equation-reading rules in the guide's equations chapter:
 
-- operations spelled out ("minus", "times", "squared", "to the negative 8");
+- operations spelled out ("minus", "times", "squared", "to the power of negative 8");
 - fractions by length: "a divided by b" when short, otherwise "a fraction where the numerator
   is ... and the denominator is ...";
 - "end of the square root" only when nothing else marks where the radical stops;
 - grouping parentheses kept literal; implied multiplication read as "times";
 - a bar changes the symbol: mu bar, mu bar sub i.
 
-speak(maths) -> str, where maths is a list of m:oMath elements (ElementTree or lxml).
 '''
 import re
 import unicodedata
 
+# XML namespace for math
 M = '{http://schemas.openxmlformats.org/officeDocument/2006/math}'
 
 GREEK = {
@@ -25,6 +42,8 @@ GREEK = {
     'π': 'pi', 'ρ': 'rho', 'σ': 'sigma', 'τ': 'tau', 'φ': 'phi', 'ϕ': 'phi', 'χ': 'chi',
     'ψ': 'psi', 'ω': 'omega', 'Δ': 'capital delta', 'Σ': 'capital sigma', 'Ω': 'capital omega',
     'Φ': 'capital phi', 'Γ': 'capital gamma', 'Λ': 'capital lambda', 'Π': 'capital pi',
+    'ϵ': 'epsilon', 'ϑ': 'theta', 'ι': 'iota', 'ο': 'omicron', 'υ': 'upsilon',
+    'Θ': 'capital theta', 'Ξ': 'capital xi', 'Ψ': 'capital psi', 'Υ': 'capital upsilon',
 }
 OPS = {
     '=': 'equals', '≠': 'is not equal to', '<': 'is less than', '>': 'is greater than',
@@ -37,7 +56,7 @@ OPS = {
 RELATIONS = {'=', '≠', '<', '>', '≤', '≥', '≈', '∈', '→', '~', '∼', '∝'}
 NARY = {'∑': 'sum', '∏': 'product', '∫': 'integral'}
 FUNCS = {'min': 'the minimum of', 'max': 'the maximum of', 'log': 'the log of',
-         'ln': 'the natural log of', 'exp': 'e to the', 'sin': 'sine of', 'cos': 'cosine of'}
+         'ln': 'the natural log of', 'exp': 'e to the power of', 'sin': 'sine of', 'cos': 'cosine of'}
 ACCENTS = {'̂': 'hat', '̃': 'tilde', '̇': 'dot', '⃗': 'vector',
            '̄': 'bar', '̅': 'bar'}
 
@@ -125,10 +144,23 @@ def _seq(e):
 def _join(items):
     '''Items -> text: operators spelled out, unary minus as "negative", juxtaposed operands as "times".'''
     out, prev = [], None
+    fn_args = None                  # 'list' after "N of": the next operand's commas become "and"
+    # Brackets typed as characters, N ( mu , sigma ): mark an opening bracket whose group holds a
+    # comma, so it reads as a function's list like a built one.
+    for i, it in enumerate(items):
+        if it.kind == 'open' and not hasattr(it, 'nargs'):
+            depth = 0
+            for later in items[i + 1:]:
+                if later.kind == 'open': depth += 1
+                elif later.kind == 'close':
+                    if depth == 0: break
+                    depth -= 1
+                elif later.kind == 'comma' and depth == 0:
+                    it.nargs = 2; break
     for it in items:
         if prev is not None and getattr(prev, 'rad', False) and getattr(prev, 'multi', False) \
                 and not prev.text.endswith('square root,'):
-            out.append(', end of the square root,')   # a multi-term radical followed by more maths
+            out.append(', end of the square root,')   # a multi-term radical followed by more math
         if prev is not None and getattr(prev, 'frac', False) and it.kind in ('operand', 'open', 'prefix'):
             out.append(',')          # "1 divided by n, times the sum ...": the comma closes the fraction
         if it.kind == 'op':
@@ -141,15 +173,26 @@ def _join(items):
                 continue
             out.append(OPS[it.text])
         elif it.kind == 'open':
-            # Grouping is spoken, not punctuated (parentheses read badly aloud). "the quantity ... ," follows spoken-maths practice; the comma is the
+            # Grouping is spoken, not punctuated (parentheses read badly aloud). "the quantity ... ,"
+            # follows spoken-math practice; the comma is the
             # end marker, since pauses alone do not carry scope (ETS 2016).
+            if prev is not None and prev.kind == 'operand' and prev.text in FUNCS and out and out[-1] == prev.text:
+                # exp(b0) typed as letters, not built as a function: read as one, "e to the power of"
+                out[-1] = FUNCS[prev.text]; prev = it; fn_args = 'one'
+                continue
+            if prev is not None and prev.kind == 'operand' and getattr(it, 'nargs', 1) > 1 and out and out[-1] == prev.text:
+                # N(mu, sigma): a letter with a list in brackets is a function of it, "N of mu and sigma"
+                out.append('of'); prev = it
+                fn_args = 'chars' if not hasattr(it, 'args') else 'list'   # typed brackets: commas are items
+                continue
             if prev is not None and prev.kind in ('operand', 'close', 'postfix'):
                 out.append('times')
             out.append('the quantity')
         elif it.kind == 'close':
+            if fn_args == 'chars': fn_args = None
             out.append(',')
         elif it.kind == 'comma':
-            out.append(',')
+            out.append('and' if fn_args == 'chars' else ',')
         elif it.kind == 'prefix':
             if prev is not None and prev.kind in ('operand', 'close', 'postfix'):
                 out.append(', times' if prev.kind == 'postfix' else 'times')
@@ -171,6 +214,9 @@ def _join(items):
                 txt = 'and so on'
             if re.fullmatch(r'\.\d+', txt):
                 txt = '0' + txt
+            if fn_args == 'list':
+                txt = txt.replace(', ', ' and ')
+            if fn_args != 'chars': fn_args = None
             out.append(txt)
         prev = it
     s = ' '.join(x for x in out if x)
@@ -197,29 +243,31 @@ def _power(sup):
         return 'squared'
     if s == '3':
         return 'cubed'
-    return f'to the {s}'
+    return f'to the power of {s}'
 
 
 def _node(e):
+    '''One element of the equation tree -> a list of Items. Each branch below handles one
+    kind of structure: a run of characters, a fraction, a root, scripts (sub, sup), an
+    accent or bar, a large operator (sum, product), brackets, a function, limits.'''
     tag = _local(e)
     if tag in ('rPr', 'ctrlPr', 'oMathParaPr', 'fPr', 'radPr', 'dPr', 'naryPr', 'sSubPr',
                'sSupPr', 'sSubSupPr', 'barPr', 'accPr', 'funcPr', 'eqArrPr', 'boxPr',
                'borderBoxPr', 'limLowPr', 'limUppPr', 'groupChrPr', 'mPr', 'sPrePr'):
         return []
-    if tag == 'r':
+    if tag == 'r':                                   # a run of characters
         t = ''.join(x.text or '' for x in e.iter(M + 't'))
         return _run_items(t)
-    if tag == 'f':
+    if tag == 'f':                                   # a fraction: short ones as "a divided by b"
         num = _seq(_children(e, 'num'))
         den = _seq(_children(e, 'den'))
-        ftype = e.find(M + 'fPr/' + M + 'type')
         if _is_simple(num) and _is_simple(den):
             it = Item(f'{num} divided by {den}', simple=False)
         else:
             it = Item(f'a fraction where the numerator is {num} and the denominator is {den}', simple=False)
         it.frac = True
         return [it]
-    if tag == 'rad':
+    if tag == 'rad':                                 # a root
         inner = _seq(_children(e, 'e'))
         deg = _children(e, 'deg')
         dtxt = _seq(deg) if deg is not None else ''
@@ -228,7 +276,7 @@ def _node(e):
         it.multi = not _is_simple(inner)
         it.rad = True
         return [it]
-    if tag in ('sSup', 'sSub', 'sSubSup'):
+    if tag in ('sSup', 'sSub', 'sSubSup'):          # sub- and superscripts: "x sub i squared"
         base_items = _items(_children(e, 'e'))
         sub = _children(e, 'sub')
         sup = _children(e, 'sup')
@@ -246,7 +294,7 @@ def _node(e):
         if sup is not None:
             text += f' {_power(_seq(sup))}'
         return [Item(text)]
-    if tag in ('bar', 'acc'):
+    if tag in ('bar', 'acc'):                       # a bar or accent: "mu bar", "y hat"
         word = 'bar'
         if tag == 'acc':
             ch = e.find(M + 'accPr/' + M + 'chr')
@@ -262,7 +310,7 @@ def _node(e):
             b = _seq(_children(kids[0], 'e')); s = _seq(_children(kids[0], 'sub'))
             return [Item(f'{b} {word} sub {s}')]
         return [Item(f'{_seq(base_el)} {word}')]
-    if tag == 'nary':
+    if tag == 'nary':                               # a sum, product or integral with its limits
         chr_el = e.find(M + 'naryPr/' + M + 'chr')
         ch = chr_el.get(M + 'val') if chr_el is not None else '∫'
         word = NARY.get(ch, 'sum')
@@ -272,7 +320,7 @@ def _node(e):
         body = _seq(_children(e, 'e'))
         lead = _sum_lead(word, _lim(st), su)
         return [Item(f'{lead} {body}', simple=False)]
-    if tag == 'd':
+    if tag == 'd':                                   # brackets; |x| as "the absolute value of"
         beg = e.find(M + 'dPr/' + M + 'begChr')
         end = e.find(M + 'dPr/' + M + 'endChr')
         b = beg.get(M + 'val') if beg is not None else '('
@@ -281,8 +329,10 @@ def _node(e):
         if b == '|' and en == '|':
             return [Item(f'the absolute value of {" , ".join(parts)}')]
         inner = ', '.join(parts)
-        return [Item(b, 'open'), Item(inner), Item(en, 'close')] if b else [Item(inner)]
-    if tag == 'func':
+        if not b: return [Item(inner)]
+        op = Item(b, 'open'); op.nargs = len(parts); op.args = parts
+        return [op, Item(inner), Item(en, 'close')]
+    if tag == 'func':                               # a named function: log, min, max …
         name = _seq(_children(e, 'fName')).strip()
         arg_el = _children(e, 'e')
         # min(k-1, r-1): read the arguments joined by "and"
@@ -293,7 +343,7 @@ def _node(e):
             args = _seq(arg_el)
         lead = FUNCS.get(name, f'{name} of')
         return [Item(f'{lead} {args}', simple=False)]
-    if tag in ('limLow', 'limUpp'):
+    if tag in ('limLow', 'limUpp'):                 # a limit written under or over a symbol
         base_items = _items(_children(e, 'e'))
         lim = _seq(_children(e, 'lim'))
         if len(base_items) == 1 and base_items[0].kind == 'prefix':
@@ -319,19 +369,15 @@ def _node(e):
     return items
 
 
-def _seq_with_rad_ends(e):
-    return _seq(e)
-
-
-def speak(maths):
+def speak(math):
     '''List of m:oMath elements -> spoken reading.'''
     parts = []
-    for m in maths:
+    for m in math:
         items = []
         kids = [c for c in m]
         for i, c in enumerate(kids):
             got = _node(c)
-            # "end of the square root" only when a multi-term radical is followed by more maths
+            # "end of the square root" only when a multi-term radical is followed by more math
             for it in got:
                 if getattr(it, 'rad', False) and getattr(it, 'multi', False) and \
                         any(_node(x) for x in kids[i + 1:]):

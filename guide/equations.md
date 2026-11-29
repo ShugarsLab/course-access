@@ -53,7 +53,7 @@ Each rule gives the rule itself, the reason, an example where one helps, any det
 | [E17](#e17) | In the Word companion, a lone symbol becomes words | The Word companion |
 | [E18](#e18) | Put the name-and-symbol pairing in the companion's text | The Word companion |
 | [E19](#e19) | Confirm that a checker counts equations | Tools and formats |
-| [E20](#e20) | Re-save Keynote exports in PowerPoint before remediating | Tools and formats |
+| [E20](#e20) | Check equations as PowerPoint draws them | Tools and formats |
 
 ---
 
@@ -84,7 +84,7 @@ These rules apply to any material.
 **Details:**
 
 - **In PowerPoint, type the LaTeX into the equation tool.** PowerPoint's equation editor accepts LaTeX (Equation tab, LaTeX format), so the source behind a LaTeX screenshot can usually be pasted in and converted to a live equation.
-- **From Keynote,** equations written in LaTeX with Keynote's equation tool came through our exports to PowerPoint as live PowerPoint equations (re-save the export first, E20).
+- **From Keynote,** equations written in LaTeX with Keynote's equation tool came through our exports to PowerPoint as live PowerPoint equations (re-save the export first: [before you start](slides.md#before-you-start)).
 - **For scans and PDFs,** math OCR tools such as MathPix can turn a page into editable math, which can then go into Word or PowerPoint.
 - **If a picture can't be converted,** write a reading for its alt text (E7 to E11).
 
@@ -132,7 +132,7 @@ Word and PowerPoint use the same equation format, so nothing has to be retyped. 
 
 **Details:**
 
-- **List the readings from the PDF.** `tools/pdf_audit.py` shows the start of each one, and an option that lists them in full is planned. A PDF checker that shows tag contents, or listening, also works.
+- **List the readings from the PDF.** `tools/pdf_audit.py --formulas` lists each one in full. A PDF checker that shows tag contents, or listening, also works.
 - Build a function name such as log with the Equation tab's Function structure, so it is read as a word, not letter by letter.
 - Set words inside an equation ("total effect") as normal text.
 - Check how letters were entered where a reading inserts stray punctuation.
@@ -182,7 +182,7 @@ A text version of an equation is read out exactly as written, so it has to be in
 | ± | plus or minus |
 | ≠ | not equal to |
 | × or implied multiplication | times |
-| x², 10⁻⁸ | x squared, 10 to the negative 8 |
+| x², 10⁻⁸, x⁴ | x squared, 10 to the power of negative 8, x to the power of 4 |
 | = | equals |
 | % | percent |
 | P(A) = .31 | the probability of A is 0.31 (a leading decimal point can be dropped, and function parentheses aren't read) |
@@ -236,7 +236,7 @@ The exact words are a house-style choice ([symbols, signs, and numbers](house-st
 
 **Check every reading against the equation it reads, including readings carried over from earlier materials and readings drafted automatically.** `tools/mathspeech.py` turns short inline symbols into words for the Word companion (E17), and its readings of PowerPoint equations can serve as drafts for figure descriptions that quote an equation. The instructor reviews every one.
 
-Look for a literal "/", a digit right after ")" or a letter with no "squared" or "to the" before it, and any untranslated symbol. Then compare the reading against the equation itself. A reading that sounds smooth but puts the end of a root or fraction in the wrong place is worse than an awkward one that is correct.
+Look for a literal "/", a digit right after ")" or a letter with no "squared" or "to the power of" before it, and any untranslated symbol. Then compare the reading against the equation itself. A reading that sounds smooth but puts the end of a root or fraction in the wrong place is worse than an awkward one that is correct.
 
 **Evidence:** our practice.
 
@@ -352,17 +352,17 @@ These rules are for slides.
 
 ### E19. Confirm that a checker counts equations
 
-**When auditing a deck, confirm that the checker counts equations.** Many automated checkers never look at PowerPoint equations. The equation sits inside an "alternate content" wrapper that common software libraries skip, so a checker can report every object as handled while ignoring every equation. A script that counts them is planned for `tools/`.
+**When auditing a deck, confirm that the checker counts equations.** Many automated checkers never look at PowerPoint equations. The equation sits inside an "alternate content" wrapper that common software libraries skip, so a checker can report every object as handled while ignoring every equation. `tools/equations.py` counts them, gives the number of Formula tags the exported PDF should have, and with `--pdf` lists PowerPoint's reading of each beside a drafted one.
 
 **Evidence:** our practice; found by inspecting files (our own decks).
 
 <a id="e20"></a>
 
-### E20. Re-save Keynote exports in PowerPoint before remediating
+### E20. Check equations as PowerPoint draws them
 
-**Re-save a deck exported from Keynote in PowerPoint before remediating, and check its equations there rather than in other viewers.** Keynote exports can carry equations in a form some tools cannot see until the file has been opened and re-saved in PowerPoint. A hat or bar can also come through drawn far above its letter.
+**Check each equation in PowerPoint, not in another viewer:** the PDF is exported from PowerPoint, so its drawing is the one students see. Other viewers can draw an equation differently. A deck exported from Keynote has no picture of each equation to fall back on, so they draw the math themselves, sometimes wrongly (a hat or bar far above its letter, or a dotted circle). Once the deck is re-saved in PowerPoint ([before you start](slides.md#before-you-start)), they show PowerPoint's fallback picture instead, which can disagree with the equation itself: in one of our decks it showed i where the equation had j. After the re-save, each equation also sits in the "alternate content" wrapper that common software libraries skip ([E19](#e19)); the scripts in `tools/` read the XML and count the same equations before and after.
 
-**Evidence:** our practice.
+**Evidence:** our practice; one deck compared before and after the re-save (six equations), with the scripts, python-pptx and LibreOffice.
 
 ---
 

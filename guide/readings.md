@@ -83,7 +83,7 @@ Add the alt text and the language code, and change nothing else.
 
 **By hand.** In Acrobat Pro's tags panel, open each figure tag's properties and enter the approved text as its alternate text; set the document's language in the document properties.
 
-**With the scripts.** Our script, planned for `tools/`, writes approved descriptions into the figure tags, page by page, and sets the language. It refuses a page with more than one figure tag rather than guessing which is which, and then checks its own work: each description reads back exactly, the tags are otherwise unchanged, every page looks the same, and the text is identical.
+**With the scripts.** `tools/pdf_alt.py write` writes approved descriptions into the figure tags, page by page, and sets the language. It refuses a page with more than one figure tag rather than guessing which is which, and then checks its own work: each description reads back exactly, the tags are otherwise unchanged, every page looks the same, and the text is identical.
 
 Don't run Autotag on the finished file.
 

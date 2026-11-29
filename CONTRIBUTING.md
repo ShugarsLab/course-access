@@ -36,4 +36,4 @@ Share results with the *Prompt test results* issue template, or a pull request a
 
 ## Style, for pull requests to the guide
 
-Write one line per paragraph in Markdown, use the serial (Oxford) comma, and give a rule's evidence with the labels in [Where each rule comes from](guide/README.md#where-each-rule-comes-from). Rule numbers (F1, E1, …) are provisional until the first formal release; see the [CHANGELOG](CHANGELOG.md).
+Write in American English with one line per paragraph in Markdown, use the serial (Oxford) comma, and give a rule's evidence with the labels in [Where each rule comes from](guide/README.md#where-each-rule-comes-from). Rule numbers (F1, E1, …) are provisional until the first formal release; see the [CHANGELOG](CHANGELOG.md).

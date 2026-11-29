@@ -3,3 +3,4 @@ python-pptx==1.0.2
 python-docx==1.2.0
 lxml==6.1.3
 pikepdf==10.13.0.post1
+pdfplumber==0.11.10    # pdf_audit.py --headings, pdf_alt.py, rmd_pdf.py

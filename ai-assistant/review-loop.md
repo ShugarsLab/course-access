@@ -62,4 +62,4 @@ The rules and the house style settle most things, but an instructor sometimes kn
 
 **Evidence:** our practice; the format revised after two weeks of single-stage reviews (October and November 2026).
 
-**With the scripts.** Writing and reading these blocks automatically is planned.
+**With the scripts.** `tools/review_notes.py` writes the blocks in this format from a list of items (`write`), reads back each item's decision, the instructions and any requests (`read`), and removes the blocks, requests and [a] labels before shipping (`clear`), keeping the instructor's own notes. Deciding what the items say, and carrying out the replies, stay with the assistant.
