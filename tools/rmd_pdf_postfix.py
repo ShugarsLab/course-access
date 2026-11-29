@@ -21,9 +21,9 @@ Two optional config keys:
   not_headings    ["Course 101", "October 2026"]  heading tags (/H1 to /H6) whose text starts with
                   one of these become /P
 '''
-import json, re, sys, tempfile
+import json, re, sys
 import pikepdf
-from remediate_rmd_pdf import Fixer
+from remediate_rmd_pdf import Fixer, remove_temp_pdfs, temp_pdf
 
 def tag_fixes(f, cfg):
     '''Display equations tagged as text become /Formula with their approved reading; headings
@@ -81,20 +81,21 @@ def merge_jumps(path):
             f.rebuild_lines(ba, pos)
             done |= {ba.objgen, bb.objgen}
         print('\n'.join(f.log))
-        cur = tempfile.mktemp(suffix='.pdf'); f.pdf.save(cur)
+        cur = temp_pdf(); f.pdf.save(cur)
     return cur
 
 def main():
     '''Primary function: the tag fixes, then the reading-order merges, then save.'''
     src, dst, cfgp = sys.argv[1:4]
-    cfg = json.load(open(cfgp, encoding='utf-8'))
+    with open(cfgp, encoding='utf-8') as fh: cfg = json.load(fh)
     f = Fixer(src)
     print('\n'.join(tag_fixes(f, cfg)))
-    tmp = tempfile.mktemp(suffix='.pdf'); f.pdf.save(tmp)
+    tmp = temp_pdf(); f.pdf.save(tmp)
     final = Fixer(merge_jumps(tmp))
     print('reading-order jumps left:', len(final.backward_jumps(final.char_positions(final.pdf.filename))))
     final.pdf.save(dst)
     print('saved', dst)
+    remove_temp_pdfs()
 
 if __name__ == '__main__':
     main()

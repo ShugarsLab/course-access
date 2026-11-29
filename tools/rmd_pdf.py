@@ -283,7 +283,7 @@ def fix(src, cfg_path, out, rmd=None):
       6. rmd_pdf_inline_math.py (4d): spoken text for inline symbols pdfTeX draws in ways a screen
          reader misreads (the not-equal slash heard as "equals", mu as "micro").
     '''
-    cfg = json.load(open(cfg_path, encoding='utf-8'))
+    with open(cfg_path, encoding='utf-8') as fh: cfg = json.load(fh)
     if os.path.exists(out):
         sys.exit(f'{out} exists; refusing to overwrite')
     tmp = tempfile.mkdtemp()
@@ -317,16 +317,25 @@ def fix(src, cfg_path, out, rmd=None):
 
 def check(path, cfg_path, rmd=None, against=None):
     '''
-    Primary function for the checks in step 4e. Reports only; does not change the file.
-    Returns the number of failures. Checked: every piece of marked content belongs to a tag, and no
-    text is drawn outside marked content (untagged, so unread); the charts carry the approved
-    texts in order, and the formulas the approved readings (compared as a set, since the
-    text_formulas come after the formula_alts in the config); the headings match the .Rmd (with rmd);
-    a title shown in the window, and a language; every link described; no reading order left
-    jumping back; no page number left as text; and (with against, the Autotagged file) every page
-    rendering exactly as it did.
+    Primary function for checking a remediated PDF. Returns the number of 
+    failed checks. The checks cover:
+    - Marked content with an MCID belongs to a tag, and no text is 
+    drawn outside marked content.
+    - Chart descriptions match the approved texts in the config, in order.
+    - Formula readings match the approved readings in the config. The readings
+    are compared without regard to order because the config lists two kinds
+    of formulas separately.
+    - The document has a language and a title set to display in the window.
+    - Links have descriptions.
+    - The script finds no backward jumps in reading order or page numbers
+    tagged as text.
+    
+    If rmd is supplied, compare the PDF's headings with the R Markdown source. 
+    If against is supplied, compare rendered pages with the Autotagged PDF.
+    
+    The function reports its findings and does not change the PDF.
     '''
-    cfg = json.load(open(cfg_path, encoding='utf-8'))
+    with open(cfg_path, encoding='utf-8') as fh: cfg = json.load(fh)
     pdf = pikepdf.open(path); f = Fixer(path)
     fails = []
     def report(ok, what, detail=''):

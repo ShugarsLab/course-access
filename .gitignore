@@ -2,8 +2,9 @@
 __pycache__/
 *.pyc
 
-# Output the Word converter writes beside a deck
+# What the tools write beside a deck: the Word converter's copies and guard.py's record of writes
 _snapshots/
+_working/
 
 # Office lock files and system files
 ~$*

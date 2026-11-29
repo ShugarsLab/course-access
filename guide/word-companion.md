@@ -23,7 +23,7 @@ A screen reader also handles a long Word document well: a listener can jump betw
 - Numbered lists numbered as on the slide. A new list doesn't continue the previous list's numbering, which Word can otherwise do.
 - Space between blocks made with paragraph spacing, never with empty paragraphs, which NVDA announces as "blank" ([NVDA with Word](../testing/README.md#nvda-with-word), October 2026).
 - Narration on arrows, joined to the sentence it leads into.
-- A document title and a language, like every other posted file, so a screen reader announces the title rather than the file name and reads in the right voice. In Word, the title is under File › Info › Properties (Windows) or File › Properties › Summary (Mac); the language is under Review › Language › Set Proofing Language, with all the text selected. `pptx2notes.py` sets both.
+- A document title and a language, like every other posted file, so a screen reader announces the title rather than the file name and reads in the right voice. In Word, the title is under File › Info › Properties (Windows) or File › Properties › Summary (Mac); the language is under Review › Language › Set Proofing Language, with all the text selected. `pptx2word.py` sets both.
 
 ## Formatting choices
 
@@ -42,7 +42,7 @@ These are offered as settings, not rules: another course, or another listener, m
 
 **By hand.** Copy the slide text into Word in reading order, replacing each figure with its description and retyping equations with Word's equation tool (Insert › Equation). Use Word's heading styles for slide titles, so a listener can move between them.
 
-**With the scripts.** `pptx2notes.py` builds the companion from the deck, taking its formatting choices from the course's house style ([settings](../tools/README.md#settings); without one, the template's defaults). It flags table cells whose color may carry a meaning, for the word to be added by hand, and makes a schedule laid out in text boxes a table, for a header row to be added. It keeps a generated copy beside the instructor's edited one. It prints a review list (figures without descriptions, equations it rebuilt, anything else to check by hand) and every number, sign, symbol and label it rewrote for listening, with where it was and what it became. It converts the remediation already in the deck; it does not do the remediation. See the [tools](../tools/README.md).
+**With the scripts.** `pptx2word.py` builds the companion from the deck, taking its formatting choices from the course's house style ([settings](../tools/README.md#settings); without one, the template's defaults). It flags table cells whose color may carry a meaning, for the word to be added by hand, and makes a schedule laid out in text boxes a table, for a header row to be added. It keeps a generated copy beside the instructor's edited one. It prints a review list (figures without descriptions, equations it rebuilt, anything else to check by hand) and every number, sign, symbol and label it rewrote for listening, with where it was and what it became. It converts the remediation already in the deck; it does not do the remediation. If a slide can't be converted, the companion says so in its place and the review list flags it, so check that slide by hand. See the [tools](../tools/README.md).
 
 **With an AI assistant.**
 

@@ -4,8 +4,8 @@ review_notes.py -- write, read and clear the review blocks in a deck's speaker n
 
 The review loop (ai-assistant/review-loop.md): an assistant writes its findings into each slide's
 notes, the instructor replies beside them, and the assistant reads the replies and carries them out.
-This writes the blocks in that format and reads them back; deciding what the items say, and
-carrying out the replies, are the assistant's.
+This script writes and reads the review blocks. The assistant prepares the items and carries out 
+the instructor's replies.
 
 This script has three main functions:
     write   a block on every slide, from a list of items (items.json)
@@ -115,10 +115,6 @@ def parse_block(block, who):
             cur['default'] = d.group(2); continue
         if cur is not None and s:
             cur['text'] += ' ' + s
-    for it in items:            # the earlier format: "... If no reply: Claude does this; ..." in the item's text
-        m = re.search(r'\s*If no reply[,:]\s*(.*)$', it['text'])
-        if it['default'] is None and m:
-            it['default'] = m.group(1); it['text'] = it['text'][:m.start()]
     return items, replies
 
 
@@ -234,7 +230,7 @@ def write(deck, items_path, out):
     Replies in a block being replaced aren't carried over (the input deck keeps them); the slides
     are named.
     '''
-    cfg = json.load(open(items_path, encoding='utf-8'))
+    with open(items_path, encoding='utf-8') as fh: cfg = json.load(fh)
     prs = Presentation(deck)
     try:
         slides = {int(k): v for k, v in cfg.get('slides', {}).items()}

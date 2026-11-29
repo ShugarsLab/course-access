@@ -102,7 +102,7 @@ These rules are for slides: decks made in PowerPoint, or brought into it. For R 
 
 **When a student uses a screen reader, post a text-only Word companion for each deck alongside the PDF, with each equation copied in as a live Word equation on its own line.** In our testing, NVDA in Slide Show read neither PowerPoint's own equations nor alt text written on them. It did read native Word equations with a math add-on such as [MathCAT](https://github.com/NSoiffer/MathCAT), and the listener could move through an equation piece by piece (term, numerator, subscript) instead of hearing it once at speed. STEM accessibility specialists often provide math-heavy content in Word for this reason.
 
-Word and PowerPoint use the same equation format, so nothing has to be retyped. The companion is built from the remediated slides (`tools/pptx2notes.py` does this automatically); see [the Word companion](word-companion.md).
+Word and PowerPoint use the same equation format, so nothing has to be retyped. The companion is built from the remediated slides (`tools/pptx2word.py` does this automatically); see [the Word companion](word-companion.md).
 
 **Details:**
 
@@ -282,7 +282,7 @@ Describe the group like any other figure, and use the equation's spoken reading 
 
 - **A rebuilt equation keeps any colors,** and reads as math in the Word companion.
 - **If it can't be rebuilt,** group the pieces and describe the group as one equation (E12).
-- `tools/pptx2notes.py` rebuilds two common hand-built shapes automatically (a drawn fraction, and rows of equations with small pictures in the gaps) and lists each one for checking.
+- `tools/pptx2word.py` rebuilds two common hand-built shapes automatically (a drawn fraction, and rows of equations with small pictures in the gaps) and lists each one for checking.
 
 **Evidence:** our practice.
 

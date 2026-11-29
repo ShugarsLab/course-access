@@ -26,7 +26,7 @@ config.json (the texts approved by the instructor before they are written):
 --dry-run prints what would change without writing. Afterwards, check the output with qpdf --check
 and the printed counts of tags before and after.
 '''
-import json, re, sys, collections
+import json, os, re, sys, collections, tempfile
 import pikepdf
 from pikepdf import Name, Dictionary, Array
 
@@ -722,11 +722,25 @@ class Fixer:
         return dict(c)
 
 
+TEMP_PDFS = []
+
+def temp_pdf():
+    '''A new, empty temporary .pdf path (made safely, without a race), removed by remove_temp_pdfs().'''
+    fd, path = tempfile.mkstemp(suffix='.pdf'); os.close(fd)
+    TEMP_PDFS.append(path)
+    return path
+
+def remove_temp_pdfs():
+    '''Remove the temporary .pdf files temp_pdf() made; one still open elsewhere is left.'''
+    while TEMP_PDFS:
+        try: os.remove(TEMP_PDFS.pop())
+        except OSError: pass
+
 def main():
     '''Run the corrections, then rebuild any code block whose reading order still jumps back (up
     to three rounds), and save. With --dry-run, print the corrections without saving.'''
     src, dst, cfgp = sys.argv[1:4]
-    cfg = json.load(open(cfgp, encoding='utf-8'))
+    with open(cfgp, encoding='utf-8') as fh: cfg = json.load(fh)
     f = Fixer(src)
     before = f.audit()
     f.run(cfg)
@@ -735,8 +749,7 @@ def main():
     print('after: ', f.audit())
     if '--dry-run' in sys.argv:
         return
-    import tempfile
-    tmp = tempfile.mktemp(suffix='.pdf')
+    tmp = temp_pdf()
     f.pdf.save(tmp)
     # Rebuild the blocks that still hold a reading-order jump, and look again.
     for _ in range(3):
@@ -754,12 +767,13 @@ def main():
         for blk in blocks.values():
             g.rebuild_lines(blk, pos)
         print('\n'.join(g.log))
-        tmp = tempfile.mktemp(suffix='.pdf'); g.pdf.save(tmp)
+        tmp = temp_pdf(); g.pdf.save(tmp)
     final = Fixer(tmp)
     left = final.backward_jumps(final.char_positions(tmp))
     print('reading-order jumps left:', len(left))
     final.pdf.save(dst)
     print('saved', dst)
+    remove_temp_pdfs()
 
 
 if __name__ == '__main__':

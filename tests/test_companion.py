@@ -1,0 +1,732 @@
+'''Tests for the Word companion converter (tools/pptx2word.py) on decks built by decks.py.
+
+Run from the repository's top folder: python3 -m unittest discover tests
+They need only the packages in tools/requirements.txt. Set COMPANION_TOOLS to test another copy
+of tools/.
+
+The expected results describe what the converter does now, so a change in behavior shows up here.
+Passing them shows the converter works as before. It doesn't show that a companion is accessible:
+that still needs a person's review.'''
+import json, os, shutil, subprocess, sys, tempfile, unittest
+from docx import Document
+from docx.table import Table
+from docx.text.paragraph import Paragraph
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
+EXAMPLE = os.path.join(os.path.dirname(HERE), 'guide', 'house-style-example.md')
+sys.path.insert(0, HERE)
+from decks import agenda_deck, basics_deck, case_deck, fill_in_deck, math_deck, repeats_deck
+
+def body(path):
+    '''The document's paragraphs and tables in order: ('p', style, text) or ('table', rows).'''
+    d = Document(path); out = []
+    for el in d.element.body.iterchildren():
+        tag = el.tag.rsplit('}', 1)[1]
+        if tag == 'p':
+            p = Paragraph(el, d); out.append(('p', p.style.name, p.text))
+        elif tag == 'tbl':
+            out.append(('table', [[c.text for c in r.cells] for r in Table(el, d).rows]))
+    return out
+
+class Basics(unittest.TestCase):
+    '''The basics deck converted with no house style and with the worked example.'''
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp()
+        cls.deck = basics_deck(os.path.join(cls.dir, 'basics.pptx'), cls.dir)
+        cls.runs = {}
+        for name, style in (('none', 'none'), ('example', EXAMPLE)):
+            out = os.path.join(cls.dir, name + '.docx')
+            r = subprocess.run([sys.executable, os.path.join(TOOLS, 'pptx2word.py'), cls.deck, '-o', out,
+                                '--house-style', style], capture_output=True, text=True)
+            cls.runs[name] = (r, out)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def doc(self, name='none'):
+        r, out = self.runs[name]
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        return body(out)
+
+    def texts(self, name='none', style=None):
+        return [x[2] for x in self.doc(name) if x[0] == 'p' and (style is None or x[1] == style)]
+
+    def test_title_and_slide_headings(self):
+        d = self.doc()
+        self.assertEqual(d[0], ('p', 'Heading 1', 'Week 1: A Test Deck'))
+        self.assertEqual(self.texts(style='Heading 2'), [
+            'Slide 1: Week 1: A Test Deck', 'Slide 2: Three ideas', 'Slide 3: Some figures',
+            'Slide 4: A small table', 'Slide 5: Some code', 'Slide 6: The sample'])
+
+    def test_hidden_slide_left_out(self):
+        self.assertNotIn('This text should not appear.', self.texts())
+        self.assertIn('hidden slides skipped and not numbered, as in the exported PDF: 4', self.runs['none'][0].stdout)
+
+    def test_bullets_keep_order_and_level(self):
+        d = self.doc(); i = d.index(('p', 'Heading 2', 'Slide 2: Three ideas'))
+        self.assertEqual(d[i + 1:i + 5], [
+            ('p', 'List Bullet', 'The first idea'), ('p', 'List Bullet 2', 'A detail of the first idea'),
+            ('p', 'List Bullet', 'The second idea'), ('p', 'List Bullet', 'The third idea')])
+
+    def test_figures(self):
+        figs = [t for t in self.texts() if t.startswith('Figure.')]
+        self.assertEqual(figs, [   # the decorative picture is left out; the colon becomes a comma
+            'Figure. A bar chart of survey responses, most people chose the middle option.',
+            'Figure. block.png', 'Figure. [No description]'])
+        out = self.runs['none'][0].stdout
+        self.assertIn('slide 3: figure description is a file name, not a description: "block.png"', out)
+        self.assertIn('slide 3: figure with no description', out)
+
+    def test_table(self):
+        tables = [x[1] for x in self.doc() if x[0] == 'table']
+        self.assertEqual(tables, [[['Group', 'Mean'], ['Control', '4.2'], ['Treatment', '5.1']]])
+        tbl = Document(self.runs['none'][1]).tables[0]._tbl
+        self.assertTrue(tbl.xpath('.//w:tblHeader'), 'header row not marked')
+
+    def test_code_markers(self):
+        d = self.doc(); i = d.index(('p', 'Heading 2', 'Slide 5: Some code'))
+        # Begin before the code; no End before a heading (only before plain text: add_code_markers)
+        self.assertEqual(d[i + 1:i + 4], [('p', 'Code', 'Begin code block.'), ('p', 'Code', 'x <- mean(y)'),
+                                         ('p', 'Heading 2', 'Slide 6: The sample')])
+        self.assertIn(('p', 'Code', 'Begin R code block.'), self.doc('example'))
+
+    def test_numbers_and_ranges_follow_the_house_style(self):
+        self.assertIn('The survey reached 36803 people.', self.texts('none'))
+        self.assertIn('The survey reached thirty six thousand eight hundred three people.', self.texts('example'))
+        for name in ('none', 'example'):
+            self.assertIn('Ages ranged from 18 to 44.', self.texts(name))
+
+    def test_report_and_change_list_saved(self):
+        stem = self.runs['none'][1][:-5]
+        self.assertTrue(os.path.isfile(stem + '_report.txt'))
+        with open(stem + '_changes.csv', encoding='utf-8') as fh: lines = fh.read().splitlines()
+        self.assertEqual(lines, ['where,kind,before,after', 'slide 6,range,18–44,18 to 44', 'slide 6,number,"36,803",36803'])
+
+    def test_settings_from_a_script_and_two_conversions(self):
+        '''convert() with settings passed in, then again without: the second matches the command line.'''
+        code = ('import sys; sys.path.insert(0, sys.argv[1]); import pptx2word as P\n'
+                'P.convert(sys.argv[2], out=sys.argv[3], settings=P.Settings(FIGURE_PREFIX="Image. "))\n'
+                'P.convert(sys.argv[2], out=sys.argv[4], house_style="none")\n')
+        a, b = (os.path.join(self.dir, n) for n in ('script_a.docx', 'script_b.docx'))
+        r = subprocess.run([sys.executable, '-c', code, TOOLS, self.deck, a, b], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        self.assertIn('Image. block.png', [x[2] for x in body(a) if x[0] == 'p'])
+        self.assertEqual(body(b), self.doc('none'))
+
+class Repeats(unittest.TestCase):
+    '''Lines repeated from one slide to the next: when one is skipped and when it is kept.'''
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp()
+        deck = repeats_deck(os.path.join(cls.dir, 'repeats.pptx'))
+        cls.out = os.path.join(cls.dir, 'repeats.docx')
+        cls.result = subprocess.run([sys.executable, os.path.join(TOOLS, 'pptx2word.py'), deck, '-o', cls.out,
+                                  '--house-style', 'none'], capture_output=True, text=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def test_repeated_first_half_of_a_sentence_kept(self):
+        '''A repeated line that a new line continues is written with it, not skipped as a repeat
+        (which would leave "the penalty is large" alone).'''
+        self.assertEqual(self.result.returncode, 0, self.result.stderr[-500:])
+        d = body(self.out); i = d.index(('p', 'Heading 2', 'Slide 2: Shrinkage'))
+        self.assertEqual(d[i + 1], ('p', 'Normal', 'The estimate shrinks when the penalty is large'))
+
+    def test_build_writes_a_repeat_once(self):
+        self.assertEqual(self.result.returncode, 0, self.result.stderr[-500:])
+        d = body(self.out); i = d.index(('p', 'Heading 2', 'Slides 3 to 4: A build'))
+        self.assertEqual(d[i + 1:], [('p', 'Normal', 'First point'), ('p', 'Normal', 'Second point')])
+
+def run_python(code, *args, cwd=None):
+    '''Run code in a fresh Python process with tools/ importable; returns the CompletedProcess.'''
+    return subprocess.run([sys.executable, '-c', 'import sys; sys.path.insert(0, sys.argv[1])\n' + code, TOOLS, *args],
+                          capture_output=True, text=True, cwd=cwd)
+
+def outputs(docx):
+    '''A conversion's results to compare: the document's body, the report (without its first line,
+    which names the files) and the change list.'''
+    stem = docx[:-5]
+    with open(stem + '_report.txt', encoding='utf-8') as fh: report = fh.read().split('\n', 1)[1]
+    with open(stem + '_changes.csv', encoding='utf-8') as fh: changes = fh.read()
+    return body(docx), report, changes
+
+class Interfaces(unittest.TestCase):
+    '''What scripts and the command line can rely on:
+        the names to import, and what convert() returns
+        conversions one after another in one process, matching separate runs
+        where files are written, with and without -o'''
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp()
+        cls.a = basics_deck(os.path.join(cls.dir, 'basics.pptx'), cls.dir)
+        cls.b = repeats_deck(os.path.join(cls.dir, 'repeats.pptx'))
+        cls.alone = {}
+        for deck in (cls.a, cls.b):                      # each deck converted on its own, from the command line
+            d = os.path.join(cls.dir, 'alone'); os.makedirs(d, exist_ok=True)
+            out = os.path.join(d, os.path.basename(deck)[:-5] + '.docx')
+            r = subprocess.run([sys.executable, os.path.join(TOOLS, 'pptx2word.py'), deck, '-o', out,
+                                '--house-style', 'none'], capture_output=True, text=True)
+            assert r.returncode == 0, r.stderr[-500:]
+            cls.alone[deck] = outputs(out)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def convert_in_one_process(self, tag, decks, fail_first=False):
+        d = os.path.join(self.dir, tag); os.makedirs(d)
+        code = ('import os, pptx2word as P\n'
+                + ('try: P.convert(os.path.join(sys.argv[2], "missing.pptx"), house_style="none")\nexcept Exception: pass\n' if fail_first else '')
+                + 'for deck in sys.argv[3:]:\n'
+                  '    P.convert(deck, out=os.path.join(sys.argv[2], os.path.basename(deck)[:-5] + ".docx"), house_style="none")\n')
+        r = run_python(code, d, *decks)
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        return {deck: outputs(os.path.join(d, os.path.basename(deck)[:-5] + '.docx')) for deck in decks}
+
+    def test_public_names(self):
+        '''pptx2word.py offers the command line and these names; the converter's internals stay in
+        word_companion.'''
+        code = ('import json, pptx2word as P\n'
+                'print(json.dumps({"all": P.__all__, "missing": [n for n in P.__all__ if not hasattr(P, n)],'
+                ' "internal": [n for n in ("continues", "clean_text", "Notes", "notes", "S") if hasattr(P, n)]}))\n')
+        r = run_python(code)
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        res = json.loads(r.stdout)
+        self.assertEqual(res['all'], ['convert', 'ConversionError', 'Settings', 'find_house_style', 'read_house_style', 'main'])
+        self.assertEqual(res['missing'], [])
+        self.assertEqual(res['internal'], [])
+
+    def test_convert_returns_the_slides_it_skipped(self):
+        code = ('import io, contextlib, os, pptx2word as P\n'
+                'with contextlib.redirect_stdout(io.StringIO()):\n'
+                '    r = P.convert(sys.argv[2], out=os.path.join(sys.argv[3], "r.docx"), house_style="none")\n'
+                'print(r)\n')
+        d = os.path.join(self.dir, 'returns'); os.makedirs(d)
+        r = run_python(code, self.a, d)
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        self.assertEqual(r.stdout.strip(), '[]')
+
+    def test_two_decks_in_one_process_match_separate_runs(self):
+        for tag, decks in (('ab', [self.a, self.b]), ('ba', [self.b, self.a])):
+            got = self.convert_in_one_process(tag, decks)
+            for deck in decks:
+                self.assertEqual(got[deck], self.alone[deck], f'{os.path.basename(deck)} converted after another deck ({tag})')
+
+    def test_conversion_after_a_failed_one(self):
+        got = self.convert_in_one_process('after_failure', [self.a], fail_first=True)
+        self.assertEqual(got[self.a], self.alone[self.a])
+
+    def test_edited_master_is_kept(self):
+        '''Without -o: deck.docx beside the deck is the instructor's edited version and isn't overwritten;
+        the generated copy goes to _snapshots/.'''
+        d = os.path.join(self.dir, 'master'); os.makedirs(d)
+        deck = shutil.copy(self.a, os.path.join(d, 'deck.pptx'))
+        with open(os.path.join(d, 'deck.docx'), 'wb') as fh: fh.write(b'edited by hand')
+        r = subprocess.run([sys.executable, os.path.join(TOOLS, 'pptx2word.py'), deck, '--house-style', 'none'],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        with open(os.path.join(d, 'deck.docx'), 'rb') as fh: self.assertEqual(fh.read(), b'edited by hand')
+        self.assertIn('NOT overwritten', r.stdout)
+        for name in ('deck_generated.docx', 'deck_generated_report.txt', 'deck_generated_changes.csv'):
+            self.assertTrue(os.path.isfile(os.path.join(d, '_snapshots', name)), name)
+
+    def test_without_a_master_both_copies_are_written(self):
+        d = os.path.join(self.dir, 'fresh'); os.makedirs(d)
+        deck = shutil.copy(self.a, os.path.join(d, 'deck.pptx'))
+        r = subprocess.run([sys.executable, os.path.join(TOOLS, 'pptx2word.py'), deck, '--house-style', 'none'],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        self.assertEqual(body(os.path.join(d, 'deck.docx')), body(os.path.join(d, '_snapshots', 'deck_generated.docx')))
+
+    def test_out_and_changes_paths(self):
+        d = os.path.join(self.dir, 'paths'); os.makedirs(os.path.join(d, 'out')); os.makedirs(os.path.join(d, 'csv'))
+        r = subprocess.run([sys.executable, os.path.join(TOOLS, 'pptx2word.py'), self.a, '-o', os.path.join(d, 'out', 'x.docx'),
+                            '--changes', os.path.join(d, 'csv', 'c.csv'), '--house-style', 'none'], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        self.assertEqual(sorted(os.listdir(os.path.join(d, 'out'))), ['x.docx', 'x_report.txt'])
+        self.assertEqual(os.listdir(os.path.join(d, 'csv')), ['c.csv'])
+        self.assertFalse(os.path.exists(os.path.join(os.path.dirname(self.a), '_snapshots')))   # -o: no copy beside the deck
+
+    def test_command_line_from_another_folder(self):
+        d = os.path.join(self.dir, 'elsewhere'); os.makedirs(d)
+        shutil.copy(self.a, os.path.join(d, 'basics.pptx'))
+        r = subprocess.run([sys.executable, os.path.join(TOOLS, 'pptx2word.py'), 'basics.pptx', '-o', 'basics.docx',
+                            '--house-style', 'none'], capture_output=True, text=True, cwd=d)
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        self.assertEqual(outputs(os.path.join(d, 'basics.docx')), self.alone[self.a])
+
+
+def cli(*args, cwd=None):
+    return subprocess.run([sys.executable, os.path.join(TOOLS, 'pptx2word.py'), *args], capture_output=True, text=True, cwd=cwd)
+
+class Mistakes(unittest.TestCase):
+    '''A mistake in what was asked stops the command before anything is written. It says what is
+    wrong in one line, exits with status 1, and leaves every file as it was.'''
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp()
+        cls.deck = basics_deck(os.path.join(cls.dir, 'basics.pptx'), cls.dir)
+        with open(cls.deck, 'rb') as fh: cls.deck_bytes = fh.read()
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def refused(self, args, message, cwd=None):
+        before = sorted(os.listdir(self.dir))
+        r = cli(*args, cwd=cwd)
+        self.assertEqual(r.returncode, 1, r.stdout[-300:] + r.stderr[-300:])
+        self.assertIn(message, r.stderr)
+        self.assertNotIn('Traceback', r.stderr)
+        self.assertEqual(sorted(os.listdir(self.dir)), before)          # nothing written
+        with open(self.deck, 'rb') as fh: self.assertEqual(fh.read(), self.deck_bytes)
+
+    def test_output_over_the_deck(self):
+        self.refused([self.deck, '-o', self.deck, '--house-style', 'none'], 'the Word document would be written over the deck')
+
+    def test_change_list_over_the_deck(self):
+        self.refused([self.deck, '-o', os.path.join(self.dir, 'x.docx'), '--changes', self.deck, '--house-style', 'none'],
+                     'the change list would be written over the deck')
+
+    def test_output_over_the_deck_through_a_link(self):
+        link = os.path.join(self.dir, 'link.pptx')
+        os.symlink(self.deck, link)
+        try:
+            self.refused([self.deck, '-o', link, '--house-style', 'none'], 'the Word document would be written over the deck')
+        finally:
+            os.remove(link)
+
+    def test_output_over_the_house_style(self):
+        hs = os.path.join(self.dir, 'hs.md')
+        with open(hs, 'w', encoding='utf-8') as fh: fh.write('### Large numbers\n- **My choice:** default\n')
+        try:
+            self.refused([self.deck, '-o', os.path.join(self.dir, 'x.docx'), '--changes', hs, '--house-style', hs],
+                         'the change list would be written over the house style')
+        finally:
+            os.remove(hs)
+
+    def test_two_outputs_the_same_file(self):
+        self.refused([self.deck, '-o', os.path.join(self.dir, 'x.docx'), '--changes', os.path.join(self.dir, 'x_report.txt'),
+                      '--house-style', 'none'], 'the report and the change list would be the same file')
+
+    def test_output_folder_missing(self):
+        self.refused([self.deck, '-o', os.path.join(self.dir, 'no', 'x.docx'), '--house-style', 'none'],
+                     'the folder for the Word document does not exist')
+
+    def test_deck_missing(self):
+        self.refused([os.path.join(self.dir, 'nothing.pptx'), '-o', os.path.join(self.dir, 'x.docx')], 'the deck was not found')
+
+    def test_house_style_missing(self):
+        self.refused([self.deck, '-o', os.path.join(self.dir, 'x.docx'), '--house-style', os.path.join(self.dir, 'nope.md')],
+                     'the house style was not found')
+
+    def test_not_a_deck(self):
+        notdeck = os.path.join(self.dir, 'notes.pptx')
+        with open(notdeck, 'w', encoding='utf-8') as fh: fh.write('not a presentation')
+        try:
+            self.refused([notdeck, '-o', os.path.join(self.dir, 'x.docx')], 'not a PowerPoint file (.pptx) that can be opened')
+        finally:
+            os.remove(notdeck)
+
+    def test_change_list_over_the_deck_through_a_hard_link(self):
+        link = os.path.join(self.dir, 'hard.csv')
+        os.link(self.deck, link)
+        try:
+            self.refused([self.deck, '-o', os.path.join(self.dir, 'x.docx'), '--changes', link, '--house-style', 'none'],
+                         'the change list would be written over the deck')
+        finally:
+            os.remove(link)
+
+    def test_house_style_not_text(self):
+        hs = os.path.join(self.dir, 'hs.md')
+        with open(hs, 'wb') as fh: fh.write('### Large numbers\n- **My choice:** café\n'.encode('cp1252'))
+        try:
+            self.refused([self.deck, '-o', os.path.join(self.dir, 'x.docx'), '--house-style', hs],
+                         'the house style could not be read as a text file (UTF-8)')
+        finally:
+            os.remove(hs)
+
+    def test_a_word_document_named_as_the_deck(self):
+        '''A .docx is a zip file too, so it gets past the first check; it is still refused plainly.'''
+        Document().save(os.path.join(self.dir, 'doc.docx'))
+        notdeck = os.path.join(self.dir, 'doc.pptx'); os.rename(os.path.join(self.dir, 'doc.docx'), notdeck)
+        try:
+            self.refused([notdeck, '-o', os.path.join(self.dir, 'x.docx'), '--house-style', 'none'],
+                         'not a PowerPoint file (.pptx) that can be opened')
+        finally:
+            os.remove(notdeck)
+
+    def test_output_open_in_another_program(self):
+        lock = os.path.join(self.dir, '~$x.docx')
+        with open(lock, 'wb') as fh: fh.write(b'lock')
+        try:
+            self.refused([self.deck, '-o', os.path.join(self.dir, 'x.docx'), '--house-style', 'none'],
+                         'x.docx; close it first, or delete the lock file if it isn\'t open (~$x.docx)')
+        finally:
+            os.remove(lock)
+
+    def test_a_deck_with_no_slides(self):
+        from pptx import Presentation
+        empty = os.path.join(self.dir, 'empty.pptx'); Presentation().save(empty)
+        try:
+            self.refused([empty, '-o', os.path.join(self.dir, 'x.docx'), '--house-style', 'none'],
+                         'the deck has no slides to convert (none, or all hidden)')
+        finally:
+            os.remove(empty)
+
+    def test_a_setting_that_is_not_a_choice(self):
+        r = run_python('import pptx2word as P\ntry: P.Settings(BUILD_JOIN="same-title")\n'
+                       'except ValueError as e: print("refused:", e)\n')
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        self.assertIn('refused:', r.stdout)
+        self.assertIn('same title', r.stdout)                            # the message names the choices
+
+    def test_an_existing_output_is_replaced(self):
+        '''Naming an existing file with -o replaces it (only the deck, the house style and the other
+        outputs are protected; without -o, an edited <deck>.docx is kept).'''
+        d = tempfile.mkdtemp(dir=self.dir)
+        out = os.path.join(d, 'x.docx')
+        with open(out, 'wb') as fh: fh.write(b'an earlier run')
+        r = cli(self.deck, '-o', out, '--house-style', 'none')
+        self.assertEqual(r.returncode, 0, r.stderr[-300:])
+        self.assertIn(('p', 'Heading 1', 'Week 1: A Test Deck'), body(out))
+        shutil.rmtree(d)
+
+FORCE_FAILURE = '''
+import word_companion.walk as W
+orig, calls = W.emit_figure, [0]
+def emit_figure(text, where, *a, **k):
+    if where == 'slide 3':
+        calls[0] += 1
+        if calls[0] == AT: raise RuntimeError('forced failure')
+    return orig(text, where, *a, **k)
+W.emit_figure = emit_figure
+'''
+
+class SkippedSlide(unittest.TestCase):
+    '''A slide that can't be converted is skipped and flagged, and the rest of the deck is
+    converted as it would be without it. The failure is forced on slide 3 (four pictures).'''
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp()
+        cls.deck = basics_deck(os.path.join(cls.dir, 'basics.pptx'), cls.dir)
+        cls.clean = os.path.join(cls.dir, 'clean.docx')
+        r = cli(cls.deck, '-o', cls.clean, '--house-style', 'none')
+        assert r.returncode == 0, r.stderr[-500:]
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def run_failing(self, at):
+        '''The command line, with slide 3 failing at its first or second picture.'''
+        out = os.path.join(self.dir, f'failed_{at}.docx')
+        code = (f'AT = {at}\n' + FORCE_FAILURE +
+                'import pptx2word\nsys.argv = ["pptx2word.py", sys.argv[2], "-o", sys.argv[3], "--house-style", "none"]\n'
+                'pptx2word.main()\n')
+        return run_python(code, self.deck, out), out
+
+    def check(self, at):
+        r, out = self.run_failing(at)
+        self.assertEqual(r.returncode, 3, r.stderr[-500:])
+        self.assertIn('skipped, because it could not be converted: slide 3; see the review list', r.stderr)
+        got, clean = body(out), body(self.clean)
+        i = got.index(('p', 'Heading 2', 'Slide 3: Some figures'))
+        self.assertEqual(got[i + 1], ('p', 'Normal', 'This slide could not be converted; check it in the slides or the PDF.'))
+        # everything else is as in a clean run: slide 3's own content (its first picture too) is gone
+        j = clean.index(('p', 'Heading 2', 'Slide 3: Some figures'))
+        k = clean.index(('p', 'Heading 2', 'Slide 4: A small table'))
+        self.assertEqual(got[:i] + got[i + 2:], clean[:j] + clean[k:])
+        with open(out[:-5] + '_report.txt', encoding='utf-8') as fh: report = fh.read()
+        self.assertIn('slide 3: could not be converted (RuntimeError: forced failure)', report)
+        self.assertIn('Traceback', report)
+        self.assertNotIn('slide 3: figure', report)                     # its own flags went with it
+        with open(out[:-5] + '_changes.csv', encoding='utf-8') as fh, open(self.clean[:-5] + '_changes.csv', encoding='utf-8') as gh:
+            self.assertEqual(fh.read(), gh.read())
+
+    def test_failure_before_the_slide_wrote_anything(self):
+        self.check(1)
+
+    def test_failure_after_the_slide_wrote_some(self):
+        self.check(2)
+
+class Rollback(unittest.TestCase):
+    '''Failures that would otherwise leave the document half changed:
+        a slide that fails after changing an earlier slide's heading (a build joining it) leaves
+          that heading as it was
+        a pass over the document that fails is undone, skipped and flagged, and the rest of the
+          document is kept'''
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp()
+        cls.repeats = repeats_deck(os.path.join(cls.dir, 'repeats.pptx'))
+        cls.basics = basics_deck(os.path.join(cls.dir, 'basics.pptx'), cls.dir)
+        cls.clean = os.path.join(cls.dir, 'clean.docx')
+        r = cli(cls.basics, '-o', cls.clean, '--house-style', 'none')
+        assert r.returncode == 0, r.stderr[-500:]
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def command(self, patch, deck, out):
+        code = (patch + 'import pptx2word\nsys.argv = ["pptx2word.py", sys.argv[2], "-o", sys.argv[3], "--house-style", "none"]\n'
+                'pptx2word.main()\n')
+        return run_python(code, deck, out)
+
+    def test_a_build_that_fails_after_joining_the_heading(self):
+        patch = ('import word_companion.convert as C\norig = C.SlideWriter.join_build\n'
+                 'def join_build(self, n, *a, **k):\n'
+                 '    orig(self, n, *a, **k)\n'
+                 '    if n == 4: raise RuntimeError("forced failure")\n'
+                 'C.SlideWriter.join_build = join_build\n')
+        out = os.path.join(self.dir, 'build.docx')
+        r = self.command(patch, self.repeats, out)
+        self.assertEqual(r.returncode, 3, r.stderr[-500:])
+        d = body(out)
+        self.assertIn(('p', 'Heading 2', 'Slide 3: A build'), d)          # not "Slides 3 to 4"
+        self.assertIn(('p', 'Heading 2', 'Slide 4: A build'), d)
+        self.assertNotIn(('p', 'Heading 2', 'Slides 3 to 4: A build'), d)
+
+    def test_a_pass_that_fails(self):
+        patch = ('import word_companion.convert as C\n'
+                 'def number_pass(*a, **k): raise RuntimeError("forced failure")\n'
+                 'C.number_pass = number_pass\n')
+        out = os.path.join(self.dir, 'pass.docx')
+        r = self.command(patch, self.basics, out)
+        self.assertEqual(r.returncode, 3, r.stderr[-500:])
+        self.assertIn('skipped, because it could not be converted: the large numbers pass', r.stderr)
+        with open(out[:-5] + '_report.txt', encoding='utf-8') as fh: report = fh.read()
+        self.assertIn('the large numbers pass over the document could not be done', report)
+        got, clean = body(out), body(self.clean)
+        self.assertEqual([x[:2] for x in got], [x[:2] for x in clean])     # every paragraph and table is there
+        self.assertIn('The survey reached 36,803 people.', [x[2] for x in got if x[0] == 'p'])    # as on the slide
+        self.assertIn('The survey reached 36803 people.', [x[2] for x in clean if x[0] == 'p'])
+
+def convert_deck(deck, out, *extra):
+    r = cli(deck, '-o', out, '--house-style', 'none', *extra)
+    assert r.returncode == 0, r.stderr[-500:]
+    return r
+
+def run_settings(deck, out, **settings):
+    '''Convert from a script with these settings; returns the CompletedProcess.'''
+    code = ('import io, contextlib, json, pptx2word as P\n'
+            'with contextlib.redirect_stdout(io.StringIO()):\n'
+            '    P.convert(sys.argv[2], out=sys.argv[3], settings=P.Settings(**json.loads(sys.argv[4])))\n')
+    return run_python(code, deck, out, json.dumps(settings))
+
+class MoreDecks(unittest.TestCase):
+    '''Equations in tables and text, agenda slides, a table filled in by a build, and letter case,
+    with slide headings on and off.'''
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp()
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def path(self, name):
+        return os.path.join(self.dir, name)
+
+    def test_equations_in_a_table_and_a_sentence(self):
+        '''A short equation is written as words (in a table cell as in a sentence); a longer one in a
+        table cell stays a live equation, and each is counted once.'''
+        deck = math_deck(self.path('math.pptx')); out = self.path('math.docx')
+        convert_deck(deck, out)
+        d = body(out)
+        tables = [x[1] for x in d if x[0] == 'table']
+        self.assertEqual(tables[0][:2], [['Term', 'Estimate'], ['beta sub 0', '2.1']])
+        self.assertIn(('p', 'Normal', 'The intercept beta sub 0 is the starting value.'), d)
+        doc = Document(out)
+        M = '{http://schemas.openxmlformats.org/officeDocument/2006/math}oMath'
+        self.assertEqual(len(doc.tables[0]._tbl.findall('.//' + M)), 1)
+        self.assertIn('y=', ''.join(doc.tables[0]._tbl.find('.//' + M).itertext()))
+        with open(out[:-5] + '_report.txt', encoding='utf-8') as fh: report = fh.read()
+        self.assertIn('  equations: 3\n', report)
+        self.assertIn('  inline equations to words: 2\n', report)
+
+    def test_agenda_slides(self):
+        '''Sections come from the agenda; a repeated agenda becomes one line; an agenda slide with no
+        list is converted, not an error.'''
+        deck = agenda_deck(self.path('agenda.pptx')); out = self.path('agenda.docx')
+        convert_deck(deck, out)
+        d = body(out)
+        self.assertIn(('p', 'Heading 2', 'Analysis'), d)
+        self.assertIn(('p', 'Normal', 'Agenda, as on slide 1; next, Analysis.'), d)
+        self.assertIn(('p', 'Heading 3', 'Slide 5: Agenda'), d)
+
+    def test_a_table_filled_in_by_a_build(self):
+        '''The table is written once, complete, and the two slides share one heading (no empty
+        heading for the first).'''
+        deck = fill_in_deck(self.path('fill.pptx')); out = self.path('fill.docx')
+        convert_deck(deck, out)
+        d = body(out)
+        self.assertEqual([x for x in d if x[0] == 'table' or x[1].startswith('Heading 2')],
+                         [('p', 'Heading 2', 'Slides 1 to 2: Results'), ('table', [['Group', 'Mean'], ['Control', '4.2']])])
+
+    def test_letter_case_on_separate_slides(self):
+        '''N and n on different slides are each their own symbol: neither is changed.'''
+        deck = case_deck(self.path('case.pptx')); out = self.path('case.docx')
+        convert_deck(deck, out)
+        texts = [x[2] for x in body(out) if x[0] == 'p']
+        self.assertIn('N is the population size', texts)
+        self.assertIn('Draw n observations', texts)
+
+    def test_headings_off_keeps_the_slide_labels(self):
+        '''With SLIDE_HEADINGS off, the change list and the review list still name the slide each
+        change is on, as with headings on, and the passes that work slide by slide do the same.'''
+        deck = basics_deck(self.path('basics.pptx'), self.dir)
+        on, off = self.path('on.docx'), self.path('off.docx')
+        for out, headings in ((on, True), (off, False)):
+            r = run_settings(deck, out, SLIDE_HEADINGS=headings)
+            self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        with open(on[:-5] + '_changes.csv', encoding='utf-8') as a, open(off[:-5] + '_changes.csv', encoding='utf-8') as b:
+            self.assertEqual(a.read(), b.read())
+        texts = lambda path: [x[2] for x in body(path) if x[0] == 'p' and not x[1].startswith('Heading')]
+        self.assertEqual(texts(on), texts(off))
+        for out in (self.path('case_on.docx'), self.path('case_off.docx')):
+            r = run_settings(case_deck(self.path('case.pptx')), out, SLIDE_HEADINGS=out.endswith('on.docx'))
+            self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        self.assertEqual(texts(self.path('case_on.docx')), texts(self.path('case_off.docx')))
+
+# A house style with a choice other than the default in every entry the converter reads, plus an
+# entry the template doesn't have, one written "not applicable" and one written "default".
+VARIANT_HOUSE_STYLE = """# House style
+
+## The companion document
+
+### Spelling variety
+- **My choice:** British spelling
+
+### Quote marks and colons
+- **My choice:** Curly quotes; keep colons
+
+### Large numbers
+- **My choice:** Exact whole numbers written out in words, with hyphens (forty-eight)
+
+### Code in the companion document
+- **My choice:** Begin Python code block. and End Python code block.
+
+### Program output that is a table
+- **My choice:** Keep it as code
+
+### Slide numbers and headings
+- **My choice:** Headings only where the title changes; builds never share a heading
+
+### Figures in the companion document
+- **My choice:** Image: before each description
+
+### Speaker notes in the companion document
+- **My choice:** Include them after each slide
+
+### Short math and signs in the companion's text
+- **My choice:** Only single symbols; subscripts as on the slide
+
+### Lists and bullets
+- **My choice:** Indented paragraphs
+
+### Labels and values
+- **My choice:** Keep them on separate lines
+
+### Table palette
+- **My choice:**
+| Element | Fill |
+|---|---|
+| Header | #D6EAF8 |
+
+### Programming language
+- **My choice:** Python and R
+
+### Reading structure aloud
+- **My choice:** not applicable
+
+### Students who use a screen reader
+- **My choice:** default
+- **Default:** Yes, one student
+
+### My own entry
+- **My choice:** something
+"""
+
+class HouseStyle(unittest.TestCase):
+    '''Reading a course's house style (guide/house-style-template.md, filled in) into settings.'''
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, TOOLS)
+        import pptx2word
+        cls.P = pptx2word
+        cls.dir = tempfile.mkdtemp()
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def read(self, text=None, path=None):
+        if text is not None:
+            path = os.path.join(self.dir, 'house-style.md')
+            with open(path, 'w', encoding='utf-8') as fh: fh.write(text)
+        return self.P.read_house_style(path)
+
+    def changed(self, st):
+        '''The settings that differ from the built-in values.'''
+        base = self.P.Settings()
+        return {k: getattr(st, k) for k in vars(self.P.Settings) if k.isupper() and getattr(st, k) != getattr(base, k)}
+
+    def test_blank_template_gives_the_built_in_values(self):
+        st = self.read(path=os.path.join(os.path.dirname(HERE), 'guide', 'house-style-template.md'))
+        self.assertEqual(self.changed(st), {})          # the tools' defaults are the template's defaults
+        self.assertIn('house style: "Large numbers" is not filled in; the default is used', st.read_flags)
+
+    def test_worked_example(self):
+        st = self.read(path=EXAMPLE)
+        self.assertEqual(self.changed(st), {
+            'NUMBER_RULE': 'words', 'CODE_MARKERS': ('Begin R code block.', 'End R code block.'), 'CODE_LANGUAGES': ('R',),
+            'TABLE_PALETTE': {'D6EAF8': 'Column headers', 'FBE3D6': 'Row headers', 'F2F2F2': 'Total row and column',
+                              'BFBFBF': 'Cells already determined in a worked example'}})
+        self.assertEqual(st.read_flags, [])
+
+    def test_a_choice_other_than_the_default_in_every_entry(self):
+        st = self.read(VARIANT_HOUSE_STYLE)
+        self.assertEqual(self.changed(st), {
+            'LANGUAGE': 'en-GB', 'REMOVE_QUOTES': False, 'COLONS_TO_COMMAS': False, 'NUMBER_RULE': 'words',
+            'NUMBER_WORD_HYPHENS': True, 'CODE_MARKERS': ('Begin Python code block.', 'End Python code block.'),
+            'OUTPUT_TABLES': False, 'SLIDE_HEADINGS': False, 'BUILD_RANGES': False, 'FIGURE_PREFIX': 'Image: ',
+            'SHORT_MATH': 'single symbol', 'SUBSCRIPTS_AS_WORDS': False, 'REAL_BULLETS': False,
+            'CODE_LANGUAGES': ('Python', 'R'), 'JOIN_LABELS': False, 'TABLE_PALETTE': {'D6EAF8': 'Header'}})
+        # choices the converter can't do yet, and an entry it doesn't know, are flagged
+        self.assertEqual(st.read_flags, [
+            'house style: "Speaker notes in the companion document": speaker notes in the companion are not built yet; they are left out',
+            'house style: "Labels and values": a symbol and its meaning are still joined with means (not a setting yet)',
+            'house style: entry "My own entry" is not one of the template\'s; not read'])
+        self.assertIn('Reading structure aloud: not applicable (built-in values kept)', st.read_notes)
+        self.assertIn('Students who use a screen reader (default): no converter setting', st.read_notes)
+
+    def test_a_choice_it_cannot_read_keeps_the_built_in_value(self):
+        st = self.read('### Large numbers\n- **My choice:** whatever looks nice\n')
+        self.assertEqual(self.changed(st), {})
+        self.assertIn('house style: "Large numbers" could not be read ("whatever looks nice"); the built-in value is kept, '
+                      'so check the document', st.read_flags)
+        self.assertIn('house style: no entry "spelling variety"; the built-in value is used', st.read_flags)
+
+    def test_the_house_style_changes_the_document(self):
+        '''End to end: the variant's choices reach the companion (figure prefix, numbers, code markers).'''
+        path = os.path.join(self.dir, 'variant.md')
+        with open(path, 'w', encoding='utf-8') as fh: fh.write(VARIANT_HOUSE_STYLE)
+        deck = basics_deck(os.path.join(self.dir, 'basics.pptx'), self.dir)
+        out = os.path.join(self.dir, 'variant.docx')
+        r = subprocess.run([sys.executable, os.path.join(TOOLS, 'pptx2word.py'), deck, '-o', out, '--house-style', path],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        texts = [x[2] for x in body(out) if x[0] == 'p']
+        self.assertIn('Image: A bar chart of survey responses: most people chose the middle option.', texts)   # colons kept
+        self.assertIn('The survey reached thirty-six thousand eight hundred three people.', texts)
+        self.assertIn('Begin Python code block.', texts)
+
+if __name__ == '__main__':
+    unittest.main()

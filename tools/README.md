@@ -22,9 +22,9 @@ The scripts are grouped into categories by use: (1) a converter to create the Wo
 
 | Script | When | What it does |
 |---|---|---|
-| `pptx2notes.py` | After the deck is remediated ([Word companion](../guide/word-companion.md)) | Turns a remediated .pptx into a text-only Word document with live equations |
+| `pptx2word.py` | After the deck is remediated ([Word companion](../guide/word-companion.md)) | Turns a remediated .pptx into a text-only Word document with live equations. Calls the modules in `word_companion/` |
 
-### Checks
+### Check the accessibility of a file
 
 Report only: nothing they read is changed.
 
@@ -38,9 +38,9 @@ Report only: nothing they read is changed.
 | `equations.py` | [Ship](../guide/slides.md#ship), before and after the export ([E19](../guide/equations.md#e19)) | Counts a deck's equations, which most checkers can't see, and compares their readings in the exported PDF with drafted ones |
 | `pdf_audit.py` | [Ship](../guide/slides.md#ship) | Lists what is tagged in a PDF (language, title, headings, figures and formulas, and their alt text), lists equation readings in full, and flags mechanical problems |
 
-### Fixes
+### Fix the accessibility of a file
 
-Change a deck or PDF, or write a corrected copy. They take shape ids, cell positions or a file of approved texts, which come from the checks' output, so they are easiest to run with an AI assistant.
+Change a deck or PDF, or write a corrected copy. These scripts take shape ids, cell positions or a file of approved texts, which come from the checks' output, so they are easiest to run with an AI assistant.
 
 | Script | When | What it does |
 |---|---|---|
@@ -63,12 +63,12 @@ Used by the other scripts.
 
 
 ## Dependencies
-Keep the scripts together in one folder, since several use others:
+Keep the scripts, and the `word_companion/` directory, together in one folder, since several rely on others:
 
 | Script | Needs |
 |---|---|
-| `alt_audit.py`, `cells.py`, `decorate.py`, `equations.py`, `group.py`, `order.py`, `pptx2notes.py`, `reuse.py`, `triage.py` | `ooxml.py` |
-| `pptx2notes.py` | `mathspeech.py`, `alt_audit.py` |
+| `alt_audit.py`, `cells.py`, `decorate.py`, `equations.py`, `group.py`, `order.py`, `pptx2word.py`, `reuse.py`, `triage.py` | `ooxml.py` |
+| `pptx2word.py` | `word_companion/` (the converter's code), `mathspeech.py`, `alt_audit.py` |
 | `equations.py` | `mathspeech.py`; `pdf_audit.py` for `--pdf` |
 | `cells.py`, `group.py`, `decorate.py` | `guard.py` |
 | `triage.py` | `contrast.py` |
@@ -81,7 +81,11 @@ Keep the scripts together in one folder, since several use others:
 
 ## Outputs
 
-The checks change nothing they read; `--csv` writes their findings to a file, replacing one already there, and `order.py snapshot` won't replace its CSV without `--force`, since it may be the "before" record. `cells.py blank`, `group.py` and `decorate.py` edit the deck in place unless given `-o`, never while it is open in PowerPoint and always after saving a dated copy in `_snapshots/` (`guard.py`). `review_notes.py`, `pdf_alt.py` and `rmd_pdf.py` write a new file, and stop rather than replace one. The converter writes `<deck>.docx` beside the deck, but never over one already there, which it treats as the instructor's edited copy ([its section](#word-companion) says more).
+The checks change nothing they read; `--csv` writes their findings to a file, replacing one already there, and `order.py snapshot` won't replace its CSV without `--force`, since it may be the "before" record. 
+
+`cells.py blank`, `group.py` and `decorate.py` edit the deck in place unless given `-o`, never while it is open in PowerPoint and always after saving a dated copy in `_snapshots/` (`guard.py`, which also keeps a small record of its writes in `_working/.a11y_state.json` beside the deck). 
+
+`review_notes.py`, `pdf_alt.py` and `rmd_pdf.py` write a new file, and stop rather than replace one. The converter writes `<deck>.docx` beside the deck, but never over one already there, which it treats as the instructor's edited copy ([its section](#word-companion) says more).
 
 <a id="alt-text-audit"></a>
 
@@ -124,7 +128,7 @@ Each failing pair of colors is listed once, with its slides, its ratio, both col
 
 Check each finding on the slide: a label running partly over a colored shape is judged by its middle. When the same pair fails on many slides, the color comes from the theme or a reused shape, and can be fixed once there.
 
-## decorate.py: decorative without deleting the description
+## decorate.py: mark as decorative without deleting the description
 
 When you tick **Mark as decorative** in PowerPoint, PowerPoint deletes the shape's alt text, and unticking the box doesn't bring it back. In the file, the flag and the alt text are stored separately, so this script sets or clears the flag and never touches the alt text. A screen reader and the exported PDF skip a decorative shape either way. The difference comes later: `unmark` makes the shape non-decorative again with its description intact.
 
@@ -142,7 +146,7 @@ python3 decorate.py sweep lecture.pptx
 
 Without `-o`, it changes the deck in place, after saving a dated copy in `_snapshots/`, and not while the deck is open in PowerPoint (`guard.py`).
 
-## equations.py: counting the equations other checkers miss
+## equations.py: counting the equations
 
 PowerPoint stores each equation inside an "alternate content" wrapper (the live equation, with a picture as a fallback) that common libraries skip without an error, so a checker can pass a deck without ever seeing its equations ([E19](../guide/equations.md#e19)). This reads the slide XML directly and counts the equations PowerPoint's PDF export will tag as Formulas (all but decorative ones, on slides that aren't hidden): the number to give `pdf_audit.py --check --expect-formulas`.
 
@@ -155,9 +159,9 @@ python3 equations.py --list lecture.pptx
 python3 equations.py lecture.pptx --pdf lecture.pdf
 ```
 
-## group.py: one description for a figure made of pieces
+## group.py: group the elements of a figure made of pieces
 
-A figure drawn from many pieces (bars, labels, arrows) should be read as one figure, so its pieces are grouped and the group carries the description ([stage 1](../guide/slides.md#1-structure)). By hand, PowerPoint does this in two clicks. This script is for an assistant or another script editing the file, which has to get three things right, and does: nothing that sat on top of the pieces ends up under the group; every piece stays where it was drawn, including when a scaled group is dissolved; and dissolving a group copies its fill down to the pieces that use it, which would otherwise lose their color. A shape that sat between two pieces ends up above the group and is read after it: the script names it, to check.
+A figure drawn from many pieces (bars, labels, arrows) should be read as one figure, so its pieces are grouped and the group carries the description ([stage 1](../guide/slides.md#1-structure)). This script is for an assistant or another script editing the file. It groups or ungroups selected shapes and flags situations that need review, including changes to drawing or reading order and animations that could be affected.
 
 ```
 python3 group.py group lecture.pptx --slide 12 --ids 5,6,9 --alt "Bar chart of ..."
@@ -172,7 +176,7 @@ Shape ids are the ones the other tools print. The script stops rather than:
 
 A rotated or flipped group is dissolved in PowerPoint instead. Without `-o`, the script changes the deck in place, after saving a dated copy in `_snapshots/`; render the slide afterwards and compare it with that copy.
 
-## guard.py: two editors, one file
+## guard.py: protect files from overwriting
 
 When an instructor edits a deck in PowerPoint and a script or an assistant edits the same file, work is easily lost: the script writes while the deck is open, and the next save in PowerPoint discards its changes; or the script reads the deck before the instructor has saved. `cells.py blank`, `group.py` and `decorate.py` go through this module when they change a deck: they refuse while the deck is open (PowerPoint, Word and LibreOffice leave a lock file beside a file they have open), save a dated copy in `_snapshots/` first, never over an earlier copy, and record the file's time afterwards, so a later read can say whether it has been saved since. An assistant writing its own scripts can use it the same way.
 
@@ -196,7 +200,7 @@ python3 order.py snapshot lecture.pptx -o before.csv
 python3 order.py diff before.csv lecture.pptx
 ```
 
-## pdf_alt.py: fixing a PDF's alt text without touching anything else
+## pdf_alt.py: fixing a PDF's alt text
 
 PowerPoint for Mac's PDF export adds the shape's type to some descriptions on every export: " (Grouped Object)" on a group, and " (Rectangle)", " (Oval)", " (Straight Connector)" and others on a described shape. A screen reader reads it aloud. `strip` removes these from the end of each tag's alt text (only the shape types listed in the script, so a description ending in a parenthesis of its own is left alone) and lists each change.
 
@@ -230,7 +234,7 @@ Judgment calls stay with a person: whether a reading is right, whether an undesc
 
 <a id="word-companion"></a>
 
-## pptx2notes.py: the companion document
+## pptx2word.py: the companion document
 
 Screen readers handle a Word document far better than a slide deck, and in Word a listener can explore an equation piece by piece. This converter generates such a Word companion from a remediated slide deck.
 
@@ -239,18 +243,22 @@ The output file puts slide text in reading order, each figure as its description
 **It converts the remediation already in the deck; it does not do the remediation.** Descriptions come from the alt text, what is skipped comes from the decorative flags, and the order comes from the deck's reading order. A deck with no remediation produces a document with `Figure. [No description]` in place of every picture, chart and SmartArt diagram, each flagged in the review list; a description that is a file name or a placeholder ("image.png", "Picture 3") is written as it is and flagged too.
 
 ```
-python3 pptx2notes.py lecture.pptx
-python3 pptx2notes.py lecture.pptx --changes lecture_changes.csv
-python3 pptx2notes.py lecture.pptx --house-style ../house-style.md
+python3 pptx2word.py lecture.pptx
+python3 pptx2word.py lecture.pptx --changes lecture_changes.csv
+python3 pptx2word.py lecture.pptx --house-style ../house-style.md
 ```
 
 The script writes `lecture.docx` beside the deck, and a copy, as generated, in `_snapshots/` beside it. If `lecture.docx` already exists, it is treated as the instructor's edited version and left alone; only the copy is updated, so the two can be compared in Word (Review › Compare). `-o other.docx` writes the companion there instead, with no copy in `_snapshots/`. The script prints a review list of things to check by hand (figures without descriptions, equations it rebuilt, and similar) and a list of every number, sign, symbol and label it rewrote for listening, and saves both beside the file it wrote (`lecture_generated_report.txt` and `lecture_generated_changes.csv` beside the generated copy; `--changes` puts the CSV elsewhere).
+
+**When something goes wrong.** Before writing anything, the converter checks what it was asked. If the deck or the house style isn't there or can't be read, the deck has no slides to convert, an output folder doesn't exist or can't be written to, an output is open in another program (if it isn't, a program left its lock file behind: delete that file), or an output would be written over the deck, the house style or another output, it says so in one line and stops (exit status 1); an existing file named with `-o` is replaced. If one slide can't be converted, the rest of the deck still is: the document goes back to what it was before that slide, the slide keeps its heading, the document says it couldn't be converted, the review list flags it, the saved report gives the details for fixing the converter, and the exit status is 3. A pass over the whole document (numbers, signs, code markers and the others) that fails is undone, skipped and flagged the same way.
+
+The converter's code is in `word_companion/`, one module per part of the conversion; `pptx2word.py` runs it, and a script can import `convert` from it (it returns what it skipped: slide numbers, or the names of steps). Run one conversion at a time in a process, and compare two versions of the converter in separate processes. Its tests are in the repository's [`tests/`](../tests/) folder: from the top folder, `python3 -m unittest discover tests`.
 
 ### Settings
 
 The converter's settings are a course's choices for the companion document. **It reads them from the course's house style:** a copy of the [house-style template](../guide/house-style-template.md) with its entries filled in, saved as `house-style.md` beside the decks or in a folder above them (the converter uses the nearest one), or named with `--house-style`. It prints what it read from each entry. A choice it can't match to the template's options, or one it can't do yet (speaker notes in the companion, for one), keeps the default and is flagged in the review list, so check those by hand. Entries written *default* take the template's default. Without a house style (or with `--house-style none`), it uses the template's defaults.
 
-The table gives each setting and its default, the template's; the house-style entry that sets it is in brackets. Our course's choices differ in three: its programming language (R), exact large numbers in words, and code markers that name R ([house-style-example.md](../guide/house-style-example.md)).
+The table gives each setting and its default, the template's; the house-style entry that sets it is in brackets. Our course's choices differ in four: its programming language (R), exact large numbers in words, code markers that name R, and a table palette ([house-style-example.md](../guide/house-style-example.md)).
 
 | Setting | Default |
 |---|---|
@@ -274,7 +282,7 @@ The table gives each setting and its default, the template's; the house-style en
 | `VECTOR_WIDE_MAX` | R's named vectors up to 8 entries become one row; longer ones (and ones R wraps over several lines) one row per name |
 | `BODY_FONT`, `CODE_FONT` | Times New Roman and Consolas |
 
-Settings without a house-style entry (the last five rows) are changed in the `Settings` class near the top of `pptx2notes.py`, which describes each; a script can also pass its own (`convert(deck, settings=Settings(BUILD_JOIN='same title'))`).
+Settings without a house-style entry (the last five rows) are changed in the `Settings` class in `word_companion/settings.py`, which describes each; a script can also pass its own (`convert(deck, settings=Settings(BUILD_JOIN='same title'))`).
 
 Not settings: a merged cell's value is repeated in each row or column it spans, and empty spacer rows are left out. Color-coded cells are flagged, not worded, since what a color means is the instructor's to say (add the word in the companion, and a cue on the slide). A short tag laid over another text box (a verdict beside a bullet) is flagged too, since the deck doesn't say which line it belongs to.
 

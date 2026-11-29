@@ -57,7 +57,7 @@ def text_of(om):
 
 
 def kind_of(om):
-    '''Which of four kinds an equation is:
+    '''Classify an equation as display, inline, inside a described group, or decorative.
       display     an equation on its own (its own text box, or one line of one)
       inline      a symbol or short equation inside a sentence ("If mu-bar is more than 2SD ...")
       in a group  inside a group that has a description (a labeled diagram)

@@ -15,7 +15,7 @@ What we plan to add. Version 1.0 is what we aim to release on January 8, 2027; t
 ## After 1.0
 
 - Test results from the plugin and the custom GPT on the same figures, rated blind, and the scripts tested on other instructors' decks.
-- One installable command-line tool (`pip install …`), with tests on the demo decks, and a settings file for the habits now built into the scripts (agenda slides, fonts).
+- One installable command-line tool (`pip install …`), with the tests in `tests/` extended to the demo decks, and a settings file for the habits now built into the scripts (agenda slides, fonts).
 - Equation readings from MathCAT, with ClearSpeak as an option, beside the guide's own reading conventions.
 - A graphics-contrast and color-vision check for figures, as flags for the instructor to judge.
 - The guide: the chapter on how screen readers read course materials (now an early draft), and Google Slides.

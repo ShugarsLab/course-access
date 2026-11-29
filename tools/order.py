@@ -23,7 +23,7 @@ Decorative objects are skipped by a screen reader, so `check` leaves them out. T
 stage 4 (a header before its body, the order the lecture tells it) need a person.
 '''
 
-import argparse, csv, os
+import argparse, csv, os, sys
 from pptx import Presentation
 
 import ooxml
@@ -151,8 +151,10 @@ def _load(path):
 def diff(before, after):
     '''Primary function for diff: [(slide label, [line, ...])] for slides whose objects or their
     order changed ("moved 4 -> 1  title 'Title 1'", added, removed). Slides are matched by their id
-    in the deck where both sides have one, so a slide added or moved between the two doesn't throw
-    off the rest; older snapshots without ids are matched by number.'''
+    in the deck, so a slide added or moved between the two doesn't throw off the rest. Stops if a
+    snapshot has no slide_id column (not one this script wrote).'''
+    if any('slide_id' not in r for r in before + after):
+        sys.exit('order.py: a snapshot has no slide_id column; take both with this script\'s snapshot command')
     def by_slide(rs):
         d = {}
         for r in rs:

@@ -1,6 +1,6 @@
 '''mathspeech.py -- spoken reading of Office Math, walked as a tree.
 
-Used by pptx2notes.py for a symbol or two inside a sentence, or for a symbol joined to
+Used by pptx2word.py for a symbol or two inside a sentence, or for a symbol joined to
 its meaning ("n means sample size"), within the Word companion. These improve the
 listening experience, since symbols would otherwise be announced as an equation (E17
 in the guide). Full equations stay live Word equations, navigable and read by the listener's

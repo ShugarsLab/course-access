@@ -1,0 +1,248 @@
+'''document.py -- the Word document being written, and what goes into it:
+    Notes          the document, its styles and lists, and what is held between lines and slides
+    flush_number   a held number written out (also flush_symbol and replay_skipped, for held
+                   symbols and repeats)
+    emit_figure    a figure, as its description'''
+import re
+from lxml import etree
+from docx import Document
+from docx.enum.style import WD_STYLE_TYPE
+from docx.oxml.ns import qn
+from docx.shared import Pt
+from alt_audit import classify as classify_alt
+from . import context as ctx
+from .common import AUTONUM_FMT, clean_text, clip, stats_inc
+from .mathtext import is_short_math, math_words
+
+# ------------------------------------------------------------------ document
+class Notes:
+    '''The Word document being written, with the state the slides share: what was on the slide
+    before (for repeats in a build), the numbered lists, every change made for listening, and
+    what is held for the next line (a narration lead-in, a symbol, a label).'''
+    def __init__(self, title):
+        self.doc = Document()
+        st = self.doc.styles
+        for name in ('Normal', 'Heading 1', 'Heading 2', 'Heading 3', 'List Bullet', 'List Bullet 2', 'List Bullet 3', 'Title'):
+            s = st[name]; s.font.name = ctx.S.BODY_FONT
+            rpr = s.element.get_or_add_rPr(); rf = rpr.find(qn('w:rFonts'))
+            if rf is None: rf = etree.SubElement(rpr, qn('w:rFonts'))
+            for k in ('w:ascii', 'w:hAnsi', 'w:cs', 'w:eastAsia'): rf.set(qn(k), ctx.S.BODY_FONT)
+            rf.attrib.pop(qn('w:asciiTheme'), None); rf.attrib.pop(qn('w:hAnsiTheme'), None)
+            if name.startswith('Heading') or name == 'Title':
+                s.font.color.rgb = None
+        st['Normal'].font.size = Pt(12)
+        code = st.add_style('Code', WD_STYLE_TYPE.PARAGRAPH); code.base_style = st['Normal']
+        code.font.name = ctx.S.CODE_FONT; code.font.size = Pt(ctx.S.CODE_SIZE)
+        code.paragraph_format.space_after = Pt(0)
+        self.code_style_id = code.style_id
+        self.doc.core_properties.title = title
+        self.doc.core_properties.language = ctx.S.LANGUAGE
+        dd = st.element.find(qn('w:docDefaults'))           # the language every run inherits
+        rpr = dd.find(qn('w:rPrDefault') + '/' + qn('w:rPr')) if dd is not None else None
+        if rpr is not None:
+            lang = rpr.find(qn('w:lang'))
+            if lang is None: lang = etree.SubElement(rpr, qn('w:lang'))
+            lang.set(qn('w:val'), ctx.S.LANGUAGE)
+        self.changes = []        # (where, kind, before, after): every number and symbol rewritten
+        self.slide = None        # the python-pptx slide being written, for inherited bullets
+        self.out_tables = set()  # Word tables made from program output: the number rule leaves them alone
+        self.doc.add_heading(title, level=1)
+        self.slide_of = {}       # body element -> 'slide 7': where each paragraph and table came from
+        self.prev_slide = set(); self.this_slide = set()
+        self.last_title = None; self.section_heading = None
+        self.same_title = False     # this slide's title is the slide before's: a repeat on it is a build's
+        self.prev_title_norm = None
+        self.code_fonts = set()     # the fonts read as code, listed in the report
+        self.last_skipped = None; self.skip_chain = []
+        self.prev_tables = []; self.this_slide_tables = []; self.where = ''
+        self.stats = {'paragraphs': 0, 'figures': 0, 'equations': 0, 'tables': 0, 'repeats skipped': 0}
+        self.num_last = {}; self.num_seq = 0
+        self.num_parent = {}        # a nested sequence -> the sequence it sits under (one Word list)
+        self.reset_slide_state(held=True)
+
+    def new_num(self, typ, start):
+        '''A fresh one-level Word list (its own abstractNum), starting at `start`.'''
+        fmt, text = AUTONUM_FMT.get(typ, ('decimal', '%1.'))
+        numbering = self.doc.part.numbering_part.element
+        W = lambda t: qn('w:' + t)
+        ids = [int(e.get(W('abstractNumId'))) for e in numbering.findall(W('abstractNum'))]
+        nids = [int(e.get(W('numId'))) for e in numbering.findall(W('num'))]
+        aid, nid = max(ids + [0]) + 1, max(nids + [0]) + 1
+        an = etree.Element(W('abstractNum')); an.set(W('abstractNumId'), str(aid))
+        etree.SubElement(an, W('multiLevelType')).set(W('val'), 'singleLevel')
+        lvl = etree.SubElement(an, W('lvl')); lvl.set(W('ilvl'), '0')
+        etree.SubElement(lvl, W('start')).set(W('val'), str(start))
+        etree.SubElement(lvl, W('numFmt')).set(W('val'), fmt)
+        etree.SubElement(lvl, W('lvlText')).set(W('val'), text)
+        etree.SubElement(lvl, W('lvlJc')).set(W('val'), 'left')
+        ind = etree.SubElement(etree.SubElement(lvl, W('pPr')), W('ind'))
+        ind.set(W('left'), '360'); ind.set(W('hanging'), '360')
+        first_num = numbering.find(W('num'))
+        if first_num is not None: first_num.addprevious(an)
+        else: numbering.append(an)
+        num = etree.SubElement(numbering, W('num')); num.set(W('numId'), str(nid))
+        etree.SubElement(num, W('abstractNumId')).set(W('val'), str(aid))
+        return nid
+
+    def list_level(self, nid, ilvl, typ):
+        '''Define level ilvl of list nid's own numbering (its abstractNum) as `typ`, if not yet.'''
+        W = lambda t: qn('w:' + t)
+        numbering = self.doc.part.numbering_part.element
+        num = next(e for e in numbering.findall(W('num')) if e.get(W('numId')) == str(nid))
+        aid = num.find(W('abstractNumId')).get(W('val'))
+        an = next(e for e in numbering.findall(W('abstractNum')) if e.get(W('abstractNumId')) == aid)
+        if any(l.get(W('ilvl')) == str(ilvl) for l in an.findall(W('lvl'))): return
+        an.find(W('multiLevelType')).set(W('val'), 'multilevel')
+        fmt, text = AUTONUM_FMT.get(typ, ('decimal', '%1.'))
+        lvl = etree.SubElement(an, W('lvl')); lvl.set(W('ilvl'), str(ilvl))
+        etree.SubElement(lvl, W('start')).set(W('val'), '1')
+        etree.SubElement(lvl, W('numFmt')).set(W('val'), fmt)
+        etree.SubElement(lvl, W('lvlText')).set(W('val'), text.replace('%1', f'%{ilvl + 1}'))
+        etree.SubElement(lvl, W('lvlJc')).set(W('val'), 'left')
+        ind = etree.SubElement(etree.SubElement(lvl, W('pPr')), W('ind'))
+        ind.set(W('left'), str(360 * (ilvl + 1))); ind.set(W('hanging'), '360')
+
+    def number(self, p, typ, n, seq, lvl):
+        '''Put Word paragraph p in the numbered list for PowerPoint sequence `seq`, as item n.
+        A gap (an item skipped as a repeat in a build) starts a new list at n, so the number
+        heard is always the number on the slide. Steps numbered under a numbered step go in the
+        same Word list one level down (a. under 1.), so a listener hears one list with levels;
+        Word restarts them under each step.'''
+        parent, ilvl = self.num_parent.get(seq), 0
+        while parent is not None and parent in self.num_last and ilvl < 8:
+            ilvl += 1; top = parent; parent = self.num_parent.get(parent)
+        last = self.num_last.get(seq)
+        if ilvl and (last is not None and last[1] == n - 1 or last is None and n == 1):
+            nid = self.num_last[top][0]
+            self.list_level(nid, ilvl, typ)
+            self.num_last[seq] = (nid, n)
+            p.style = self.doc.styles['List Number']
+            ppr = p._p.get_or_add_pPr(); numpr = ppr.get_or_add_numPr()
+            numpr.get_or_add_ilvl().val = ilvl; numpr.get_or_add_numId().val = nid
+            p.paragraph_format.left_indent = Pt(18 * min(lvl, 3) + 18)
+            p.paragraph_format.first_line_indent = Pt(-18)
+            stats_inc('numbered list items'); stats_inc('nested numbered items in one list')
+            return
+        nid = last[0] if last is not None and last[1] == n - 1 else self.new_num(typ, n)
+        self.num_last[seq] = (nid, n)
+        p.style = self.doc.styles['List Number']          # a list style, as Word's own lists have
+        ppr = p._p.get_or_add_pPr(); numpr = ppr.get_or_add_numPr()
+        numpr.get_or_add_ilvl().val = 0; numpr.get_or_add_numId().val = nid
+        p.paragraph_format.left_indent = Pt(18 * min(lvl, 3) + 18)
+        p.paragraph_format.first_line_indent = Pt(-18)
+        stats_inc('numbered list items')
+
+    def para(self, style=None, key=None, force=False, redo=None):
+        '''Add and return a new Word paragraph. Return None for a paragraph skipped as a repeat in
+        a build, unless narration or a symbol waits to lead into it. A pending symbol is
+        joined to it as its meaning ("beta sub 0 means intercept"), and pending narration leads
+        into it.'''
+        if key is not None:
+            # Not while narration or a symbol waits to lead into it: the lead-in would land on the
+            # next line instead ("beta sub 1 is the x, ...", the repeated "Slope" lost).
+            if key in self.prev_slide and self.same_title and not force and not self.prefix and self.pending_symbol is None:
+                self.stats['repeats skipped'] += 1
+                self.this_slide.add(key)
+                self.last_skipped = redo; self.skip_chain.append((key, redo))
+                return None
+            self.this_slide.add(key)
+        self.last_skipped = None; self.skip_chain = []
+        p = self.doc.add_paragraph(style=style)
+        if self.pending_symbol is not None:
+            ms = self.pending_symbol; self.pending_symbol = None; self.pending_box = None
+            if all(is_short_math(m) for m in ms):
+                p.add_run(' '.join(math_words(m, self.where) for m in ms) + ' means ')
+                stats_inc('inline equations to words', len(ms))
+            else:
+                for m in ms: p._p.append(m)
+                p.add_run(' means ')
+            stats_inc('symbol keys joined')
+        if self.prefix:
+            p.add_run(self.prefix + ' '); self.prefix = ''
+            self.prefixed.add(p._p)
+        self.stats['paragraphs'] += 1
+        return p
+
+    def new_slide(self, where=''):
+        self.prev_slide = self.this_slide; self.this_slide = set()
+        self.prev_tables = self.this_slide_tables; self.this_slide_tables = []
+        self.where = where
+        self.reset_slide_state()
+
+    def reset_slide_state(self, held=False):
+        '''Empty the state that belongs to one slide: for each new slide, and after a slide that
+        couldn't be converted. With held=True, also empty what waits for the next line: a
+        narration lead-in, a symbol or a label.'''
+        if held:
+            self.prefix = ''
+            self.pending_symbol = None; self.pending_box = None
+            self.pending_label = None   # (shape, box, info): a short label held for the text it introduces
+        self.tables_filled = set()  # keys of the slide before's tables that a table here filled in
+        self.filled_els = []        # those tables in the document, dropped if the slides share a heading
+        self.pending_number = None  # a lone number box: it numbers the next paragraph
+        self.last_skipped = None
+        self.skip_chain = []        # (key, redo) of the repeats skipped since the last line written
+        self.label_boxes = None     # the slide's text boxes, for telling a label from a tag (label_text)
+        self.grid = None            # (rows, ids of the shapes in them): a schedule written as a table
+        self.grid_done = False
+        self.slide_shapes = []      # (box, first Word paragraph) per text shape written on this slide
+        self.slide_tables = []      # (box, row heights, Word table) per table written on this slide
+        self.header_math = {}       # table shape id -> [(row, column, words)]: symbols on its edges
+        self.fig_boxes = []         # (box, description words) per described figure on this slide
+        self.lead_labels = set()    # labels moved before the text below them
+        self.prefix_box = None; self.prefix_points = []
+        self.slide_items = []       # (box, first Word paragraph or None for a table), in writing order
+        self.prefixed = set()       # Word paragraphs that already took a narration lead-in
+
+def flush_number():
+    '''A lone number box with nothing after it to number: written as it is, and flagged.'''
+    if ctx.notes.pending_number is None: return
+    ctx.review.append(f'{ctx.notes.where}: a box holding only the number {ctx.notes.pending_number} had no text after it to number')
+    ctx.notes.doc.add_paragraph(str(ctx.notes.pending_number)); ctx.notes.pending_number = None
+
+def replay_skipped():
+    '''Bring back the repeat just skipped, for narration that continues from it ("is similar to
+    ..." after an equation), and the lead-in line skipped just before it, one ending in a colon or
+    an ellipsis ("Summing the difference ...…" over that equation), so it isn't heard unintroduced.'''
+    chain = ctx.notes.skip_chain; ctx.notes.skip_chain = []
+    redo = ctx.notes.last_skipped; ctx.notes.last_skipped = None
+    if len(chain) >= 2:
+        k, lead = chain[-2]
+        text, math = (k.split('|', 1) + [''])[:2]
+        if lead is not None and not math.strip() and text.rstrip().endswith((':', '…', '...')):
+            lead(); stats_inc('lead-ins kept with a repeat')
+    redo()
+
+def flush_symbol():
+    if ctx.notes.pending_symbol is not None:
+        p = ctx.notes.doc.add_paragraph()
+        for m in ctx.notes.pending_symbol: p._p.append(m)
+        ctx.notes.pending_symbol = None; ctx.notes.pending_box = None
+
+def emit_figure(text, where, force=False, kind='figure'):
+    '''A figure (picture, described group, chart, SmartArt) as its alt text, in place, after
+    FIGURE_PREFIX ("Figure. "). A figure with no description is written "[No description]" and
+    flagged, with kind naming it in the flag ("chart with no description"). A description that is
+    a file name or a placeholder, such as "image.png" or "Picture 3" (alt_audit.py's rules), is
+    written and flagged.'''
+    flush_symbol()
+    if not text:
+        ctx.review.append(f'{where}: {kind} with no description')
+        p = ctx.notes.para(None, None); p.add_run(ctx.S.FIGURE_PREFIX + '[No description]'); return
+    if ctx.notes.prefix:
+        # Narration waiting for a figure is a sentence of its own before it: "Figure." can't
+        # come mid-sentence ("A box highlighting the file ... Figure. A line of code ...").
+        pre = ctx.notes.prefix.rstrip(); ctx.notes.prefix = ''; ctx.notes.prefix_box = None
+        ctx.notes.doc.add_paragraph(pre if re.search(r'[.!?:…]$', pre) else pre + '.')
+        ctx.notes.stats['paragraphs'] += 1; stats_inc('narration before a figure')
+    p = ctx.notes.para(None, 'FIG|' + text, force=force, redo=lambda: emit_figure(text, where, force=True))
+    if p is None: return
+    p.add_run(ctx.S.FIGURE_PREFIX + clean_text(text))
+    ctx.notes.stats['figures'] += 1
+    verdict = classify_alt(text, '')
+    if verdict in ('FILENAME', 'GENERIC'):
+        ctx.review.append(f'{where}: {kind} description is a {"file name" if verdict == "FILENAME" else "placeholder"}, '
+                      f'not a description: "{text[:60]}"')
+    marks = sorted(set(re.findall(r'[=%()]', text)))
+    if marks:
+        ctx.review.append(f'{where}: figure description uses {" ".join(marks)}, which a screen reader reads aloud: "{clip(text, 70)}"')

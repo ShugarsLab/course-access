@@ -8,9 +8,10 @@ that change a deck in place (`cells.py blank`, `group.py`, `decorate.py`).
 
   lock check   PowerPoint and Word write a lock file (~$name) beside a file they have open, and
                LibreOffice writes .~lock.name#. With one present, a read warns and a write refuses.
-  ledger       after each write, the file's modification time is recorded (`_working/.a11y_state.json`
-               beside the deck). If the file still has that time on the next read, nothing has been
-               saved since, so edits the person thinks they made are still unsaved, and a read says so.
+  ledger       After a script writes a deck, the ledger records its modification time 
+               (`_working/.a11y_state.json` beside the deck). On a later read, an unchanged time 
+               indicates that no newer version has been saved to that file;  any edits still open 
+               in another program are not included.
   snapshot     before each write, a dated copy goes in `_snapshots/` beside the deck, so a write can
                always be undone.
 
@@ -80,6 +81,8 @@ def report(deck, intent='read'):
         if intent == 'write':
             print('   Not writing: the next save there would discard these changes.'
                   ' Save and close the file, then run this again.')
+            print('   If it isn\'t open (a program closed without removing it), delete the lock file: '
+                  + ', '.join(os.path.basename(x) for x in lock_files(deck)))
             return False
         print('   Reading it anyway; anything not yet saved there is not seen.')
         return True

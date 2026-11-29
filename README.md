@@ -38,7 +38,7 @@ We build on existing tools wherever we can: the accessibility features and check
 
 - **Hidden is not silent.** A table revealed one cell at a time, by covering cells with shapes, still holds every answer, and a screen reader reads them on every slide of the build, starting with the first. [`cells.py`](tools/README.md#covered-cells) finds and empties the covered cells.
 
-- **What is written isn't always what is heard.** In our testing, raw PowerPoint slides and remediated PDFs didn't reliably deliver content to a screen reader ([test results](testing/README.md)). Every deck gets a tagged PDF. For a course with a student who uses a screen reader, we recommend a text-only Word companion built for listening as well; see [the Word companion](guide/word-companion.md). [`pptx2notes.py`](tools/README.md#word-companion) builds one from a remediated deck.
+- **What is written isn't always what is heard.** In our testing, raw PowerPoint slides and remediated PDFs didn't reliably deliver content to a screen reader ([test results](testing/README.md)). Every deck gets a tagged PDF. For a course with a student who uses a screen reader, we recommend a text-only Word companion built for listening as well; see [the Word companion](guide/word-companion.md). [`pptx2word.py`](tools/README.md#word-companion) builds one from a remediated deck.
 
 ## The pipeline
 
@@ -49,7 +49,8 @@ Whether done with an AI assistant, by scripts, or by hand, our remediation pipel
 | Folder | What | Status |
 |---|---|---|
 | [`guide/`](guide/) | Principles, the pipeline, house style, rules for figures and equations, WCAG coverage, and chapters for slides, the Word companion, R Markdown, and readings; all doable by hand | Draft |
-| [`tools/`](tools/) | Python scripts: the Word companion converter, checks and fixes for decks and PDFs, and the R Markdown and readings tools | Working; tested on one course's decks |
+| [`tools/`](tools/) | Python scripts: the Word companion converter, checks and fixes for decks and PDFs, and R Markdown and readings tools | Working; tested on one course's decks |
+| [`tests/`](tests/) | Tests for the Word companion converter, on small decks the tests build themselves | Started: two decks |
 | [`ai-assistant/`](ai-assistant/) | Working with an AI assistant: what to give it, prompts for any AI chat tool, a rubric | Very preliminary: one prompt, tested once |
 | [`students/`](students/) | Guides for students: working in R with a screen reader | Draft |
 | [`testing/`](testing/) | What we found when we tested our materials (the evidence the guide's rules cite), and test kits to run with a screen reader | Two screen readers so far; one kit, partly tested |

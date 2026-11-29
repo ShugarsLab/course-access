@@ -85,7 +85,7 @@ def main():
     the text before or after it) and its own /Span with the spoken text, then save.
     '''
     src, dst, cfgp = sys.argv[1:4]
-    cfg = json.load(open(cfgp, encoding='utf-8'))
+    with open(cfgp, encoding='utf-8') as fh: cfg = json.load(fh)
     read = dict(DEFAULT, **cfg.get('inline_math', {}))
     f = Fixer(src); done = set()
     for pi in range(len(f.pdf.pages)):

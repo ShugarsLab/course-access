@@ -13,12 +13,12 @@ Usage:
 
 alt.json maps a page number (from 1) to approved alt text: {"9": "Nine small line charts ..."}.
 
-Both change only alt text (and write, a missing language): no retagging, no page content. The output goes to
--o, or beside the input as <name>_alt.pdf; an existing file is never overwritten. Each run checks
-its own work: the alt text read back, the tag inventory and page count unchanged, every page
-rendering pixel-identically (needs poppler's pdftoppm) and the same extracted text (needs
-pdfplumber); a check that can't run says so, and a failed one ends with exit status 1. Then run
-qpdf --check on the output.
+Both commands change the PDF's alt text without retagging it or changing page content. write also 
+sets the document language if it is missing. The output goes to -o, or beside the input as 
+<name>_alt.pdf; an existing file is never overwritten. Each run checks its own work: the alt text 
+read back, the tag inventory and page count unchanged, every page rendering pixel-identically 
+(needs poppler's pdftoppm) and the same extracted text (needs pdfplumber); a check that can't 
+run says so, and a failed one ends with exit status 1. Then run qpdf --check on the output.
 '''
 import argparse, json, os, re, shutil, subprocess, sys, tempfile, filecmp
 from collections import Counter
@@ -148,7 +148,8 @@ def main():
     if args.cmd == 'strip':
         changes = strip(pdf)
     else:
-        changes = write(pdf, {int(k): v for k, v in json.load(open(args.alt_json, encoding='utf-8')).items()})
+        with open(args.alt_json, encoding='utf-8') as fh: alts = json.load(fh)
+        changes = write(pdf, {int(k): v for k, v in alts.items()})
     if not changes:
         print('nothing to change; no file written'); return
     for pg, tag, old, new in changes:

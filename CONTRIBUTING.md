@@ -14,7 +14,7 @@ This repository is a draft, shared so it can be improved. Corrections, results f
 
 - **Open an issue** on GitHub. There are templates for general feedback, test-kit results, and prompt test results.
 - **Email** [sarah.shugars@rutgers.edu](mailto:sarah.shugars@rutgers.edu).
-- **Open a pull request** for a correction or a new test result. For a larger change to the guide or the tools, open an issue first so we can talk it through.
+- **Open a pull request** for a correction or a new test result. For a larger change to the guide or the tools, open an issue first so we can talk it through. If you change the Word companion converter, run its tests (`python3 -m unittest discover tests`, from the top folder) and add one for what you changed.
 
 ## Share test-kit results
 
