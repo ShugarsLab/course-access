@@ -10,7 +10,7 @@ Every principle here starts from one question: **what does a student who is list
 
 ## P1. Keep the teaching decisions with the instructor
 
-What a figure is for, what a slide should hold back, and what counts as decorative are teaching decisions: tools and AI assistants can find problems and draft text, but the instructor should make all decisions. Establish a house style to encode instructor norms and preferences.
+What a figure is for, what a slide should hold back, and what counts as decorative are teaching decisions: tools and AI assistants can find problems and draft text, but the instructor should make all decisions. A house style records the instructor's norms and preferences: start from the template's defaults, and record choices as they come up.
 
 Details: [House style template](house-style-template.md) and [worked example](house-style-example.md); [Working with an AI assistant](../ai-assistant/README.md)
 

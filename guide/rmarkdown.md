@@ -25,7 +25,7 @@ The stages below follow one order: describe and repair in the source, check the 
 ## Before you start
 
 - **Keep a copy of the .Rmd before any edits,** and later the PDF exactly as Acrobat's Autotag left it, so every change can be checked against it.
-- **Have a house style.** The worksheet's prose is student-facing text like any other, so the [house style](house-style-template.md) applies to it as well as to descriptions.
+- **Start from the course's house style,** or from the [template](house-style-template.md)'s defaults if the course doesn't have one yet. The worksheet's prose is student-facing text like any other, so the house style applies to it as well as to descriptions.
 - **Knit to HTML** and work from that: it shows each figure as students will see it.
 
 ---

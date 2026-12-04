@@ -15,8 +15,8 @@ The finished deck then [ships](#ship) as an accessible PDF and, if the course po
 
 The stages can be reviewed one at a time or all at once:
 
-- **Multi-stage review.** The instructor reviews each stage before the next begins. This is best for long or complex decks, instructors new to remediation, and work done by hand: each decision is checked before later work builds on it.
-- **[Single-stage review](#single-stage-review).** All four stages are done in one pass, usually by an [AI assistant](../ai-assistant/README.md), and the instructor reviews once at the end. This is recommended for short decks, decks with few figures, decks made by students, and tight deadlines. The assistant makes the changes it is confident about and flags the rest. Any change can be undone.
+- **Multi-stage review.** The instructor reviews each stage before the next begins. This is best for long or complex decks, work done by hand, and instructors who want to go through the remediation process more closely: each decision is checked before later work builds on it.
+- **[Single-stage review](#single-stage-review).** All four stages are done in one pass, usually by an [AI assistant](../ai-assistant/README.md), and the instructor reviews once at the end. This is the usual route with an AI assistant that works on the files, and is recommended for short decks, decks with few figures, decks made by students, and tight deadlines. The assistant makes the changes it is confident about and flags the rest. Any change can be undone.
 
 Each stage is described further below. For those working by hand, we've included menu paths for recent versions of PowerPoint on Windows and Mac; they vary between versions.
 
@@ -27,7 +27,8 @@ Each stage is described further below. For those working by hand, we've included
 ### At the start of the semester
 
 - **Put PowerPoint's Accessibility tab on the ribbon.** It gathers most of the tools this chapter uses (Check Accessibility, the Reading Order Pane, Alt Text), and helps however the remediation is done. By default it appears only while one of those panes is open. To keep it on the ribbon, go to PowerPoint's ribbon settings: on a Mac, PowerPoint › Settings (or Preferences) › Ribbon & Toolbar, then check Accessibility in the list of tabs; on Windows, File › Options › Customize Ribbon. Which tools it holds depends on your version of PowerPoint.
-- **Establish a house style** that records spelling, preferred terms, how symbols are spelled out, a colorblind-safe palette, and whether the course needs a Word companion. See the [template](house-style-template.md).
+- **Start from a house style,** which records spelling, preferred terms, how symbols are spelled out, and a colorblind-safe palette. The [template](house-style-template.md)'s defaults are a complete starting point; record your own choices as they come up.
+- **Find out whether any student needs a text-only version** of the slides, often an accommodation for a student who uses a screen reader. It decides whether the course posts a [Word companion](word-companion.md).
 - **Check the theme's colors.** Most contrast problems come from a theme or template. Text needs a contrast ratio of at least 4.5:1 against its background (3:1 for large text: 18 pt, or 14 pt bold). Fix the colors in the theme, and in the source file if the deck is authored elsewhere, so the fix is made once rather than slide by slide.
 - **Set up an AI assistant, if you're using one.** See [working with an AI assistant](../ai-assistant/README.md) for details on this process.
 

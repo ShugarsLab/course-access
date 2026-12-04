@@ -4,11 +4,13 @@ A **house style** captures instructor- and course-specific choices about wording
 
 It can be used as instructions for an [AI assistant](../ai-assistant/README.md) or as a reference for an instructor keeping a consistent style. It supplements the general rules for describing [figures](figures.md) and [equations](equations.md). The rules cover what accessibility standards such as WCAG require and what a student learning through a screen reader needs, so they take precedence: where an entry here conflicts with a rule, the rule applies. To override a rule for your course, say so in your house style, naming the rule and the reason.
 
+**You don't need to fill it in to start.** Every entry has a default that is a complete starting point, except one question: whether any student needs a text-only version (*Students who use a screen reader*). An AI assistant can work from the defaults, then tell you which ones shaped its drafts, so you can decide what to change.
+
 **This is a form.** Copy this file and fill in each entry's **My choice**. To accept the default, write *default*. **Evidence** is optional: fill it in when a choice comes from information beyond your preference (a test, a listener's request, a pattern in your edits), or to record changes during the semester. If you are working with an AI assistant or scripts, write *not applicable* for an entry that doesn't apply, so your house style keeps the same headings. For one course's filled-in version, see [house-style-example.md](house-style-example.md). The Word companion's converter reads the companion entries from this form when it is saved as `house-style.md` beside your decks or in a folder above them ([settings](../tools/README.md#settings)), so keep the headings and the field names as they are.
 
 We recommend:
 
-- **Fill it in at the start of the semester.** Settling the style early minimizes the small changes an instructor has to make to drafted text.
+- **Fill in what you already know at the start of the semester.** Anything left blank takes its default. Settling the style early minimizes the small changes an instructor has to make to drafted text.
 - **Update it as you go.** Deciding up front only covers what you can anticipate. Record a choice when you make it, and list anything undecided under *Open questions*. Set a regular checkpoint, such as after each week's materials are posted, to look for patterns in your edits: a word you keep replacing, a correction you make every week. Note the evidence for each update (see [where each rule comes from](README.md#where-each-rule-comes-from)), so you can review the reasoning later.
 
 To fill in, use, and update a house style with an AI assistant, see [working with an AI assistant](../ai-assistant/README.md#how-to-use-them-planned).
@@ -23,7 +25,7 @@ These entries describe the course rather than record a choice, so each has **My 
 - **Question:** what level is the course?
 - **Options:** introductory undergraduate; advanced undergraduate; introductory graduate; advanced graduate; other (say what).
 - **Where it matters:** with prior knowledge, it sets how much a first description explains ([F1](figures.md#f1)) and when notation needs introducing ([F16](figures.md#f16)).
-- **Default:** none.
+- **Default:** inferred from the materials, and stated to the instructor; when unclear, introductory undergraduate, so first descriptions explain more rather than less.
 - **My course:** ______
 
 ### Prior knowledge
@@ -36,11 +38,11 @@ These entries describe the course rather than record a choice, so each has **My 
 - **Question:** what programming language, if any, do students read or write code in?
 - **Options:** R; Python; Stata; another (name it); several (name each); none.
 - **Where it matters:** code on slides and in worksheets is marked where it begins and ends, and the marker can name the language (*Code in the companion document*). Program output that prints as a table (regression coefficients, model estimates) can become a real table in the companion; naming the language lets the line before it say whose output it is, and keeps one language's output from being read as another's (the converter recognizes R's output so far, [tools](../tools/README.md#settings)).
-- **Default:** none.
+- **Default:** none, unless the materials show code: then the language of that code.
 - **My course:** ______
 
 ### Students who use a screen reader
-- **Question:** do you expect the course materials to need to support the learning of a student using a screen reader?
+- **Question:** do you expect any student to need a text-only version of the course materials? This is sometimes an accommodation for a student who uses a screen reader. If you don't know yet, answer no, and change it if a request comes.
 - **Options:** yes; no.
 - **Where it matters:** every posted file needs descriptions and structure either way, because an accessible PDF is the baseline for every student. If yes, the Word companion ([E3](equations.md#e3)) and *The companion document* entries apply, and defaults about how a listener hears the materials are best confirmed with that student. If no, write *not applicable* for the companion entries and keep the defaults for the rest. If a student who uses a screen reader joins the course later, change the answer and fill in the companion entries then.
 - **Default:** none: yes or no.
@@ -54,7 +56,7 @@ These entries describe the course rather than record a choice, so each has **My 
 - **Question:** which variety of English (or other language) do descriptions use?
 - **Options:** American; British; Canadian; Australian; other.
 - **Where it matters:** consistency across a document; a screen reader pronounces variants identically, so this is about the written record and searchability.
-- **Default:** none (course-specific).
+- **Default:** American English, unless the materials use another variety: then that one.
 - **My choice:** ______
 - **Evidence:** ______
 
@@ -62,7 +64,7 @@ These entries describe the course rather than record a choice, so each has **My 
 - **Question:** what technical terms does the course use, and which terms should be avoided?
 - **Options:** list each term with the synonyms not to use (for example: normal distribution, not bell curve; vertical axis, not y-axis).
 - **Where it matters:** a student who only hears descriptions learns the vocabulary the descriptions use. A synonym teaches a different vocabulary to listening students.
-- **Default:** none (course-specific).
+- **Default:** the terms the materials already use, with no new synonyms.
 - **My choice:**
 
   | Use | Not |
@@ -238,7 +240,7 @@ These entries apply only if a student uses a screen reader (see *Students who us
 ### Table palette
 - **Question:** what colors and alignment do tables use?
 - **Where it matters:** header rows and columns are always marked as headers, whatever their color ([F11](figures.md#f11)), and color must never be the only signal ([F14](figures.md#f14)).
-- **Default:** none (course-specific).
+- **Default:** none: tables keep their existing colors, with header rows marked as headers and the contrast checked.
 - **My choice:**
 
   | Element | Fill | Text |

@@ -16,7 +16,7 @@ Approaching accessibility for students who use screen readers.
 
 ## By material
 
-Step-by-step workflows for what's in front of you. Before starting, settle the course's [house style](house-style-template.md) (see [P1](principles.md#p1)).
+Step-by-step workflows for what's in front of you. Start from the course's [house style](house-style-template.md), or from the template's defaults if the course doesn't have one yet (see [P1](principles.md#p1)).
 
 | Chapter | What it's for |
 |---|---|
