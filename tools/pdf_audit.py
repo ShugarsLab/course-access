@@ -32,7 +32,10 @@ implausibly low, suspect the walker before the file.
 '''
 from collections import Counter, defaultdict
 import re, sys
-import pikepdf
+try:
+    import pikepdf
+except ImportError:
+    sys.exit('pdf_audit.py needs pikepdf: python3 -m pip install -r tools/requirements.txt')
 
 
 def walk(node, pages, visit, pg=None, seen=None):

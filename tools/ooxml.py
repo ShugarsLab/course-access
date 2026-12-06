@@ -77,9 +77,12 @@ def cnvpr(el):
 
 def is_decorative(el):
     '''Whether PowerPoint's decorative flag is set on a shape (or on a cNvPr given directly).
-    The flag is an extension on the cNvPr: <adec:decorative val="1"/>; "0" means explicitly not.'''
+    The flag is an extension on the cNvPr: <a:extLst><a:ext><adec:decorative val="1"/>; "0" means
+    explicitly not. A flag anywhere else (directly on the cNvPr) is ignored by PowerPoint, so it
+    doesn't count here either: the shape then reads as undescribed.'''
     c = cnvpr(el)
-    return c is not None and any(d.get('val') in TRUE for d in c.iter(DECORATIVE))
+    return c is not None and any(d.get('val') in TRUE
+                                 for d in c.iterfind('./a:extLst/a:ext/adec:decorative', NS))
 
 
 def is_hidden(slide):

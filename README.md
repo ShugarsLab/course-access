@@ -62,7 +62,7 @@ Whether done with an AI assistant, by scripts, or by hand, our remediation pipel
 |---|---|---|
 | [`guide/`](guide/) | Principles, the pipeline, house style, rules for figures and equations, WCAG coverage, and chapters for slides, the Word companion, R Markdown, and readings; all doable by hand | Draft |
 | [`tools/`](tools/) | Python scripts: the Word companion converter, checks and fixes for decks and PDFs, and R Markdown and readings tools | Working; tested on one course's decks |
-| [`tests/`](tests/) | Tests for the Word companion converter and `pdf_alt.py strip`, on small files the tests build themselves | Started |
+| [`tests/`](tests/) | Tests for the Word companion converter, `pdf_alt.py strip` and the decorative-flag check, on small files the tests build themselves | Started |
 | [`ai-assistant/`](ai-assistant/) | Working with an AI assistant: what to give it, prompts for any AI chat tool, a rubric | Very preliminary: one prompt, tested once |
 | [`students/`](students/) | Guides for students: working in R with a screen reader | Draft |
 | [`testing/`](testing/) | What we found when we tested our materials (the evidence the guide's rules cite), and test kits to run with a screen reader | Two screen readers so far; one kit, partly tested |

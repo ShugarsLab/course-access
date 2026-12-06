@@ -6,8 +6,11 @@ of tools/.
 
 Each test builds a small tagged PDF in memory, so no fixture file is needed.'''
 import os, sys, unittest
-import pikepdf
-from pikepdf import Array, Dictionary, Name, String
+try:
+    import pikepdf
+    from pikepdf import Array, Dictionary, Name, String
+except ImportError:
+    raise unittest.SkipTest('needs pikepdf: python3 -m pip install -r tools/requirements.txt')
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')

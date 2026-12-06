@@ -136,7 +136,7 @@ When you tick **Mark as decorative** in PowerPoint, PowerPoint deletes the shape
 - `unmark` clears the flag; the alt text, which was never removed, is read again.
 - `sweep` marks the pieces of every group that has a description, other than pieces with text of their own, since the group's description already covers them.
 
-Unmark with the script, not in PowerPoint. We haven't tested what PowerPoint does with the kept text when you untick the box on a shape the script marked.
+Unmark with the script, not in PowerPoint. We haven't tested what PowerPoint does with the kept text when you untick the box on a shape the script marked. The flag counts only inside the extension PowerPoint writes (where this script puts it); a flag written directly on the shape is ignored by PowerPoint, so the audits ignore it too and report the shape as undescribed.
 
 ```
 python3 decorate.py mark lecture.pptx --slide 12 --ids 5,9

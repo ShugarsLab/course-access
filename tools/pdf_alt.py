@@ -22,7 +22,10 @@ run says so, and a failed one ends with exit status 1. Then run qpdf --check on 
 '''
 import argparse, json, os, re, shutil, subprocess, sys, tempfile, filecmp
 from collections import Counter
-import pikepdf
+try:
+    import pikepdf
+except ImportError:
+    sys.exit('pdf_alt.py needs pikepdf: python3 -m pip install -r tools/requirements.txt')
 from pdf_audit import walk
 
 # Shape types PowerPoint appends to alt text on export (seen October to December 2026), and
