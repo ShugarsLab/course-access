@@ -14,6 +14,8 @@ Please help me make this accessible. Use this repository and follow its instruct
 
 It asks whether any student needs a text-only version (you can say no unless you're aware of a student who uses a screen reader or you've received an accommodation request). It then makes a first pass and hands back a review copy. In the slides' speaker notes, the assistant will detail what it changed (DONE) and what decisions need you (OPEN). Answer the OPEN items (each comes with a recommendation, and saying you're done accepts it), adjust or undo any DONE item, then tell the assistant you're done, and it makes the finished copy. [More on working with an assistant](ai-assistant/README.md).
 
+**Expect a few permission prompts.** An assistant that works on your files will ask before it goes online (to read this repository) and before it runs commands (small programs that check and edit its copy of your slides). Approving them is expected. The assistant works on copies and never changes your original file.
+
 **AI assistants:** read [instructions for an AI assistant](ai-assistant/assistant-instructions.md) before you start.
 
 ## Ways to do the work

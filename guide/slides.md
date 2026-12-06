@@ -145,13 +145,13 @@ The review covers **every** alt text in the deck, including descriptions carried
 3. Read a build's descriptions in order: does each say what changed, and would a listener know what is being pointed at?
 4. Where an arrow joins two callouts in an argument, you may give it a short phrase of narration leading into the next item ([F18](figures.md#f18)).
 
-**With the scripts.** `alt_audit.py` shows what still has no real description. Drafting is not scripted: it means looking at the figure.
+**With the scripts.** `alt_audit.py` shows what still has no real description. `picture_sheet.py` shows every picture as it looks on its slide and on its own, beside its description, on one page: the quickest way to check that each description fits its picture. Drafting is not scripted: it means looking at the figure.
 
 **With an AI assistant.**
 
 | Assistant | Instructor |
 |---|---|
-| Drafts descriptions from the rendered slides, one build at a time, house style applied, and writes them into the alt-text fields | Reviews each description in place: edits it, or leaves it to approve |
+| Drafts descriptions from the rendered slides and each picture's own image (`picture_sheet.py`), one build at a time, house style applied, and writes them into the alt-text fields | Reviews each description in place or in the picture sheet: edits it, or leaves it to approve |
 | Lists every alt text in the speaker notes, including descriptions carried over | Says what a figure is for where a draft misses it |
 | Marks any draft that reveals a conclusion the slide sets up for students to reach (REVEALS) | Keeps, rewrites, or cuts it |
 | Flags arrows that join callouts in an argument and proposes a short narration (default: none) | Keeps, rewrites, or cuts it |

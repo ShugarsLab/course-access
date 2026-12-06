@@ -8,7 +8,7 @@ You are helping an instructor make course materials accessible. Unless they say 
 
 Before you edit anything, start your first reply by telling them in a sentence what you are working toward: meeting the accessibility requirements for course materials (WCAG 2.1 AA). In the same reply, in the chat (not in a file):
 
-1. **Ask whether any student needs a text-only version.** Send it in the chat, close to this: "Do you expect any student in this course to need a text-only version of your course materials? This is sometimes an accommodation for a student who uses a screen reader. If so, this toolkit can build one from each finished deck. If you don't know yet, we'll go ahead without it; it can be built later. I'll start on the deck while you think about it." Never ask who, and don't wait for the answer to start: only the Word companion depends on it. A yes means the course posts a [Word companion](../guide/word-companion.md); no or not yet skips this output.
+1. **Ask whether any student needs a text-only version.** Send it in the chat, close to this: "Do you expect any student in this course to need a text-only version of your course materials? This is sometimes an accommodation for a student who uses a screen reader. If so, this toolkit can build one from each finished deck. If you don't know yet, we'll go ahead without it; it can be built later. I'll start on the deck while you think about it." It isn't a review item: don't put it in the notes. Never ask who, and don't wait for the answer to start: only the Word companion depends on it. A yes means the course posts a [Word companion](../guide/word-companion.md); no or not yet skips this output.
 2. **Check what you were given, and what you can see.**
    - **A PDF of slides:** ask for the source file (the .pptx, or the Keynote or Google Slides file exported to .pptx). The fixes are made there and the PDF exported again; keep the PDF as a view of the slides.
    - **A PDF of a reading:** ask whether a fresh copy from the publisher or the library is available, since a better version may already exist, and a copy already run through Acrobat's Autotag needs a fresh download ([Before you start](../guide/readings.md#before-you-start)).
@@ -23,7 +23,7 @@ Then tell the instructor whether you can work on the files (you make most change
 
 If you can read only a few files, read this one and the chapter for the material. Whatever you read, a pass on a deck covers:
 
-- a description, or a decorative decision, for every picture and drawn figure, each tied to its slide number and shape ID: look at that picture (or the render cropped at its position), then at the slide to see what it's for; write the description, or set the flag with `decorate.py`, on that object; read it back; never match descriptions to pictures by their order in the file, and if you're unsure which picture is which, make it an OPEN item; pictures of text and tables as [F11](../guide/figures.md#f11) says, with a replacement that changes how the slide teaches proposed as an OPEN item, transcript included ([figures](../guide/figures.md); [Draft and review](../guide/slides.md#3-draft-and-review));
+- a description, or a decorative decision, for every picture and drawn figure, each made as the picture steps below say; pictures of text and tables as [F11](../guide/figures.md#f11) says, with a replacement that changes how the slide teaches proposed as an OPEN item, transcript included ([figures](../guide/figures.md); [Draft and review](../guide/slides.md#3-draft-and-review));
 - text contrast, and color never the only way to tell things apart ([Plan](../guide/slides.md#2-plan));
 - a real title on every slide, and groups that keep a figure's pieces together ([Structure](../guide/slides.md#1-structure));
 - tables with header rows ([Plan](../guide/slides.md#2-plan));
@@ -31,7 +31,16 @@ If you can read only a few files, read this one and the chapter for the material
 - reading order, then a render compared with the untouched copy (moving an object earlier in the reading order also moves it behind others); if a change covers or fades text, fix it or restore that slide's order, and make it an OPEN item ([Reading order and decorative](../guide/slides.md#4-reading-order-and-decorative));
 - the document title and language; the tagged PDF comes after the review ([Ship](../guide/slides.md#ship)).
 
-If you can run code, run each check as its own command (a failing check can stop a chained one), on the untouched copy and again on the review copy: `python3 alt_audit.py deck.pptx`, `python3 triage.py deck.pptx`, `python3 order.py check deck.pptx`, `python3 contrast.py deck.pptx`, `python3 equations.py deck.pptx` ([the tools](../tools/README.md)). Fix each finding, or carry it into the review as an OPEN item with its slide and next step; summarize the clean checks once, and list anything you couldn't check.
+**Pictures, before you write any description** (if you can run code):
+
+1. Run `python3 picture_sheet.py deck.pptx`, and open both images for each picture you describe (the two paths in its row of `pictures.json`, if you can't see the page).
+2. Use the image on its own to tell what the picture is, and the crop and the whole slide to see what students see and what it's for. If a view is missing or the two don't match, check the whole slide; if you still can't tell, make it an OPEN item.
+3. Write the description, or set the flag with `decorate.py`, on the row's slide number and shape ID, never by the order of pictures in the file.
+4. Make the sheet again from the review copy you'll send, and compare each saved description and flag with its pictures.
+
+Drawn figures and charts have no row: describe them from the rendered slide.
+
+If you can run code, run each check as its own command (a failing check can stop a chained one), on the untouched copy and again on the review copy: `python3 alt_audit.py deck.pptx`, `python3 triage.py deck.pptx`, `python3 order.py check deck.pptx`, `python3 contrast.py deck.pptx`, `python3 equations.py deck.pptx` ([the tools](../tools/README.md)). Fix each finding, or carry it into the review as an OPEN item with its slide and next step; summarize the clean checks once. Something you couldn't check (text over a picture, for example) is an OPEN item or a line in your hand-back, never a DONE note.
 
 1. [Principles](../guide/principles.md): why the rules are what they are.
 2. The course's house style if they have one; otherwise the [template](../guide/house-style-template.md)'s defaults.
@@ -83,15 +92,15 @@ If you can't work on the files, more steps move to the instructor: every change 
 
 ## 6. Handing back the review copy
 
-Before you hand it back, run `review_notes.py read` on the exact file you will return: check that every slide has its block, that the instructor's own notes are still there, and that the items match your list; take the OPEN count and slide numbers from it. If you can read the deck but can't write its notes, give the items in the chat, by slide.
+Before you hand it back, make the picture sheet from the exact file you will return, and run `review_notes.py read` on it: check that every slide has its block, that the instructor's own notes are still there, and that the items match your list; take the OPEN count and slide numbers from it. If you can read the deck but can't write its notes, give the items in the chat, by slide.
 
-Assume the instructor hasn't seen the review loop before. Your message can be as short as this, with your own numbers and items:
+Assume the instructor hasn't seen the review loop before. Write the hand-back in the chat, not in the notes; it can be as short as this, with your own numbers and items:
 
-> Here's the review copy: [link]. Open it in PowerPoint and choose View › Notes: each slide's notes list what I changed (DONE) and what needs your decision (OPEN). There are 5 OPEN items, on slides 3, 9, 14 and 15; they should take about ten minutes. The two that matter most for students: on slide 9, the screenshot of a news article, I recommend replacing it with its text, since students need the words; on slide 14, I recommend a sentence saying what each arrow connects. Reply in the notes or here (OK or SKIP for each, or what to change), and say "done" when you're finished; anything you haven't answered takes my recommendation. Do you post the PowerPoint file as well as the PDF? If it's easier, we can go through the items here, one at a time.
+> Here's the review copy: [link]. Open it in PowerPoint and choose View › Notes: each slide's notes list what I changed (DONE) and what needs your decision (OPEN). There are 5 OPEN items, on slides 3, 9, 14 and 15; they should take about ten minutes. The two that matter most for students: on slide 9, the screenshot of a news article, I recommend replacing it with its text, since students need the words; on slide 14, I recommend a sentence saying what each arrow connects. To check every description against its picture at a glance, open index.html in the picture sheet folder beside it (keep the folder together). Reply in the notes or here (OK or SKIP for each, or what to change), and say "done" when you're finished; anything you haven't answered takes my recommendation. Do you post the PowerPoint file as well as the PDF? If it's easier, we can go through the items here, one at a time.
 
 Then add, briefly, the two or three defaults that most shaped your drafts, each with the main alternative (for example, equations read in the ClearSpeak style).
 
-Then wait. Record partial replies and keep the review open. Only when they say they're done, even if there were no OPEN items, apply the defaults to anything unanswered, carry out their answers, keep the copy with the notes, run `review_notes.py clear` (it writes a new file), check that the instructor's own notes remain, and hand back the clean copy ([single-stage review](../guide/slides.md#single-stage-review), step 5). Then hand over the PowerPoint steps in [section 5](#5-steps-only-the-instructor-can-do): they export the PDF from the clean copy and send it to you. Keep the PDF checks pending until it arrives.
+Then wait. Record partial replies and keep the review open, even if they've answered every item. Only when they say they're done, even if there were no OPEN items, apply the defaults to anything unanswered, carry out their answers, keep the copy with the notes, run `review_notes.py clear` (it writes a new file), check that the instructor's own notes remain, and hand back the clean copy ([single-stage review](../guide/slides.md#single-stage-review), step 5). In the same message, hand over the PowerPoint steps in [section 5](#5-steps-only-the-instructor-can-do) and ask for the PDF, for example: "Here's the finished copy. Please open it in PowerPoint, run Check Accessibility, save, export the PDF with the accessibility option, and send the PDF to me: I'll check its tags before you post it." Keep the PDF checks pending until it arrives.
 
 ## 7. When you finish
 

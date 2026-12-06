@@ -32,6 +32,7 @@ Report only: nothing they read is changed.
 |---|---|---|
 | `reuse.py` | [Before you start](../guide/slides.md#before-you-start) | Finds the slides and pictures in a new deck already remediated in an earlier one |
 | `alt_audit.py` | Before you start; stages 2 and 3 | Flags pictures with missing or placeholder alt text (a file name, "Image"), and possible decoration |
+| `picture_sheet.py` | [Stage 3](../guide/slides.md#3-draft-and-review), before drafting and at review | Shows every picture as it looks on its slide and on its own, beside its description and decorative flag, in one page |
 | `triage.py` | [Stage 1](../guide/slides.md#1-structure) | Lists slides needing a structural fix: a build that covers its own content, loose figure pieces, no title |
 | `contrast.py` | [Stage 2](../guide/slides.md#2-plan) | Measures each piece of text's contrast against what is behind it, and lists the failures by slide |
 | `order.py` | [Stage 4](../guide/slides.md#4-reading-order-and-decorative) | Checks reading order (title first, side-by-side panels left to right), and records it to show what changed |
@@ -73,6 +74,7 @@ Keep the scripts, and the `word_companion/` directory, together in one folder, s
 | `cells.py`, `group.py`, `decorate.py` | `guard.py` |
 | `triage.py` | `contrast.py` |
 | `reuse.py` | `alt_audit.py` |
+| `picture_sheet.py` | `ooxml.py`, `alt_audit.py`; LibreOffice, if no render is given; `pdfplumber` to read a PDF render |
 | `pdf_audit.py --check` | `alt_audit.py`, `pdf_alt.py` |
 | `pdf_alt.py` | `pdf_audit.py`; poppler's `pdftoppm` for its page check |
 | `rmd_pdf.py` | `remediate_rmd_pdf.py`, `rmd_pdf_postfix.py`, `rmd_pdf_inline_math.py`; poppler's `pdftoppm` |
@@ -85,7 +87,7 @@ The checks change nothing they read; `--csv` writes their findings to a file, re
 
 `cells.py blank`, `group.py` and `decorate.py` edit the deck in place unless given `-o`, never while it is open in PowerPoint and always after saving a dated copy in `_snapshots/` (`guard.py`, which also keeps a small record of its writes in `_working/.a11y_state.json` beside the deck). 
 
-`review_notes.py`, `pdf_alt.py` and `rmd_pdf.py` write a new file, and stop rather than replace one. The converter writes `<deck>.docx` beside the deck, but never over one already there, which it treats as the instructor's edited copy ([its section](#word-companion) says more).
+`review_notes.py`, `pdf_alt.py` and `rmd_pdf.py` write a new file, and stop rather than replace one; `picture_sheet.py` writes a new folder, and stops if it exists. The converter writes `<deck>.docx` beside the deck, but never over one already there, which it treats as the instructor's edited copy ([its section](#word-companion) says more).
 
 <a id="alt-text-audit"></a>
 
@@ -231,6 +233,17 @@ python3 pdf_audit.py --check lecture.pdf --expect-formulas 15
 ```
 
 Judgment calls stay with a person: whether a reading is right, whether an undescribed figure is an artifact, reading order.
+
+## picture_sheet.py: every picture beside its description
+
+A description written from a whole rendered slide can end up on the wrong picture, or describe the typed text that sits over a background photo as if it were part of the photo. The sheet puts the evidence beside the object: one row per placement of a picture (slide number and shape ID), with a crop of the rendered slide at the picture's position, the picture's image on its own, its description and its decorative flag. The image on its own shows what belongs to the picture; the crop and the whole slide show what students see and what the picture does in the lesson. A row also says when the picture is trimmed on the slide, partly off it, covered by its group's description, a repeat of an earlier picture, or carries a decorative flag PowerPoint can't read. A rotated or flipped picture, or one in a rotated or flipped group, gets no crop for now; its own image and the whole slide still show.
+
+```
+python3 picture_sheet.py lecture.pptx                      # writes lecture_pictures/
+python3 picture_sheet.py lecture.pptx --render lecture.pdf # crops from a PDF exported from the deck
+```
+
+The folder holds `index.html`, one page by slide for looking through (in a browser), `pictures.json` with the same rows for an assistant, and the slides, crops and images. Without `--render`, the slides are rendered with LibreOffice if it is installed; a PDF exported from PowerPoint, or a folder of one PNG per slide, matches what students see more closely. PNGs are matched to slides by the last number in each name (`Slide1.png` to `Slide12.png`, as PowerPoint names them), and a missing or repeated number stops the crops rather than guessing. A render that leaves out hidden slides is matched to the visible slides. Without any render, the sheet still shows each picture's own image and description. Images are read straight from the deck, so formats python-pptx won't open (TIFF from a Keynote export) still show; EMF and WMF don't, and the row says so. The crops show each slide's final state, with every build step showing. Run it before drafting descriptions, and again on the review copy, which is the version to share with the instructor: share the whole folder, since the page uses the folders beside it. The summary line says how many pictures have both views, and why any crops are missing.
 
 <a id="word-companion"></a>
 
