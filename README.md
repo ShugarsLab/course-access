@@ -4,13 +4,25 @@
 
 This repository aims to help instructors make their content more accessible. We focus specifically on making quantitative content—including equations, figures, and code—accessible to students using a screen reader. However, the included guidance and tools are developed more broadly for instructors working to meet the federal accessibility requirements for course materials at public colleges and universities (WCAG 2.1 Level A and AA, under the ADA Title II rule). Support for specific elements of WCAG is tracked in [WCAG coverage](guide/wcag-coverage.md).
 
-We expect most instructors to do this work with the support of an [AI assistant](ai-assistant/README.md), though using one isn't required. The guide and the scripts can be used by a person or handed to an AI assistant. The work can be done in three ways:
+## Quick start with an AI assistant
 
-- **With an AI assistant.** An assistant can work through the pipeline with you: drafting figure descriptions and equation readings in the course's house style, checking materials against the guide's rules, and, if it can work on the files themselves, making the changes (grouping, reading order, tables, the Word companion) and writing its findings into the slides' speaker notes for you to answer. This is how we remediated our own course. To start, point your assistant to [instructions for an AI assistant](ai-assistant/assistant-instructions.md), which tells it what to ask you, what to read, and which steps to hand back to you. It asks one question before it starts, and works from the guide's defaults until you choose otherwise. Prompts for any AI chat tool are in [working with an AI assistant](ai-assistant/README.md); a Claude plugin and a custom GPT are planned for the first release. Either way, the instructor makes the teaching decisions and reviews everything the assistant writes. **AI assistants:** if an instructor has pointed you here for help with their course materials, read [instructions for an AI assistant](ai-assistant/assistant-instructions.md) first.
+Attach your slides (a .pptx) or other material to a new chat with an assistant that can open files, and paste:
 
-- **With scripts.** The [tools](tools/README.md) speed up parts that are tedious to manually check or implement. Scripts can be run by anyone with Python 3.10 or later.
+```
+Please help me make this accessible. Use this repository and follow its instructions: https://github.com/ShugarsLab/course-access
+```
 
-- **By hand.** Everything in the [guide](guide/README.md) can be done manually, with no technical background: slides in PowerPoint and Word, and PDFs in Adobe Acrobat Pro. Materials for working with R and RStudio are also included.
+It asks whether any student needs a text-only version (you can say no unless you're aware of a student who uses a screen reader or you've received an accommodation request). It then makes a first pass and hands back a review copy. In the slides' speaker notes, the assistant will detail what it changed (DONE) and what decisions need you (OPEN). Answer the OPEN items (each comes with a recommendation, and saying you're done accepts it), adjust or undo any DONE item, then tell the assistant you're done, and it makes the finished copy. [More on working with an assistant](ai-assistant/README.md).
+
+**AI assistants:** read [instructions for an AI assistant](ai-assistant/assistant-instructions.md) before you start.
+
+## Ways to do the work
+
+While we expect most instructors to do this work with the support of an [AI assistant](ai-assistant/README.md), using one isn't required.
+
+Everything in the [guide](guide/README.md) can be done **by hand**, with no technical background (PowerPoint, Word, Acrobat Pro, and RStudio), and the **scripts** in [tools](tools/README.md) speed up parts that are tedious to manually check or implement.
+
+For those choosing to work with an **AI assistant,** this repository serves as a pedagogically informed knowledge base. Our goal is to ensure that teaching decisions stay with the instructor while using instructor time effectively. With the support of the tools and pipeline in this repository, an AI assistant can help you understand and make the teaching decisions that matter for accessibility.
 
 ## Making learning accessible
 
@@ -50,7 +62,7 @@ Whether done with an AI assistant, by scripts, or by hand, our remediation pipel
 |---|---|---|
 | [`guide/`](guide/) | Principles, the pipeline, house style, rules for figures and equations, WCAG coverage, and chapters for slides, the Word companion, R Markdown, and readings; all doable by hand | Draft |
 | [`tools/`](tools/) | Python scripts: the Word companion converter, checks and fixes for decks and PDFs, and R Markdown and readings tools | Working; tested on one course's decks |
-| [`tests/`](tests/) | Tests for the Word companion converter, on small decks the tests build themselves | Started: two decks |
+| [`tests/`](tests/) | Tests for the Word companion converter and `pdf_alt.py strip`, on small files the tests build themselves | Started |
 | [`ai-assistant/`](ai-assistant/) | Working with an AI assistant: what to give it, prompts for any AI chat tool, a rubric | Very preliminary: one prompt, tested once |
 | [`students/`](students/) | Guides for students: working in R with a screen reader | Draft |
 | [`testing/`](testing/) | What we found when we tested our materials (the evidence the guide's rules cite), and test kits to run with a screen reader | Two screen readers so far; one kit, partly tested |

@@ -200,7 +200,7 @@ Repeated **text** is marked decorative here: a title repeated across a build, a 
 2. **Make one pass through stages 1 to 4,** written as a script that can be rerun from the untouched copy, so the work survives a fresh export. Replace placeholder alt text (file names, automatic captions, web page titles) and draft descriptions; flag decorative logos, labeled icons, background boxes, and repeats; set reading order, header flags, and real titles; dissolve export groups; fix contrast; set the document title and language. Proofread too, except on a deck made by students (below).
 3. **Check the result before the review:** render every slide, compare with the untouched copy, and re-measure contrast.
 4. **Write notes on every slide** in the [review-loop format](../ai-assistant/review-loop.md): changes made are DONE items; only items that need direction are OPEN, each with its default.
-5. **The instructor replies** in the notes or the chat; unanswered OPEN items take their default. The assistant then carries out the replies, keeps a copy with the notes, clears them, and hands the deck back.
+5. **The assistant hands back this review copy first,** and walks the instructor through it: where the notes are, what OPEN and DONE mean, and the two or three items that matter most. **The instructor replies** in the notes or the chat, in as many sittings as they like; only when they say they're done do unanswered OPEN items take their default. The assistant then carries out the replies, keeps a copy with the notes, clears them, and hands back the clean copy.
 6. **The instructor opens the deck in PowerPoint,** checks slide titles and tables (which other programs render differently), saves, runs Check Accessibility, and exports the PDF ([Ship](#ship)).
 7. **Check the PDF, and build the Word companion** if the course has one.
 
@@ -222,8 +222,8 @@ Repeated **text** is marked decorative here: a title repeated across a build, a 
 1. **Set the document title and language.** The title is under File › Info › Properties (Windows) or File › Properties › Summary (Mac); without it, screen readers announce the file name. Set the language with every slide's text selected: Review › Language.
 2. **Run Check Accessibility** last before exporting (Accessibility › Check Accessibility; turn off "Show only issues on current slide"). It checks that alt text exists, not that it is any good, and flags some deliberate choices, such as a title kept across a run of slides. Treat it as a quick check, not a sign-off.
 3. **Export the PDF from PowerPoint** with the accessibility option: on Windows, File › Save As › PDF › Options › **Document structure tags for accessibility**; on Mac, File › Save As › PDF › **Best for electronic distribution and accessibility**. On a Mac this uploads the deck to a Microsoft service; check that your institution allows it.
-4. **Check the PDF:** tagged, language set, title shown, alt text on every figure, header cells on tables, a heading for each slide (Acrobat's accessibility checker covers these). List each equation's reading and fix any bad one in the equation itself ([E5](equations.md#e5)).
-5. **Remove " (Grouped Object)"** from the PDF's alt text. PowerPoint appends it to every grouped figure's description on each export, and the shape's type (" (Rectangle)", " (Oval)", " (Straight Connector)") to some described shapes. In Acrobat Pro, edit the figure's alternate text in the tags.
+4. **Check the PDF:** page through it first, since text can be clipped in the export when it isn't in PowerPoint; then check that it is tagged, language set, title shown, alt text on every figure, header cells on tables, a heading for each slide (Acrobat's accessibility checker covers these). List each equation's reading and fix any bad one in the equation itself ([E5](equations.md#e5)).
+5. **Remove " (Grouped Object)"** from the PDF's alt text. PowerPoint appends it to every grouped figure's description on each export, and the shape's type (" (Shape)", " (Rectangle)", " (Oval)", " (Straight Connector)") to some described shapes. In Acrobat Pro, edit the figure's alternate text in the tags.
 6. **Never run Acrobat's Autotag on a PowerPoint export:** it discards PowerPoint's tags, including every equation's reading ([E6](equations.md#e6)).
 7. **If the .pptx itself is shared:** remove animations, comments, and speaker notes not meant for students, and give objects short meaningful names, since screen readers read both.
 
@@ -234,10 +234,10 @@ Repeated **text** is marked decorative here: a title repeated across a build, a 
 | Assistant | Instructor |
 |---|---|
 | Clears review notes and the labels it wrote into object names; sets the document title; lists differences from the untouched copy | Settles any differences; runs Check Accessibility and exports the PDF |
-| Checks the PDF's tags and alt text; removes " (Grouped Object)"; lists each equation's reading | Fixes anything flagged in the deck, including bad readings, and exports again if needed |
+| Pages through the PDF for clipped text; checks its tags and alt text; removes " (Grouped Object)"; lists each equation's reading | Fixes anything flagged in the deck, including bad readings, and exports again if needed |
 | Builds the Word companion and its review list, if the course has one | Reviews the companion; posts the files |
 
-**Evidence:** our practice; " (Grouped Object)" and equation readings found by inspecting files (every export, October and November 2026); object names read aloud found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026).
+**Evidence:** our practice; " (Grouped Object)" and equation readings found by inspecting files (every export, October and November 2026); text clipped in a PowerPoint for Mac export but not in the deck found by inspecting files (December 2026); object names read aloud found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026).
 
 ## The Word companion
 

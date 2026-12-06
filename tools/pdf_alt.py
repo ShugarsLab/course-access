@@ -25,10 +25,11 @@ from collections import Counter
 import pikepdf
 from pdf_audit import walk
 
-# Shape types PowerPoint appends to alt text on export (seen October and November 2026), and
+# Shape types PowerPoint appends to alt text on export (seen October to December 2026), and
 # others from its shape gallery, in case they turn up.
-SHAPE_TYPES = ('Grouped Object', 'Rectangle', 'Rounded Rectangle', 'Oval', 'Straight Connector',
-               'Straight Arrow Connector', 'Elbow Connector', 'Curved Connector', 'Freeform',
+SHAPE_TYPES = ('Grouped Object', 'Shape', 'Rectangle', 'Rounded Rectangle', 'Oval',
+               'Straight Connector', 'Straight Arrow Connector', 'Elbow Connector',
+               'Curved Connector', 'Freeform',
                'Text Box', 'Picture', 'Line', 'Arc', 'Triangle', 'Isosceles Triangle',
                'Right Triangle', 'Right Arrow', 'Left Arrow', 'Up Arrow', 'Down Arrow',
                'Left-Right Arrow', 'Chevron', 'Pentagon', 'Hexagon', 'Diamond', 'Star', 'Cloud',

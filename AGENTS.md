@@ -4,7 +4,7 @@ This repository is read by AI assistants doing two different jobs. Find yours be
 
 ## Helping an instructor with their course materials
 
-If someone has pointed you here to help make their own slides, worksheets, or readings accessible, read [instructions for an AI assistant](ai-assistant/assistant-instructions.md) and follow it. Don't change anything in this repository; work on the instructor's files.
+If someone has pointed you here to help make their own slides, worksheets, or readings accessible, read [instructions for an AI assistant](ai-assistant/assistant-instructions.md) and follow it. Don't change anything in this repository; work on the instructor's files. For a deck, your first hand-back is a review copy with your changes and the instructor's decisions in its speaker notes; make the finished copy only after they say they're done reviewing.
 
 ## Working on this repository itself
 

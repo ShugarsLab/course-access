@@ -202,7 +202,7 @@ python3 order.py diff before.csv lecture.pptx
 
 ## pdf_alt.py: fixing a PDF's alt text
 
-PowerPoint for Mac's PDF export adds the shape's type to some descriptions on every export: " (Grouped Object)" on a group, and " (Rectangle)", " (Oval)", " (Straight Connector)" and others on a described shape. A screen reader reads it aloud. `strip` removes these from the end of each tag's alt text (only the shape types listed in the script, so a description ending in a parenthesis of its own is left alone) and lists each change.
+PowerPoint for Mac's PDF export adds the shape's type to some descriptions on every export: " (Grouped Object)" on a group, and " (Shape)", " (Rectangle)", " (Oval)", " (Straight Connector)" and others on a described shape. A screen reader reads it aloud. `strip` removes these from the end of each tag's alt text (only the shape types listed in the script, so a description ending in a parenthesis of its own is left alone) and lists each change.
 
 `write` puts approved descriptions into a reading's figure tags, one per page, from a file mapping page numbers to text (`{"9": "Nine small line charts ..."}`), and sets the language if the PDF has none. It refuses a page with no figure tag or several, rather than guessing which is which.
 

@@ -9,7 +9,7 @@ This area brings together what an instructor needs to do parts of the [remediati
 ## Before using an AI tool on course materials
 
 - Use a tool your institution has approved, and follow its policy on what may be uploaded.
-- Don't upload anything about students: names, grades, accommodations, or their work.
+- Don't upload anything about students (names, grades, accommodations, or their work) unless you've confirmed that your institution allows it for this tool.
 - Slides can contain other people's material (figures from papers, publisher images). Check whether your tool keeps or trains on what you upload.
 
 ## What to give an assistant
@@ -46,6 +46,8 @@ Either way:
 The [speaker-notes review loop](review-loop.md) keeps each of the assistant's findings, and the instructor's reply, in the speaker notes of the slide it concerns. The instructor can also leave requests there before the assistant starts, such as an unusual reading order for one slide ([requests before the review](review-loop.md#requests-before-the-review)).
 
 ## How to use them (planned)
+
+These steps are for working in the chat only, drafting figure descriptions from images of the slides. With an assistant that can open and change your files, start with the [quick start](../README.md#quick-start-with-an-ai-assistant) instead.
 
 1. **Write a house style, once per course, if you want one.** Without one, the assistant works from the template's defaults and tells you which ones shaped its drafts, and you record changes as they come up. To write one first, give the assistant the [house-style template](../guide/house-style-template.md) and ask it to go through the entries with you one at a time, explaining the options, then write your answers into the form; a setup prompt that does this is planned.
 2. **Set up the tool.** Paste the setup prompt (planned; until it exists, the course context section of the [description prompt](prompts/draft-descriptions.md) does this job) and your house style into the tool's project or custom-instructions feature (most tools have one), so every later chat starts with them and drafts follow the style from the start. If the tool has no such feature, give them with every task. Where the tool accepts files, the principles and the figures and equations chapters can go there too (untested; see above).
