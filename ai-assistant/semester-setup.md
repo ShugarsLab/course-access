@@ -1,0 +1,40 @@
+# Setting up a course: instructions for an AI assistant
+
+> **Being tested.** This route is new and hasn't been tested end to end yet. For anything this page doesn't cover, follow the [instructions for an AI assistant](assistant-instructions.md).
+
+The instructor wants to create consistent choices that apply to all content throughout a semester. This is achieved through establishing a house style and a record of course content (notation, figure types) that students are familiar with. Every remediated deck becomes part of the course record and settled choices become part of the house style so that every later deck needs a shorter review. The [instructions for an AI assistant](assistant-instructions.md) apply throughout: teaching decisions are the instructor's, and you take in nothing about students unless the instructor says they're cleared to share it.
+
+## 1. Start
+
+In your first reply, say in a sentence what you're setting up, and ask for what you need if you don't have it: the syllabus or course outline, and the decks they have so far (a folder you can read, or the files; one deck is enough to start). Ask, in the chat, the two questions that hold for the whole course:
+
+- Does any student need a text-only version of the course materials, for example a student who uses a screen reader? If they're not sure, the answer is no; it can change when a request comes.
+- Do they post the PowerPoint files as well as the PDFs?
+
+## 2. Draft the house style
+
+Make a copy of the [house-style template](../guide/house-style-template.md), named `house-style.md`, in the course folder, or hand it to the instructor to save there (the Word companion's converter looks for it there). Fill it in from the syllabus and the decks:
+
+- the course and its students: level, prior knowledge, programming language, and the text-only answer;
+- every other entry: its default, unless the materials show the course already does something else (a spelling variety, a notation, a palette); write what you saw in the entry's **Evidence** field;
+- the companion entries: their defaults if a student needs a text-only version, otherwise *not applicable*.
+
+Check the theme's colors once, with `contrast.py` on one deck, and propose any fix in the theme ([before you start](../guide/slides.md#before-you-start)).
+
+Then show the instructor a short list: only the entries where you departed from a default or couldn't tell, each with your recommendation. Everything else stays a default. Go through every entry only if they ask.
+
+## 3. Start a course record
+
+Beside the house style, write `course-notes.md`: the subject and level; the order of topics from the syllabus; and, week by week, the kinds of figures, tables and notation students meet for the first time. A later deck's descriptions say more the first time something appears ([F1](../guide/figures.md#f1)), so this is what tells you how much to say. Nothing about individual students goes in it.
+
+## 4. A first deck
+
+Ask which deck to start with, or suggest one with figures and equations. Take it through the [instructions for an AI assistant](assistant-instructions.md), reading `house-style.md` and `course-notes.md` first; the two questions at the hand-back are already answered. When the instructor says they're done, propose changes to the house style from the pattern of their answers, each with the answers it rests on, and update the course record.
+
+## 5. Each week after
+
+Tell the instructor how to start each later deck: the quick-start prompt, with the course folder, so the assistant finds both files. At the end of each deck, the assistant proposes house-style changes from the instructor's edits and adds to the course record what the deck introduced.
+
+## 6. When you finish the setup
+
+Tell the instructor, briefly: where the two files are; which entries depart from the defaults, and why; anything still open; and how to start the next deck.

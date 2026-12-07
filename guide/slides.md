@@ -29,7 +29,7 @@ Each stage is described further below. For those working by hand, we've included
 - **Put PowerPoint's Accessibility tab on the ribbon.** It gathers most of the tools this chapter uses (Check Accessibility, the Reading Order Pane, Alt Text), and helps however the remediation is done. By default it appears only while one of those panes is open. To keep it on the ribbon, go to PowerPoint's ribbon settings: on a Mac, PowerPoint › Settings (or Preferences) › Ribbon & Toolbar, then check Accessibility in the list of tabs; on Windows, File › Options › Customize Ribbon. Which tools it holds depends on your version of PowerPoint.
 - **Start from a house style,** which records spelling, preferred terms, how symbols are spelled out, and a colorblind-safe palette. The [template](house-style-template.md)'s defaults are a complete starting point; record your own choices as they come up.
 - **Find out whether any student needs a text-only version** of the slides, often an accommodation for a student who uses a screen reader. It decides whether the course posts a [Word companion](word-companion.md).
-- **Check the theme's colors.** Most contrast problems come from a theme or template. Text needs a contrast ratio of at least 4.5:1 against its background (3:1 for large text: 18 pt, or 14 pt bold). Fix the colors in the theme, and in the source file if the deck is authored elsewhere, so the fix is made once rather than slide by slide.
+- **Check the theme's colors.** Most contrast problems come from a theme or template. Aim for a contrast ratio of at least 4.5:1 between text and its background, at every size. WCAG allows 3:1 for large text (18 pt, or 14 pt bold), but PowerPoint's Check Accessibility and learning-management checkers such as Ally flag some large text between the two, and 4.5:1 passes them all. Fix the colors in the theme, and in the source file if the deck is authored elsewhere, so the fix is made once rather than slide by slide.
 - **Set up an AI assistant, if you're using one.** See [working with an AI assistant](../ai-assistant/README.md) for details on this process.
 
 ### For each lecture deck
@@ -114,7 +114,7 @@ Note that grouping removes any animation on the pieces. This is one reason to re
 6. In the **Alt Text** pane (right-click › View Alt Text), clear placeholder text, and note which figures need a description and which will be decorative.
 7. Check contrast where text sits on color or a picture. Check Accessibility flags some of it; a contrast checker with an eyedropper covers the rest.
 
-**With the scripts.** `cells.py detect` lists table cells hidden under a covering shape, and `cells.py blank` empties the ones the instructor names. `alt_audit.py` lists placeholder alt text by slide. `contrast.py` lists text below the contrast ratios, by slide, with both colors; text on a picture or gradient is listed for checking by eye.
+**With the scripts.** `cells.py detect` lists table cells hidden under a covering shape, and `cells.py blank` empties the ones the instructor names. `alt_audit.py` lists placeholder alt text by slide. `contrast.py` lists text below 4.5:1, by slide, with both colors; text on a picture or gradient is listed for checking by eye. `equations.py` lists lone symbols (μ, σ, ±) stored as equations inside a sentence, to retype as plain text ([E15](equations.md#e15)).
 
 **With an AI assistant.**
 
@@ -225,7 +225,7 @@ Repeated **text** is marked decorative here: a title repeated across a build, a 
 4. **Check the PDF:** page through it first, since text can be clipped in the export when it isn't in PowerPoint; then check that it is tagged, language set, title shown, alt text on every figure, header cells on tables, a heading for each slide (Acrobat's accessibility checker covers these). List each equation's reading and fix any bad one in the equation itself ([E5](equations.md#e5)).
 5. **Remove " (Grouped Object)"** from the PDF's alt text. PowerPoint appends it to every grouped figure's description on each export, and the shape's type (" (Shape)", " (Rectangle)", " (Oval)", " (Straight Connector)") to some described shapes. In Acrobat Pro, edit the figure's alternate text in the tags.
 6. **Never run Acrobat's Autotag on a PowerPoint export:** it discards PowerPoint's tags, including every equation's reading ([E6](equations.md#e6)).
-7. **If the .pptx itself is shared:** remove animations, comments, and speaker notes not meant for students, and give objects short meaningful names, since screen readers read both.
+7. **If the .pptx itself is shared:** remove animations, comments, and speaker notes not meant for students, and give objects short meaningful names, since screen readers read both. With the animations gone, ungroup any callout box kept grouped for its build ([stage 1](#1-structure)) and check the reading order again: PowerPoint's Check Accessibility lists a group with no description as missing alt text. Don't give a group of text boxes a description instead; in the PDF, it would hide the text behind the description.
 
 **With the scripts.** `pdf_audit.py` lists the PDF's tags: language, headings, figures, and their alt text; `--check` flags what is mechanically wrong (with `--expect-formulas`, a lost equation), and `--formulas` lists each equation's reading in full. `pdf_alt.py strip` removes " (Grouped Object)" and the other shape types PowerPoint adds.
 
@@ -233,11 +233,11 @@ Repeated **text** is marked decorative here: a title repeated across a build, a 
 
 | Assistant | Instructor |
 |---|---|
-| Clears review notes and the labels it wrote into object names; sets the document title; lists differences from the untouched copy | Settles any differences; runs Check Accessibility and exports the PDF |
-| Pages through the PDF for clipped text; checks its tags and alt text; removes " (Grouped Object)"; lists each equation's reading | Fixes anything flagged in the deck, including bad readings, and exports again if needed |
+| Clears review notes and the labels it wrote into object names; sets the document title; lists differences from the untouched copy | Settles any differences; runs Check Accessibility, says what it lists, and exports the PDF |
+| Pages through the PDF for clipped text; checks its tags and alt text; removes " (Grouped Object)"; lists each equation's reading | Fixes anything flagged in the deck, including bad readings, and exports again before posting |
 | Builds the Word companion and its review list, if the course has one | Reviews the companion; posts the files |
 
-**Evidence:** our practice; " (Grouped Object)" and equation readings found by inspecting files (every export, October and November 2026); text clipped in a PowerPoint for Mac export but not in the deck found by inspecting files (December 2026); object names read aloud found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026).
+**Evidence:** our practice; " (Grouped Object)" and equation readings found by inspecting files (every export, October and November 2026); text clipped in a PowerPoint for Mac export but not in the deck found by inspecting files (December 2026); a group of text boxes with no description listed as missing alt text by Check Accessibility, while the PDF tags its text as text, found by inspecting files (December 2026); object names read aloud found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026).
 
 ## The Word companion
 

@@ -9,7 +9,9 @@ every equation (rule E19). This reads the slide XML directly. It reports; it cha
 
 This script has two main functions:
     count     each deck's equations by kind, and the number of Formula tags its PDF should have
-              (with --list, each equation: slide, kind, text, and a drafted reading)
+              (with --list, each equation: slide, kind, text, and a drafted reading); a lone
+              symbol inside a sentence stored as an equation is flagged, to retype as plain text
+              (rule E15)
     compare   each slide's equations beside the readings PowerPoint wrote in the exported PDF (--pdf)
 
 Usage:
@@ -78,6 +80,21 @@ def kind_of(om):
     return 'display'
 
 
+# Office Math elements that hold plain characters and their formatting, and nothing else: an
+# equation made only of these, with one character, is a lone symbol (lone_symbol()).
+PLAIN = {'oMath', 'r', 't', 'rPr', 'sty', 'scr', 'nor', 'lit', 'ctrlPr', 'argPr'}
+
+
+def lone_symbol(om):
+    '''Whether an equation is one character on its own (mu, sigma, a plus-minus sign), with no
+    accent, script, fraction or other structure: mu-bar is not one. Inside a sentence it belongs in
+    the text as a character: PowerPoint's PDF announces a one-character equation as an equation in
+    mid-sentence (E15).'''
+    if len(text_of(om)) != 1: return False
+    return all(e.tag.split('}')[-1] in PLAIN for e in om.iter()
+               if isinstance(e.tag, str) and e.tag.startswith(M))
+
+
 def slide_equations(raw):
     '''[(kind, om)] for one slide's XML, in document order; the pictures PowerPoint keeps as a
     fallback for other programs are skipped.'''
@@ -123,10 +140,10 @@ def draft(om):
 def count(path, listing=False):
     '''
     Primary function for counting: print one deck's equations by kind (and each equation, with
-    listing). Hidden slides are left out, as the export leaves them out. Returns the expected number
-    of Formula tags.
+    listing), and the slides with a lone symbol in a sentence stored as an equation (E15). Hidden
+    slides are left out, as the export leaves them out. Returns the expected number of Formula tags.
     '''
-    c = Counter(); rows = []; hidden = 0
+    c = Counter(); rows = []; hidden = 0; lone = []
     for n, page, raw in slides(path):
         if page is None:
             hidden += 1; continue
@@ -134,14 +151,20 @@ def count(path, listing=False):
         for kind, om in slide_equations(raw):
             c[kind] += 1
             rows.append((n, kind, om))
+            if kind == 'inline' and lone_symbol(om): lone.append(n)
     expect = sum(v for k, v in c.items() if k != 'decorative')
     print(f'===== {path}')
     print(f'  equations: {sum(c.values())} (' + ', '.join(f'{k} {c[k]}' for k in ('display', 'inline', 'in a group', 'decorative') if c[k])
           + ')' + (f'; {hidden} hidden slide(s) left out' if hidden else ''))
     print(f'  Formula tags to expect in the PDF: {expect}   (pdf_audit.py --check --expect-formulas {expect})')
+    if lone:
+        where = ', '.join(str(n) for n in sorted(set(lone)))
+        print(f'  lone symbols stored as equations, in a sentence: {len(lone)}, '
+              f'on slide(s) {where}; retype each as plain text in the same color, as the plain '
+              'Greek letter, not the italic one an equation holds (E15, E16)')
     if listing:
         for n, kind, om in rows:
-            flag = 'check' if nested(om) else ''
+            flag = 'E15' if kind == 'inline' and lone_symbol(om) else 'check' if nested(om) else ''
             print(f'  slide {n:<3} {kind:<10} {flag:<5} {text_of(om)[:50]}')
             if kind != 'decorative': print(f'      draft: {draft(om)}')
     return expect

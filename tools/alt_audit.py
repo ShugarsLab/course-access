@@ -11,7 +11,9 @@ decorative, or covered by their group's description, separately; estimates how
 many of the rest need a real description and how many are possibly decorative;
 and prints a worklist by slide. Every verdict is a lead to check on the slide:
 a small picture can carry meaning, and a long description can still be wrong.
-It reports; it doesn't change the deck.
+It also lists any description, on a picture, shape or group, that still starts
+with a review label ("[a] "), which a screen reader would read aloud (see
+labels_left()). It reports; it doesn't change the deck.
 
 How it decides (see audit() below):
   1. Each picture gets a verdict from its alt text (classify()), unless it is
@@ -50,6 +52,8 @@ GENERIC    = re.compile(
     r'^(image|picture|graphic|photo|shape|line|object|equation|content placeholder'
     r'|pasted[- ]?(image|movie|file))([ _-]?\d+)?$', re.I)
 REPEATWORD = re.compile(r'^(\w+)( \1)+$', re.I)      # e.g. 'Line Line'
+# A review label left at the start of a description: '[a] ', '[b2] ' (review_notes.py's labels).
+LABEL      = re.compile(r'^\[[a-z]\d*\]\s*')
 
 # A figure smaller than this fraction of the slide is possibly decorative.
 SIZE_FLOOR = 0.03
@@ -193,6 +197,20 @@ def audit(path):
     return records
 
 
+def labels_left(path):
+    '''Every description that starts with a review label, on any picture, shape or group:
+    [(slide, shape name, description)]. The labels identify objects during the review; they
+    belong in object names and notes, never in the description itself. Listed, not removed: a
+    description could start with a bracketed letter on purpose.'''
+    out = []
+    for index, slide in enumerate(Presentation(path).slides, 1):
+        for shape in walk(slide.shapes):
+            alt = (alt_of(shape) or '').strip()
+            if LABEL.match(alt):
+                out.append((index, shape.name, alt))
+    return out
+
+
 def report(path, records):
     '''Print the counts by verdict, the two totals that need work, and a worklist by slide.'''
     counts = collections.Counter(r['verdict'] for r in records)
@@ -235,6 +253,11 @@ def main():
         for record in records:
             record['deck'] = os.path.basename(deck)
         report(deck, records)          # print the summary and worklist
+        left = labels_left(deck)       # review labels still at the start of a description
+        if left:
+            print(f'\n  REVIEW LABELS LEFT IN DESCRIPTIONS ({len(left)}): remove each label')
+            for slide, name, alt in left:
+                print(f'    slide {slide:>3}  {name[:30]!r}  {alt[:50]!r}')
         everything.extend(records)
 
     # Optionally, every picture's record from every deck, for sorting in a spreadsheet.

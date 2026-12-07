@@ -31,12 +31,12 @@ Report only: nothing they read is changed.
 | Script | When | What it does |
 |---|---|---|
 | `reuse.py` | [Before you start](../guide/slides.md#before-you-start) | Finds the slides and pictures in a new deck already remediated in an earlier one |
-| `alt_audit.py` | Before you start; stages 2 and 3 | Flags pictures with missing or placeholder alt text (a file name, "Image"), and possible decoration |
+| `alt_audit.py` | Before you start; stages 2 and 3 | Flags pictures with missing or placeholder alt text (a file name, "Image"), possible decoration, and review labels left in descriptions |
 | `picture_sheet.py` | [Stage 3](../guide/slides.md#3-draft-and-review), before drafting and at review | Shows every picture as it looks on its slide and on its own, beside its description and decorative flag, in one page |
 | `triage.py` | [Stage 1](../guide/slides.md#1-structure) | Lists slides needing a structural fix: a build that covers its own content, loose figure pieces, no title |
-| `contrast.py` | [Stage 2](../guide/slides.md#2-plan) | Measures each piece of text's contrast against what is behind it, and lists the failures by slide |
+| `contrast.py` | [Stage 2](../guide/slides.md#2-plan) | Measures each piece of text's contrast against what is behind it (4.5:1 for all text, by default), and lists the failures by slide |
 | `order.py` | [Stage 4](../guide/slides.md#4-reading-order-and-decorative) | Checks reading order (title first, side-by-side panels left to right), and records it to show what changed |
-| `equations.py` | [Ship](../guide/slides.md#ship), before and after the export ([E19](../guide/equations.md#e19)) | Counts a deck's equations, which most checkers can't see, and compares their readings in the exported PDF with drafted ones |
+| `equations.py` | [Stage 2](../guide/slides.md#2-plan), and [Ship](../guide/slides.md#ship) before and after the export ([E19](../guide/equations.md#e19)) | Counts a deck's equations, which most checkers can't see; flags a lone symbol in a sentence stored as an equation ([E15](../guide/equations.md#e15)); compares their readings in the exported PDF with drafted ones |
 | `pdf_audit.py` | [Ship](../guide/slides.md#ship) | Lists what is tagged in a PDF (language, title, headings, figures and formulas, and their alt text), lists equation readings in full, and flags mechanical problems |
 
 ### Fix the accessibility of a file
@@ -104,6 +104,8 @@ python3 alt_audit.py --csv findings.csv lecture.pptx
 
 Each item is a lead to check on the slide: a small picture can carry meaning, and a repeated plot may have something new on it. The script can't tell whether a description is accurate or teaches what it should. `--csv` saves the worklist, replacing a file already there.
 
+It also lists any description, on a picture, shape or group, that still starts with a review label (`[a] `), which a screen reader would read aloud as part of the description. The labels belong in object names and the review notes; remove each one it lists. It lists rather than removes them, since a description could start with a bracketed letter on purpose.
+
 <a id="covered-cells"></a>
 
 ## cells.py: does a table build give away the answer?
@@ -119,11 +121,12 @@ Run `detect` first and check each finding against the slide; the instructor deci
 
 ## contrast.py: is the text readable against its background?
 
-Text needs a contrast ratio of at least 4.5:1 against its background, or 3:1 if it is large: 18 point, or 14 point bold (WCAG 1.4.3). This script checks, for each run of text, its color and the color drawn behind it.
+WCAG 1.4.3 asks for a contrast ratio of at least 4.5:1 between text and its background, or 3:1 if the text is large: 18 point, or 14 point bold. PowerPoint's Check Accessibility and learning-management checkers such as Ally flag some large text between the two (December 2026), so this script holds all text to 4.5:1 by default, and a failure that passes WCAG's 3:1 for large text is marked as such. `--wcag-large` applies WCAG's 3:1 to large text instead. It checks, for each run of text, its color and the color drawn behind it.
 
 ```
 python3 contrast.py lecture.pptx
 python3 contrast.py --all lecture.pptx
+python3 contrast.py --wcag-large lecture.pptx
 ```
 
 Each failing pair of colors is listed once, with its slides, its ratio, both colors, the text's size and the start of the text; `--all` lists passing pairs too. Font sizes are scaled to a standard 13.33-inch slide first, since Keynote's larger slides use larger point sizes. Text over a picture, a photo fill or a gradient, and text whose color can't be worked out, is listed as "not checked", for checking by eye, so "no contrast failures found" doesn't hide anything.
@@ -152,7 +155,8 @@ Without `-o`, it changes the deck in place, after saving a dated copy in `_snaps
 
 PowerPoint stores each equation inside an "alternate content" wrapper (the live equation, with a picture as a fallback) that common libraries skip without an error, so a checker can pass a deck without ever seeing its equations ([E19](../guide/equations.md#e19)). This reads the slide XML directly and counts the equations PowerPoint's PDF export will tag as Formulas (all but decorative ones, on slides that aren't hidden): the number to give `pdf_audit.py --check --expect-formulas`.
 
-- `--list` adds a reading of each equation drafted by `mathspeech.py`; nested ones are marked "check", since the draft is only a starting point.
+- A lone symbol inside a sentence (μ, σ, ±) stored as a one-character equation is flagged, with its slides: retype each as plain text in the same color, with the plain Greek letter rather than the italic one copied from the equation ([E15](../guide/equations.md#e15), [E16](../guide/equations.md#e16)), since PowerPoint's PDF announces it as an equation in mid-sentence. Do it in the first pass, before the review.
+- `--list` adds a reading of each equation drafted by `mathspeech.py`; nested ones are marked "check", since the draft is only a starting point, and lone symbols are marked "E15".
 - `--pdf` puts each slide's equations beside the Formula readings PowerPoint wrote on its page, so a bad reading can be fixed in the equation before exporting again. A slide whose counts differ is marked (an equation lost or exported as a picture, or a deck changed since the export).
 
 ```

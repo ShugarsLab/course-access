@@ -308,7 +308,7 @@ These rules are for slides; for inline math in R Markdown, see the table above. 
 
 ### E16. Type the Greek letter, not a look-alike
 
-**Use the Greek letter μ, not the micro sign that looks like it.** A mu typed on a Mac with Option-M is the micro sign, which NVDA's symbol list reads as "micro." Type the Greek letter from the Symbol menu or an equation instead.
+**Use the Greek letter μ, not the micro sign that looks like it.** A mu typed on a Mac with Option-M is the micro sign, which NVDA's symbol list reads as "micro." Type the Greek letter from the Symbol menu or an equation instead. A letter copied out of an equation is a different character again, a mathematical italic one (𝜇): when retyping an equation's symbol as text (E15), use the plain Greek letter.
 
 **Details:**
 

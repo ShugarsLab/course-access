@@ -4,7 +4,7 @@ A **house style** captures instructor- and course-specific choices about wording
 
 It can be used as instructions for an [AI assistant](../ai-assistant/README.md) or as a reference for an instructor keeping a consistent style. It supplements the general rules for describing [figures](figures.md) and [equations](equations.md). The rules cover what accessibility standards such as WCAG require and what a student learning through a screen reader needs, so they take precedence: where an entry here conflicts with a rule, the rule applies. To override a rule for your course, say so in your house style, naming the rule and the reason.
 
-**You don't need to fill it in to start.** Every entry has a default that is a complete starting point, except one question: whether any student needs a text-only version (*Students who use a screen reader*). An AI assistant can work from the defaults, then tell you which ones shaped its drafts, so you can decide what to change.
+**You don't need to fill it in to start.** Every entry has a default that is a complete starting point, including whether any student needs a text-only version (*Students who use a screen reader*): no, until you know of one. Only the files you post depend on that answer, so an AI assistant asks it when it hands back its first pass, if you haven't said. It works from the defaults, then tells you which ones shaped its drafts, so you can decide what to change.
 
 **This is a form.** Copy this file and fill in each entry's **My choice**. To accept the default, write *default*. **Evidence** is optional: fill it in when a choice comes from information beyond your preference (a test, a listener's request, a pattern in your edits), or to record changes during the semester. If you are working with an AI assistant or scripts, write *not applicable* for an entry that doesn't apply, so your house style keeps the same headings. For one course's filled-in version, see [house-style-example.md](house-style-example.md). The Word companion's converter reads the companion entries from this form when it is saved as `house-style.md` beside your decks or in a folder above them ([settings](../tools/README.md#settings)), so keep the headings and the field names as they are.
 
@@ -45,7 +45,7 @@ These entries describe the course rather than record a choice, so each has **My 
 - **Question:** do you expect any student to need a text-only version of the course materials? This is sometimes an accommodation for a student who uses a screen reader. If you don't know yet, answer no, and change it if a request comes.
 - **Options:** yes; no.
 - **Where it matters:** every posted file needs descriptions and structure either way, because an accessible PDF is the baseline for every student. If yes, the Word companion ([E3](equations.md#e3)) and *The companion document* entries apply, and defaults about how a listener hears the materials are best confirmed with that student. If no, write *not applicable* for the companion entries and keep the defaults for the rest. If a student who uses a screen reader joins the course later, change the answer and fill in the companion entries then.
-- **Default:** none: yes or no.
+- **Default:** no. If you're not sure, answer no; a text-only version can be built later, from the finished decks.
 - **My course:** ______
 
 ---

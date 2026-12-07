@@ -2,18 +2,22 @@
 '''
 contrast.py -- check the contrast between a deck's text and its background (WCAG 1.4.3).
 
-Text needs a contrast ratio of at least 4.5:1 against its background, or 3:1 if it is large (18
-point, or 14 point bold). Checking by eye means finding every colored box first; this reads the
-deck instead, and works out each run of text's color and what is drawn behind it, as PowerPoint
-layers them (see check() below). Each failing pair of colors is listed once, with the slides it
-is on. Text over a picture, a photo fill or a gradient is listed as "not checked", for checking by
-eye, and so is text whose color can't be worked out, counted by slide. It reports; it changes nothing.
+Text is checked against 4.5:1, at every size. WCAG asks for 4.5:1, or 3:1 for large text (18 point,
+or 14 point bold), but PowerPoint's Check Accessibility and learning-management checkers such as
+Ally flag some large text between the two, so the repository's default is 4.5:1 for all text;
+--wcag-large applies WCAG's 3:1 to large text instead, and a failure that passes it is marked.
+Checking by eye means finding every colored box first; this reads the deck instead, and works out
+each run of text's color and what is drawn behind it, as PowerPoint layers them (see check()
+below). Each failing pair of colors is listed once, with the slides it is on. Text over a picture,
+a photo fill or a gradient is listed as "not checked", for checking by eye, and so is text whose
+color can't be worked out, counted by slide. It reports; it changes nothing.
 
 Usage:
     python3 contrast.py deck.pptx [other.pptx ...]     # each failure: slides, ratio, colors, size, text
     python3 contrast.py --all deck.pptx                # every pair of colors, passing ones too
+    python3 contrast.py --wcag-large deck.pptx         # 3:1 for large text, as WCAG allows
 
-Font sizes are scaled to a standard 13.33-inch-wide slide before the large-text test (a deck made at
+Font sizes are scaled to a standard 13.33-inch-wide slide for the large-text test (a deck made at
 Keynote's size draws 36-point text at the size a standard slide draws 18-point). Not checked:
 graphics (WCAG 1.4.11's 3:1 for lines and markers).
 '''
@@ -436,10 +440,11 @@ def underlay(slide, scheme):
     return out
 
 
-def check(path, show_all=False):
+def check(path, show_all=False, wcag_large=False):
     '''
     Primary function: check every run of text in one deck, print what fails, and return how many
-    pairs of colors fail. Reports only; does not change the file.
+    pairs of colors fail. Reports only; does not change the file. Every run needs 4.5:1; with
+    wcag_large, large text needs 3:1, as WCAG allows.
 
     What is behind the text is found as PowerPoint draws it:
       * the text box's own fill, or a table cell's (its own, or what the table's style gives it:
@@ -520,7 +525,7 @@ def check(path, show_all=False):
                         sz, bold = size_bold(r, para, inherited, body, cell[1] if cell else None)
                         eff = sz * scale
                         large = eff >= 18 or (bold and eff >= 14)
-                        need = 3.0 if large else 4.5
+                        need = 3.0 if large and wcag_large else 4.5
                         if note:
                             key = ('note', note)
                             msg = f'not checked, text over {note}'
@@ -530,6 +535,8 @@ def check(path, show_all=False):
                             key = (hexc(fg), hexc(bg), need)
                             msg = (f'{"FAIL" if cr < need else "ok"} {cr:.2f}:1, text {hexc(fg)} on {hexc(bg)}, '
                                    f'{round(eff, 1):g} pt{" bold" if bold else ""} (needs {need:g}:1)'
+                                   + (' [large text: passes WCAG\'s 3:1]'
+                                      if large and 3.0 <= cr < need else '')
                                    + (' [average of a texture fill]' if tex else ''))
                         e = found.setdefault(key, {'msg': msg, 'slides': [], 'text': text.strip()[:40]})
                         if n not in e['slides']: e['slides'].append(n)
@@ -560,8 +567,11 @@ def main():
     ap = argparse.ArgumentParser(description="Check a deck's text contrast against what is behind it (WCAG 1.4.3).")
     ap.add_argument('decks', nargs='+', metavar='deck.pptx')
     ap.add_argument('--all', action='store_true', help='list passing color pairs too')
+    ap.add_argument('--wcag-large', action='store_true',
+                    help="3:1 for large text (18 pt, or 14 pt bold), as WCAG allows; "
+                         "the default is 4.5:1 for all text")
     a = ap.parse_args()
-    bad = sum(check(d, a.all) for d in a.decks)
+    bad = sum(check(d, a.all, a.wcag_large) for d in a.decks)
     sys.exit(1 if bad else 0)
 
 

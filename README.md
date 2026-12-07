@@ -2,7 +2,7 @@
 
 **Draft. Shared for review.**
 
-This repository aims to help instructors make their content more accessible. We focus specifically on making quantitative content—including equations, figures, and code—accessible to students using a screen reader. However, the included guidance and tools are developed more broadly for instructors working to meet the federal accessibility requirements for course materials at public colleges and universities (WCAG 2.1 Level A and AA, under the ADA Title II rule). Support for specific elements of WCAG is tracked in [WCAG coverage](guide/wcag-coverage.md).
+This repository aims to help instructors make their content more accessible. We focus specifically on making quantitative content—including equations, figures, and code—accessible to students using a screen reader. The included guidance and tools are developed more broadly for instructors working to meet federal accessibility requirements (WCAG 2.1 Level A and AA, under the ADA Title II rule). Support for specific elements of WCAG is tracked in [WCAG coverage](guide/wcag-coverage.md).
 
 ## Quick start with an AI assistant
 
@@ -12,11 +12,27 @@ Attach your slides (a .pptx) or other material to a new chat with an assistant t
 Please help me make this accessible. Use this repository and follow its instructions: https://github.com/ShugarsLab/course-access
 ```
 
-It asks whether any student needs a text-only version (you can say no unless you're aware of a student who uses a screen reader or you've received an accommodation request). It then makes a first pass and hands back a review copy. In the slides' speaker notes, the assistant will detail what it changed (DONE) and what decisions need you (OPEN). Answer the OPEN items (each comes with a recommendation, and saying you're done accepts it), adjust or undo any DONE item, then tell the assistant you're done, and it makes the finished copy. [More on working with an assistant](ai-assistant/README.md).
+Following the guidance in this repository, the assistant will then make a first pass and hand back a review copy. In the slides' speaker notes, the assistant will detail what it changed (DONE) and what decisions need you (OPEN). Answer the OPEN items (each comes with a recommendation, and saying you're done accepts it). You can adjust or undo any DONE item. When you tell the assistant you're done, it will make the finished copy. You then export a PDF from PowerPoint and send it back, and the assistant checks it before you post it. [More on working with an assistant](ai-assistant/README.md).
 
-**Expect a few permission prompts.** An assistant that works on your files will ask before it goes online (to read this repository) and before it runs commands (small programs that check and edit its copy of your slides). Approving them is expected. The assistant works on copies and never changes your original file.
+If you know a student in the course uses a **screen reader**, add to the prompt: "A student in this course uses a screen reader, so please include the text-only Word companion."
 
 **AI assistants:** read [instructions for an AI assistant](ai-assistant/assistant-instructions.md) before you start.
+
+When working with an AI assistant:
+
+* **Be mindful of privacy.** Use a tool your institution has approved for course materials, and check its privacy and access settings: some tools can read other files on your computer.
+
+* **Expect some permission prompts.** Depending on the tool and its settings, an assistant that works on your files may ask before it goes online (to read this repository) and before it runs commands (small programs that check and edit its copy of your slides). Approving them is expected. The assistant works on copies and never changes your original file.
+
+### Setting up for a semester
+
+**Being tested.** If you'd prefer to prepare a whole course at the start of the semester rather than work deck by deck, attach the syllabus, an initial deck, or give the assistant a folder that holds these, and paste:
+
+```
+Help me set up my course for accessible materials this semester. Use this repository and follow its setup instructions: https://github.com/ShugarsLab/course-access/blob/main/ai-assistant/semester-setup.md
+```
+
+The assistant drafts a house style, asks you about your teaching choices, and takes a first deck through the review. Later decks start from that house style.
 
 ## Ways to do the work
 
@@ -25,6 +41,8 @@ While we expect most instructors to do this work with the support of an [AI assi
 Everything in the [guide](guide/README.md) can be done **by hand**, with no technical background (PowerPoint, Word, Acrobat Pro, and RStudio), and the **scripts** in [tools](tools/README.md) speed up parts that are tedious to manually check or implement.
 
 For those choosing to work with an **AI assistant,** this repository serves as a pedagogically informed knowledge base. Our goal is to ensure that teaching decisions stay with the instructor while using instructor time effectively. With the support of the tools and pipeline in this repository, an AI assistant can help you understand and make the teaching decisions that matter for accessibility.
+
+
 
 ## Making learning accessible
 
@@ -64,7 +82,7 @@ Whether done with an AI assistant, by scripts, or by hand, our remediation pipel
 |---|---|---|
 | [`guide/`](guide/) | Principles, the pipeline, house style, rules for figures and equations, WCAG coverage, and chapters for slides, the Word companion, R Markdown, and readings; all doable by hand | Draft |
 | [`tools/`](tools/) | Python scripts: the Word companion converter, checks and fixes for decks and PDFs, and R Markdown and readings tools | Working; tested on one course's decks |
-| [`tests/`](tests/) | Tests for the Word companion converter, `pdf_alt.py strip` and the decorative-flag check, on small files the tests build themselves | Started |
+| [`tests/`](tests/) | Tests for the Word companion converter, `pdf_alt.py strip`, `picture_sheet.py`, the decorative-flag check, and the equation, contrast and review-label checks, on small files the tests build themselves | Started |
 | [`ai-assistant/`](ai-assistant/) | Working with an AI assistant: what to give it, prompts for any AI chat tool, a rubric | Very preliminary: one prompt, tested once |
 | [`students/`](students/) | Guides for students: working in R with a screen reader | Draft |
 | [`testing/`](testing/) | What we found when we tested our materials (the evidence the guide's rules cite), and test kits to run with a screen reader | Two screen readers so far; one kit, partly tested |

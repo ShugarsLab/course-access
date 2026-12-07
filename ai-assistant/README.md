@@ -2,7 +2,7 @@
 
 > **Preliminary.** The [instructions for an AI assistant](assistant-instructions.md) are new. Testing with more AI tools, subjects, and raters, including screen-reader users, is in development. Expect what is here to change, and review everything an assistant writes. The one test so far, of the prompt for drafting figure descriptions, is in the [prompt test log](prompt-test-log.md).
 
-**If you are an AI assistant,** start with [instructions for an AI assistant](assistant-instructions.md): what to ask the instructor, what to read, and which steps to hand back to them.
+**If you are an AI assistant,** start with [instructions for an AI assistant](assistant-instructions.md): what to ask the instructor, what to read, and which steps to hand back to them. To set up a whole course at the start of the semester, see [setting up a course](semester-setup.md) (being tested).
 
 This area brings together what an instructor needs to do parts of the [remediation pipeline](../guide/pipeline.md) with an AI assistant: what to give it, plain-text prompts for each task, and later a plugin for Claude. The prompts work with whatever AI chat tool the instructor has (Microsoft Copilot, ChatGPT, Gemini, Claude, or another model that can read images) and need no programming.
 
@@ -62,7 +62,7 @@ Prompts live in the [`prompts/`](prompts/) folder, one file per task.
 
 | File | Task | Stage |
 |---|---|---|
-| `prompts/setup.md` | Course context, house style, what students know so far | Before you start |
+| `prompts/setup.md` | Course context, house style, what students know so far, for chat-only tools; an assistant that works on files can use [setting up a course](semester-setup.md) (being tested) | Before you start |
 | `prompts/house-style-from-examples.md` | Draft a house style from descriptions the instructor has already written | Before you start |
 | `prompts/plan.md` | Per slide: pictures of text, tables, contrast, color-only meaning, wording that works only by sight, links, likely repeats | 2. Plan |
 | [`prompts/draft-descriptions.md`](prompts/draft-descriptions.md) | Figure descriptions for a build, one slide at a time, saying only what changed (drafted; first test with Claude) | 3. Draft and review |
