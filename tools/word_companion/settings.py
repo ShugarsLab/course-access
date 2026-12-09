@@ -101,13 +101,18 @@ def find_house_style(deck):
         if up == d: return None
         d = up
 
+BEYOND = 'course decisions beyond the template'   # a section of the course's own choices: not read
+
+
 def parse_house_style(text):
-    '''{entry heading: {field name: text}}, fields as written (continuation lines included).'''
-    entries, entry, field = {}, None, None
+    '''{entry heading: {field name: text}}, fields as written (continuation lines included). Entries
+    under "Course decisions beyond the template" are the course's own and are left out.'''
+    entries, entry, field, section = {}, None, None, ''
     for line in text.split('\n'):
-        if line.startswith('### '):
+        if line.startswith('## '): section = line[3:].strip().lower()
+        if line.startswith('### ') and section != BEYOND:
             entry = line[4:].strip(); entries[entry] = {}; field = None; continue
-        if line.startswith(('## ', '# ')) or line.strip() == '---':
+        if line.startswith(('## ', '# ', '### ')) or line.strip() == '---':
             entry = field = None; continue
         if entry is None: continue
         m = re.match(r'^- \*\*([^*]+?):\*\*\s*(.*)$', line)
@@ -282,7 +287,7 @@ HOUSE_STYLE_OTHER = {'course level', 'prior knowledge', 'preferred terms and syn
                      'terms for disability and assistive technology', 'symbols, signs, and numbers',
                      'punctuation and notation in visible slide text', 'greek letters and other symbols in slide text',
                      'abbreviations and units', 'letter case', 'code shown on slides',
-                     'plot colors', 'images from popular culture'}
+                     'plot colors', 'images from popular culture', 'posting the powerpoint'}
 
 def read_house_style(path):
     '''A Settings from a filled-in house style. Its read_notes say what each entry set; its
@@ -303,7 +308,7 @@ def read_house_style(path):
         how = ''
         if re.fullmatch(r'_*|\W*', t):
             st.read_flags.append(f'house style: "{name}" is not filled in; the default is used'); how = 'default (not filled in)'
-        elif re.fullmatch(r'not applicable\W*', t, re.I):
+        elif re.match(r'not applicable\b', t, re.I):      # with or without a reason after it
             st.read_notes.append(f'{name}: not applicable (built-in values kept)'); continue
         elif re.fullmatch(r'default\W*', t, re.I):
             how = 'default'

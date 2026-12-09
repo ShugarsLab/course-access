@@ -40,6 +40,7 @@ Exit status:
 import argparse, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from word_companion.context import slide_label
 from word_companion.convert import ConversionError, convert
 from word_companion.settings import Settings, find_house_style, read_house_style
 
@@ -61,8 +62,7 @@ def main():
     except ConversionError as e:
         print(f'pptx2word.py: {e}', file=sys.stderr); sys.exit(1)
     if skipped:
-        slides = [str(x) for x in skipped if isinstance(x, int)]
-        what = ([('slide ' if len(slides) == 1 else 'slides ') + ', '.join(slides)] if slides else [])
+        what = [slide_label(x - 1) for x in skipped if isinstance(x, int)]   # PowerPoint's numbers
         what += [x for x in skipped if not isinstance(x, int)]
         print(f'pptx2word.py: skipped, because it could not be converted: {"; ".join(what)}; see the review list',
               file=sys.stderr)

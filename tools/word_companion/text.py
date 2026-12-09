@@ -117,6 +117,42 @@ def para_level(ap):
     ppr = ap.find(q('a', 'pPr'))
     return int(ppr.get('lvl', '0')) if ppr is not None else 0
 
+# Characters typed in a symbol font, as PowerPoint's bullet list offers them, stored as private-use
+# code points (U+F0xx) that a screen reader can't name: the character each shows, by font.
+SYMBOL_FONT_CHARS = {('symbol', 0xF0B7): '•',
+                     ('wingdings', 0xF0A7): '▪', ('wingdings', 0xF0D8): '➢',
+                     ('wingdings', 0xF0FC): '✓', ('wingdings', 0xF071): '❑',
+                     ('wingdings', 0xF076): '❖', ('wingdings', 0xF06C): '●',
+                     ('wingdings', 0xF06E): '■'}
+
+
+def symbol_font_chars(flat):
+    '''The paragraph's characters, each private-use character typed in a symbol font replaced by the
+    character it shows (SYMBOL_FONT_CHARS), as a listed change; one the table doesn't know is kept
+    and goes on the review list.'''
+    out, unknown = [], []
+    for ch, info in flat:
+        rpr = info[1] if info else None
+        if 0xF000 <= ord(ch) <= 0xF0FF:
+            font = ''
+            for tag in ('sym', 'latin'):
+                e = rpr.find(q('a', tag)) if rpr is not None else None
+                if e is not None and e.get('typeface'): font = e.get('typeface'); break
+            shown = SYMBOL_FONT_CHARS.get((font.lower(), ord(ch)))
+            if shown:
+                ctx.notes.changes.append((ctx.notes.where, 'symbol-font character',
+                                          f'U+{ord(ch):04X} ({font})', shown))
+                stats_inc('symbol-font characters replaced')
+                out.append((shown, info)); continue
+            unknown.append(f'U+{ord(ch):04X}' + (f' ({font})' if font else ''))
+        out.append((ch, info))
+    for u in dict.fromkeys(unknown):
+        ctx.review.append(f'{ctx.notes.where}: a character typed in a symbol font, {u}, that a '
+                          'screen reader can\'t name; check what it shows and type that character '
+                          'instead')
+    return out
+
+
 def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, into=None, num=None, bu=None):
     '''Write one slide paragraph; returns the Word paragraph, or None if skipped as a repeat.
         into   an existing Word paragraph to continue (a fragment joined to the line before it)
@@ -202,6 +238,7 @@ def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, 
     for idx, it in enumerate(items):
         if it[0] == 't': flat += [(ch, (idx, r)) for ch, r in it[1]]
         else: flat.append(('⁣', (idx, None)))          # placeholder for math: counts as content
+    if style != 'Code': flat = symbol_font_chars(flat)
     # Code is verbatim: its colons and quote marks (R's "data:", quoted strings) must survive.
     cleaned = flat if style == 'Code' else clean_chars(flat)
     if style != 'Code':

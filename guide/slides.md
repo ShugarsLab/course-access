@@ -37,7 +37,7 @@ Each stage is described further below. For those working by hand, we've included
 These steps apply however the deck is remediated.
 
 1. **Keep an untouched copy** of the deck before anything changes. Later stages compare against it, and it is the only record of what the export looked like.
-2. **Re-save an exported deck in PowerPoint.** Open a deck exported from another app (Keynote, Google Slides) in PowerPoint and save it once before any script or assistant works on it, so every later step works on the file as PowerPoint will export it. We have tested this with Keynote's exports. Either way, check equations in PowerPoint ([E20](equations.md#e20)).
+2. **Re-save an exported deck in PowerPoint.** Open a deck exported from another app (Keynote, Google Slides) in PowerPoint and save it once before any script or assistant works on it, so every later step works on the file as PowerPoint will export it. An assistant can instead ask for it with the review copy, which you open in PowerPoint anyway, and judge no equation from a render until then. We have tested this with Keynote's exports. Either way, check equations in PowerPoint ([E20](equations.md#e20)).
 3. **Carry over slides already remediated** in an earlier deck rather than redoing them. Copy them from the remediated deck and paste with _Keep Source Formatting_, which keeps alt text, groups, decorative flags, and table settings. Then review them in the new deck like any other slide: a description that was right in one lecture can be wrong in the next.
 4. **Work from the slides as students see them.** PowerPoint's Normal view, with its slide thumbnails, shows each slide with everything drawn on top of its pictures, which is what students see in the posted PDF. Describe from the slide there, not from a picture file opened on its own. To see a build step by step, play it in Slide Show. An assistant works from images of the rendered slides ([two ways an assistant can work](../ai-assistant/README.md#two-ways-an-ai-assistant-can-work)).
 
@@ -63,12 +63,12 @@ Note that grouping removes any animation on the pieces. This is one reason to re
 
 **By hand in PowerPoint.**
 
-1. Open the **Reading Order Pane** (Accessibility › Reading Order Pane), which lists the slide's objects in reading order, each group as one item. The **Selection Pane** (Home › Arrange › Selection Pane) shows what is inside each group.
+1. Open the **Reading Order Pane** (Accessibility › Reading Order Pane; without that tab on the ribbon, Review › Check Accessibility opens it), which lists the slide's objects in reading order, each group as one item. The **Selection Pane** (Home › Arrange › Selection Pane) shows what is inside each group.
 2. **Group a figure:** select its pieces, then right-click › Group › Group. Include labels and arrows that point into the figure; leave out sentences and slide-level text. Equations are the exception: leave labels pointing at an equation's terms ungrouped ([E13](equations.md#e13)), and rebuild an equation made of pieces as one live equation ([E14](equations.md#e14)).
 3. **Ungroup a callout box:** right-click › Group › Ungroup. Its background is marked decorative at stage 4.
 4. **Group every copy of a repeated figure the same way,** even copies that will be decorative, so the decision is made once per figure.
 5. **Split a build that covers content:** duplicate the slide for each step that matters (right-click its thumbnail › Duplicate Slide) and keep only what is visible at that step.
-6. **Make a typed title a real title:** choose a layout with a title (Home › Layout), move the text into the title placeholder, and match the old formatting.
+6. **Make a typed title a real title:** choose a layout with a title (Home › Layout), move the text into the title placeholder, and match the old formatting (`make_title.py` does this, keeping the heading's look).
 7. **Dissolve a group that holds a whole slide,** regroup any figure inside it, and check that no piece lost its fill.
 
 **With the scripts.** `group.py` groups a figure's pieces under one description, keeping the drawing order, and dissolves a group, copying its fill down to the pieces that use it (*Editing the file directly*, below). `triage.py` lists the slides to look at: a build whose later steps cover earlier content, loose pictures that may be one figure's pieces, and a missing or grouped title.
@@ -171,12 +171,12 @@ The review covers **every** alt text in the deck, including descriptions carried
 
 Repeated **text** is marked decorative here: a title repeated across a build, a callout unchanged from the previous slide.
 
-**Two things to watch.** In PowerPoint, reading order is stacking order: moving an object earlier in the reading order moves it further back, and can hide text behind a background shape. Placing each decorative background just before the text it sits behind avoids this. And on a title slide, the line that looks like the title (the week's topic) may sit in a body placeholder that is read before the real title; exports from Keynote do this every time, and the slide looks right on screen.
+**Two things to watch.** In PowerPoint, reading order is stacking order: moving an object earlier in the reading order moves it further back, and can hide text behind a background shape. Placing each decorative background just before the text it sits behind avoids this, and `title_first.py` puts titles first while cropping a picture's strip hidden behind the title bar, so the title stays visible. And on a title slide, the line that looks like the title (the week's topic) may sit in a body placeholder that is read before the real title; exports from Keynote do this every time, and the slide looks right on screen.
 
 **By hand in PowerPoint.**
 
 1. In the **Reading Order Pane**, drag objects into order, or use Move Up and Move Down.
-2. Mark repeated text and pure decoration decorative: Accessibility › **Mark as Decorative**, or the checkbox in the Alt Text pane.
+2. Mark repeated text and pure decoration decorative: Accessibility › **Mark as Decorative** (Review › Check Accessibility opens the Accessibility tab), or the checkbox in the Alt Text pane.
 3. Check each reordered slide for text that has slipped behind a shape.
 
 **With the scripts.** `decorate.py` marks shapes decorative without clearing their alt text, as PowerPoint's checkbox does, and `decorate.py sweep` marks the pieces of every described group. `order.py check` lists slides where the title isn't read first or side-by-side panels are read right before left; `order.py snapshot` and `diff` record the order before the pass and show what changed.
@@ -220,7 +220,7 @@ Repeated **text** is marked decorative here: a title repeated across a build, a 
 **By hand.**
 
 1. **Set the document title and language.** The title is under File › Info › Properties (Windows) or File › Properties › Summary (Mac); without it, screen readers announce the file name. Set the language with every slide's text selected: Review › Language.
-2. **Run Check Accessibility** last before exporting (Accessibility › Check Accessibility; turn off "Show only issues on current slide"). It checks that alt text exists, not that it is any good, and flags some deliberate choices, such as a title kept across a run of slides. Treat it as a quick check, not a sign-off.
+2. **Run Check Accessibility** last before exporting (Review › Check Accessibility, or Tools › Check Accessibility in the Mac menu bar; turn off "Show only issues on current slide"). It checks that alt text exists, not that it is any good, and flags some deliberate choices, such as a title kept across a run of slides, and a group kept for an animation, listed as missing alt text (step 7 says why it has none). A reading-order warning can be deliberate too: keep the order if it follows the lesson and the PDF reads it that way. Treat it as a quick check, not a sign-off.
 3. **Export the PDF from PowerPoint** with the accessibility option: on Windows, File › Save As › PDF › Options › **Document structure tags for accessibility**; on Mac, File › Save As › PDF › **Best for electronic distribution and accessibility**. On a Mac this uploads the deck to a Microsoft service; check that your institution allows it.
 4. **Check the PDF:** page through it first, since text can be clipped in the export when it isn't in PowerPoint; then check that it is tagged, language set, title shown, alt text on every figure, header cells on tables, a heading for each slide (Acrobat's accessibility checker covers these). List each equation's reading and fix any bad one in the equation itself ([E5](equations.md#e5)).
 5. **Remove " (Grouped Object)"** from the PDF's alt text. PowerPoint appends it to every grouped figure's description on each export, and the shape's type (" (Shape)", " (Rectangle)", " (Oval)", " (Straight Connector)") to some described shapes. In Acrobat Pro, edit the figure's alternate text in the tags.

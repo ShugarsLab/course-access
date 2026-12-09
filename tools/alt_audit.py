@@ -166,6 +166,7 @@ def audit(path):
                 verdict = classify(alt_of(shape), shape.name)
             records.append({
                 'slide': index,
+                'hidden': ooxml.is_hidden(slide),
                 'shape': shape.name,
                 'hash': digest,
                 'size': size,
@@ -227,8 +228,10 @@ def report(path, records):
           f"{counts.get('GENERIC', 0)} generic, "
           f"{other} too short or the shape's name, "
           f"{counts.get('MISSING', 0)} empty")
-    print(f'  -> {len(todo)} need a real description; '
-          f'{len(decor)} possibly decorative (check each on its slide)')
+    on_hidden = lambda rs: (f' ({sum(r["hidden"] for r in rs)} on hidden slides)'
+                            if any(r['hidden'] for r in rs) else '')
+    print(f'  -> {len(todo)} need a real description{on_hidden(todo)}; '
+          f'{len(decor)} possibly decorative{on_hidden(decor)} (check each on its slide)')
 
     for heading, rows in (('WORKLIST: needs a description', todo), ('POSSIBLY DECORATIVE (check)', decor)):
         if not rows:
@@ -236,7 +239,8 @@ def report(path, records):
         print(f'\n  {heading}')
         for record in sorted(rows, key=lambda r: r['slide']):
             current = record['alt'] or '(empty)'
-            print(f"    slide {record['slide']:>3}  {record['size']*100:>4.0f}% of slide  "
+            hidden = ' (hidden)' if record['hidden'] else ''
+            print(f"    slide {record['slide']:>3}{hidden}  {record['size']*100:>4.0f}% of slide  "
                   f"currently: {current[:50]!r}" + (f"  ({record['why']})" if record['why'] else ''))
 
 
@@ -263,7 +267,8 @@ def main():
     # Optionally, every picture's record from every deck, for sorting in a spreadsheet.
     if args.csv:
         with open(args.csv, 'w', newline='', encoding='utf-8') as handle:
-            fields = ['deck', 'slide', 'shape', 'size', 'verdict', 'decorative', 'why', 'action', 'alt']
+            fields = ['deck', 'slide', 'hidden', 'shape', 'size', 'verdict', 'decorative', 'why',
+                      'action', 'alt']
             writer = csv.DictWriter(handle, fieldnames=fields, extrasaction='ignore')
             writer.writeheader()
             writer.writerows(everything)

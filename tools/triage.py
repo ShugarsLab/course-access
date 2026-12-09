@@ -24,9 +24,9 @@ Three checks (see the functions named for how each decides):
           or the Word companion until its title is a real title placeholder of its own.
           (title_problem())
 
-Hidden slides are listed apart and not checked. Each finding is a
-place to look, not a verdict: a later shape that covers an earlier one on purpose (a callout over
-a picture) is listed too.
+Hidden slides are checked too, since a posted PowerPoint carries them, and marked "(hidden)".
+Each finding is a place to look, not a verdict: a later shape that covers an earlier one on
+purpose (a callout over a picture) is listed too.
 '''
 import argparse, csv, re, zipfile
 from lxml import etree
@@ -206,8 +206,9 @@ def triage(path):
     '''
     Primary function: run the three checks on every slide of one deck. Reports only; does not
     change the file. Returns one dict per slide, numbered from 1 in the presentation's order:
-    {slide, hidden} and, for a slide that isn't hidden, split (occlusions()), loose (the number of
-    loose pictures), title (title_problem()) and animated (the number of shapes the build brings on).
+    {slide, hidden, split (occlusions()), loose (the number of loose pictures), title
+    (title_problem()), animated (the number of shapes the build brings on)}. Hidden slides are
+    checked too, since a posted PowerPoint carries them, and marked.
     '''
     z = zipfile.ZipFile(path)
     pres = etree.fromstring(z.read('ppt/presentation.xml'))
@@ -224,10 +225,7 @@ def triage(path):
     rows = []
     for i, name in enumerate(names, 1):
         slide = etree.fromstring(z.read(name))
-        if ooxml.is_hidden(slide):
-            rows.append({'slide': i, 'hidden': True})
-            continue
-        rows.append({'slide': i, 'hidden': False,
+        rows.append({'slide': i, 'hidden': ooxml.is_hidden(slide),
                      'split': occlusions(slide, slide_area),
                      'loose': loose_pictures(slide),
                      'title': title_problem(slide),
@@ -237,17 +235,21 @@ def triage(path):
 
 def report(path, rows):
     '''Print the counts, then each check's slides.'''
-    shown = [r for r in rows if not r['hidden']]
-    split = [r for r in shown if r['split']]
-    group = [r for r in shown if r['loose'] >= LOOSE_PICTURES]
-    title = [r for r in shown if r['title']]
-    print(f'{path}: {len(rows)} slides' + (f' ({len(rows) - len(shown)} hidden, not checked)'
-                                            if len(shown) < len(rows) else ''))
-    print(f'  SPLIT {len(split)}, GROUP {len(group)}, TITLE {len(title)}')
+    hidden = [r['slide'] for r in rows if r['hidden']]
+    split = [r for r in rows if r['split']]
+    group = [r for r in rows if r['loose'] >= LOOSE_PICTURES]
+    title = [r for r in rows if r['title']]
+    marked = f' ({len(hidden)} hidden, checked and marked)' if hidden else ''
+    print(f'{path}: {len(rows)} slides{marked}')
+    def count(rs):
+        h = sum(r['hidden'] for r in rs)
+        return f'{len(rs)}' + (f' ({h} hidden)' if h else '')
+    print(f'  SPLIT {count(split)}, GROUP {count(group)}, TITLE {count(title)}')
+    mark = lambda r: ' (hidden)' if r['hidden'] else ''
     if split:
         print('\nSPLIT: a later build step covers earlier content')
         for r in split:
-            print(f'  slide {r["slide"]:>3}  ({r["animated"]} animated)')
+            print(f'  slide {r["slide"]:>3}{mark(r)}  ({r["animated"]} animated)')
             for covered, by, share in r['split'][:4]:
                 hint = '  (a table: cells.py instead?)' if covered.startswith('table') else ''
                 print(f'      {by} cover {share * 100:.0f}% of {covered}{hint}')
@@ -256,14 +258,14 @@ def report(path, rows):
     if group:
         print('\nGROUP: loose pictures, perhaps the pieces of one figure')
         for r in group:
-            print(f'  slide {r["slide"]:>3}  {r["loose"]} loose pictures')
+            print(f'  slide {r["slide"]:>3}{mark(r)}  {r["loose"]} loose pictures')
     if title:
         print('\nTITLE: no heading for this slide')
         for r in title:
-            print(f'  slide {r["slide"]:>3}  {r["title"]}')
-    hidden = [str(r['slide']) for r in rows if r['hidden']]
+            print(f'  slide {r["slide"]:>3}{mark(r)}  {r["title"]}')
     if hidden:
-        print(f'\nhidden, not checked: {", ".join(hidden)}')
+        print(f'\nhidden (left out of the exported PDF, but in a posted PowerPoint): '
+              f'{", ".join(map(str, hidden))}')
 
 
 def main():
@@ -278,11 +280,9 @@ def main():
             w = csv.writer(fh)
             w.writerow(['slide', 'hidden', 'split', 'animated', 'loose_pictures', 'title'])
             for r in rows:
-                if r['hidden']:
-                    w.writerow([r['slide'], 'y', '', '', '', ''])
-                else:
-                    w.writerow([r['slide'], '', '; '.join(f'{b} cover {s * 100:.0f}% of {c}' for c, b, s in r['split']),
-                                r['animated'], r['loose'], r['title'] or ''])
+                w.writerow([r['slide'], 'y' if r['hidden'] else '',
+                            '; '.join(f'{b} cover {s * 100:.0f}% of {c}' for c, b, s in r['split']),
+                            r['animated'], r['loose'], r['title'] or ''])
         print(f'\nwrote {a.csv}')
 
 

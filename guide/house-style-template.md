@@ -48,6 +48,13 @@ These entries describe the course rather than record a choice, so each has **My 
 - **Default:** no. If you're not sure, answer no; a text-only version can be built later, from the finished decks.
 - **My course:** ______
 
+### Posting the PowerPoint
+- **Question:** besides the accessible PDF, do students get the PowerPoint file itself?
+- **Options:** the PDF only; the PowerPoint too. A deck can differ from the course: say so when you start it.
+- **Where it matters:** a posted PowerPoint is read as it is, so its animations, speaker notes and object names reach students; it is prepared as [Ship](slides.md#ship) step 7 says. With the PDF only, those steps are skipped.
+- **Default:** the PDF only.
+- **My course:** ______
+
 ---
 
 ## Language
@@ -265,6 +272,12 @@ These entries apply only if a student uses a screen reader (see *Students who us
 - **Default:** name the source, then say what it stands for.
 - **My choice:** ______
 - **Evidence:** ______
+
+---
+
+## Course decisions beyond the template
+
+Choices the course makes that this form has no entry for, such as how screenshots of articles are handled or which text colors pass on the slide colors. Give each a heading of its own, with **My choice** and **Evidence**. The Word companion's converter doesn't read this section.
 
 ---
 

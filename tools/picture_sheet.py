@@ -57,7 +57,9 @@ R = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}'
 WIDTH = 1600            # pixels across a rendered slide
 IMAGE_MAX = 800         # longest side of an image written to images/
 OFF_SLIDE = 0.95        # note a picture when less than this share of it is on the slide
-LIBREOFFICE = ('soffice', 'libreoffice', '/Applications/LibreOffice.app/Contents/MacOS/soffice')
+LIBREOFFICE = ('soffice', 'libreoffice', '/Applications/LibreOffice.app/Contents/MacOS/soffice',
+               r'C:\Program Files\LibreOffice\program\soffice.exe',    # Windows' usual places
+               r'C:\Program Files (x86)\LibreOffice\program\soffice.exe')
 
 
 def find_libreoffice():

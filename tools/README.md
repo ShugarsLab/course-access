@@ -12,6 +12,8 @@ To run the scripts yourself, or with an AI assistant that works on your computer
 pip install -r requirements.txt
 ```
 
+On Windows, Python's command is usually `python` or `py` rather than `python3` (`py -m pip install -r requirements.txt`), wherever this README says `python3`. Keep the scripts together in this folder, since they use each other: run them from here, or as `python3 tools/name.py` from the repository's top folder, and not in Python's isolated mode (`-I`), which stops them finding each other.
+
 An assistant that runs code in its own environment, in the cloud, needs these packages there instead; whether it has them, or can install them, depends on the tool. An assistant that can run code can run these scripts, read their output, and flag follow-up items for the instructor to review.
 
 ## Available scripts
@@ -46,8 +48,10 @@ Change a deck or PDF, or write a corrected copy. These scripts take shape ids, c
 | Script | When | What it does |
 |---|---|---|
 | `group.py` | [Stage 1](../guide/slides.md#1-structure) | Groups a figure's pieces under one description, or dissolves a group without losing its pieces' fill |
+| `make_title.py` | [Stage 1](../guide/slides.md#1-structure) | Turns a heading typed in a text box into the slide's title placeholder, keeping its look |
 | `cells.py` | [Stage 2](../guide/slides.md#2-plan) | Finds table cells hidden under a shape during a build, which a screen reader still reads, and empties them |
 | `decorate.py` | [Stage 4](../guide/slides.md#4-reading-order-and-decorative) | Marks shapes decorative without deleting their alt text (PowerPoint's checkbox deletes it) |
+| `title_first.py` | [Stage 4](../guide/slides.md#4-reading-order-and-decorative) | Puts each slide's title first in reading order, cropping the strip of a picture hidden behind the title bar so the title stays visible; leaves a slide it can't keep visible as it is |
 | `review_notes.py` | Reviewing any stage, in the [review loop](../ai-assistant/review-loop.md) | Writes, reads and clears the review blocks in a deck's speaker notes |
 | `pdf_alt.py` | [Ship](../guide/slides.md#ship) (`strip`); [readings](../guide/readings.md#4-write-the-descriptions-and-the-language) (`write`) | Removes PowerPoint's " (Grouped Object)" and other shape types from a PDF's alt text, or writes approved alt text into a reading's figures |
 | `rmd_pdf.py` | [R Markdown](../guide/rmarkdown.md#4-remediate-the-knitted-pdf), stage 4 | Corrects an Autotagged R Markdown PDF's tags from a file of approved texts, and checks the result |
@@ -68,7 +72,7 @@ Keep the scripts, and the `word_companion/` directory, together in one folder, s
 
 | Script | Needs |
 |---|---|
-| `alt_audit.py`, `cells.py`, `decorate.py`, `equations.py`, `group.py`, `order.py`, `pptx2word.py`, `reuse.py`, `triage.py` | `ooxml.py` |
+| `alt_audit.py`, `cells.py`, `decorate.py`, `equations.py`, `group.py`, `make_title.py`, `order.py`, `pptx2word.py`, `reuse.py`, `title_first.py`, `triage.py` | `ooxml.py` |
 | `pptx2word.py` | `word_companion/` (the converter's code), `mathspeech.py`, `alt_audit.py` |
 | `equations.py` | `mathspeech.py`; `pdf_audit.py` for `--pdf` |
 | `cells.py`, `group.py`, `decorate.py` | `guard.py` |
@@ -79,7 +83,7 @@ Keep the scripts, and the `word_companion/` directory, together in one folder, s
 | `pdf_alt.py` | `pdf_audit.py`; poppler's `pdftoppm` for its page check |
 | `rmd_pdf.py` | `remediate_rmd_pdf.py`, `rmd_pdf_postfix.py`, `rmd_pdf_inline_math.py`; poppler's `pdftoppm` |
 
-`qpdf`, suggested after `pdf_alt.py` and `rmd_pdf.py`, is a separate program. Slides are numbered from 1 everywhere, as in PowerPoint; a number outside the deck stops a script before it changes anything.
+`qpdf`, suggested after `pdf_alt.py` and `rmd_pdf.py`, is a separate program. Slides are numbered from 1 everywhere, as in PowerPoint; a number outside the deck stops a script before it changes anything. Hidden slides are left out of the exported PDF but stay in a posted PowerPoint, so the checks look at them too and mark them hidden. The Word companion leaves them out and numbers its slides as the PDF does; its review list gives PowerPoint's numbers, with the companion's beside them where the two differ.
 
 ## Outputs
 
@@ -87,7 +91,7 @@ The checks change nothing they read; `--csv` writes their findings to a file, re
 
 `cells.py blank`, `group.py` and `decorate.py` edit the deck in place unless given `-o`, never while it is open in PowerPoint and always after saving a dated copy in `_snapshots/` (`guard.py`, which also keeps a small record of its writes in `_working/.a11y_state.json` beside the deck). 
 
-`review_notes.py`, `pdf_alt.py` and `rmd_pdf.py` write a new file, and stop rather than replace one; `picture_sheet.py` writes a new folder, and stops if it exists. The converter writes `<deck>.docx` beside the deck, but never over one already there, which it treats as the instructor's edited copy ([its section](#word-companion) says more).
+`review_notes.py`, `make_title.py`, `title_first.py`, `pdf_alt.py` and `rmd_pdf.py` write a new file, and stop rather than replace one; `picture_sheet.py` writes a new folder, and stops if it exists. The converter writes `<deck>.docx` beside the deck, but never over one already there, which it treats as the instructor's edited copy ([its section](#word-companion) says more).
 
 <a id="alt-text-audit"></a>
 
@@ -129,7 +133,7 @@ python3 contrast.py --all lecture.pptx
 python3 contrast.py --wcag-large lecture.pptx
 ```
 
-Each failing pair of colors is listed once, with its slides, its ratio, both colors, the text's size and the start of the text; `--all` lists passing pairs too. Font sizes are scaled to a standard 13.33-inch slide first, since Keynote's larger slides use larger point sizes. Text over a picture, a photo fill or a gradient, and text whose color can't be worked out, is listed as "not checked", for checking by eye, so "no contrast failures found" doesn't hide anything.
+Each failing pair of colors is listed once, with its slides, its ratio, both colors, the text's size and the start of the text; `--all` lists passing pairs too. Where different kinds of text share a pair, such as a deck's titles and a footer its layout draws on every slide, each kind gets a line of its own, so an invisible footer can't hide a failing title. Text a layout or master draws is marked as such, and hidden slides are checked and marked "hidden". A placeholder with no fill of its own takes its layout's or master's, as PowerPoint draws it; a see-through bar over a photo passes when the text would pass whatever the photo shows. Font sizes are scaled to a standard 13.33-inch slide first, since Keynote's larger slides use larger point sizes. Text over a picture is measured against the picture's own pixels behind it: it passes if 95% or more of them pass, fails if a quarter or more fall short (with the ratio against the picture's worst parts, and the share that falls short), and otherwise is listed as "not checked", with the range of ratios. The picture's transparency (its own, and any transparency in the image itself, over the slide's background), brightness and contrast are applied as PowerPoint draws them; other effects (artistic effects, recoloring) can't be followed, and the line says when a picture has one. Text over a rotated picture, a photo fill or a gradient, and text on a fill or in a color that can't be worked out, is listed as "not checked", for checking by eye, so "no contrast failures found" doesn't hide anything.
 
 Check each finding on the slide: a label running partly over a colored shape is judged by its middle. When the same pair fails on many slides, the color comes from the theme or a reused shape, and can be fixed once there.
 
@@ -193,6 +197,29 @@ python3 guard.py snapshot lecture.pptx     # a dated copy in _snapshots/
 
 The lock file only exists on the computer where the deck is open, so a deck open on another computer, or one synced by a cloud service that doesn't copy lock files, isn't caught.
 
+## make_title.py: a typed heading as the slide's title
+
+A slide whose heading is typed in an ordinary text box has no title as far as a screen reader, the PDF or the Word companion is concerned. Marking the text box as the title isn't enough: whatever the text box doesn't set itself then comes from the layout's and master's title styles, so the heading changes size, font and spacing. This script makes the heading the slide's title placeholder and writes onto it each property it had and would otherwise lose, so the slide looks the same.
+
+```
+python3 make_title.py lecture.pptx --dry-run                # the shape each slide would use
+python3 make_title.py lecture.pptx --slide 12 --ids 5       # the shape to use, by id; writes lecture_titled.pptx
+python3 make_title.py lecture.pptx                          # every slide with no title
+```
+
+Without `--ids`, the heading is a guess, the text shape with the largest font, the topmost on a tie, and it can be a caption or the slide's first sentence: list the guesses with `--dry-run` and check each, or name the shape. It lists what it wrote on each slide and anything to check, such as a layout with no title placeholder of its own. Then run `title_first.py`, since the new title keeps its place in the reading order.
+
+## title_first.py: the title first, and still visible
+
+In PowerPoint, reading order is drawing order, so putting the title first sends it to the back, and a picture that overlaps the title bar then covers it. For a plain picture whose top strip sat behind the bar, this script crops that strip off, so the slide looks the same. A slide where anything else would end up over the title is left as it is and listed; `order.py check` keeps flagging it, for a fix by hand.
+
+```
+python3 title_first.py lecture.pptx                         # writes lecture_titlefirst.pptx
+python3 title_first.py lecture.pptx --dry-run               # what it would do
+```
+
+Compare a render of the result with the original, and check in PowerPoint: a see-through title bar is noted, since the bar now shows the slide background where the strip used to show through.
+
 ## order.py: reading order
 
 A screen reader reads a slide's objects in their order in the file, which is also their drawing order ([stage 4](../guide/slides.md#4-reading-order-and-decorative)).
@@ -247,7 +274,7 @@ python3 picture_sheet.py lecture.pptx                      # writes lecture_pict
 python3 picture_sheet.py lecture.pptx --render lecture.pdf # crops from a PDF exported from the deck
 ```
 
-The folder holds `index.html`, one page by slide for looking through (in a browser), `pictures.json` with the same rows for an assistant, and the slides, crops and images. Without `--render`, the slides are rendered with LibreOffice if it is installed; a PDF exported from PowerPoint, or a folder of one PNG per slide, matches what students see more closely. PNGs are matched to slides by the last number in each name (`Slide1.png` to `Slide12.png`, as PowerPoint names them), and a missing or repeated number stops the crops rather than guessing. A render that leaves out hidden slides is matched to the visible slides. Without any render, the sheet still shows each picture's own image and description. Images are read straight from the deck, so formats python-pptx won't open (TIFF from a Keynote export) still show; EMF and WMF don't, and the row says so. The crops show each slide's final state, with every build step showing. Run it before drafting descriptions, and again on the review copy, which is the version to share with the instructor: share the whole folder, since the page uses the folders beside it. The summary line says how many pictures have both views, and why any crops are missing.
+The folder holds `index.html`, one page by slide for looking through (in a browser), `pictures.json` with the same rows for an assistant, and the slides, crops and images. Without `--render`, the slides are rendered with LibreOffice if it is installed (found on the path, or in its usual place on a Mac or on Windows); a PDF exported from PowerPoint, or a folder of one PNG per slide, matches what students see more closely. Reading a PDF, whether given or made by LibreOffice, needs `pdfplumber` (in `requirements.txt`) or poppler's `pdftoppm`; PNGs exported from PowerPoint (File › Export) need neither. PNGs are matched to slides by the last number in each name (`Slide1.png` to `Slide12.png`, as PowerPoint names them), and a missing or repeated number stops the crops rather than guessing. A render that leaves out hidden slides is matched to the visible slides. Without any render, the sheet still shows each picture's own image and description. Images are read straight from the deck, so formats python-pptx won't open (TIFF from a Keynote export) still show; EMF and WMF don't, and the row says so. The crops show each slide's final state, with every build step showing. Run it before drafting descriptions, and again on the review copy, which is the version to share with the instructor: share the whole folder, since the page uses the folders beside it. The summary line says how many pictures have both views, and why any crops are missing.
 
 <a id="word-companion"></a>
 
@@ -255,7 +282,7 @@ The folder holds `index.html`, one page by slide for looking through (in a brows
 
 Screen readers handle a Word document far better than a slide deck, and in Word a listener can explore an equation piece by piece. This converter generates such a Word companion from a remediated slide deck.
 
-The output file puts slide text in reading order, each figure as its description, tables as real tables, and equations as live Word equations that a math-aware screen reader (for example NVDA with the MathCAT add-on) can read and step through. Every slide gets a heading, so a listener can move from slide to slide; by default the heading carries the slide's number ("Slide 37: " and its title), so they can talk about the same slide as classmates.
+The output file puts slide text in reading order, each figure as its description, tables as real tables, and equations as live Word equations that a math-aware screen reader (for example NVDA with the MathCAT add-on) can read and step through. Every slide gets a heading, so a listener can move from slide to slide; by default the heading carries the slide's number ("Slide 37: " and its title), so they can talk about the same slide as classmates. Bullets typed as characters in Symbol or Wingdings, which a screen reader can't name, become the character they show (•, ▪, ➢), and one it doesn't know goes on the review list.
 
 **It converts the remediation already in the deck; it does not do the remediation.** Descriptions come from the alt text, what is skipped comes from the decorative flags, and the order comes from the deck's reading order. A deck with no remediation produces a document with `Figure. [No description]` in place of every picture, chart and SmartArt diagram, each flagged in the review list; a description that is a file name or a placeholder ("image.png", "Picture 3") is written as it is and flagged too.
 
@@ -273,7 +300,7 @@ The converter's code is in `word_companion/`, one module per part of the convers
 
 ### Settings
 
-The converter's settings are a course's choices for the companion document. **It reads them from the course's house style:** a copy of the [house-style template](../guide/house-style-template.md) with its entries filled in, saved as `house-style.md` beside the decks or in a folder above them (the converter uses the nearest one), or named with `--house-style`. It prints what it read from each entry. A choice it can't match to the template's options, or one it can't do yet (speaker notes in the companion, for one), keeps the default and is flagged in the review list, so check those by hand. Entries written *default* take the template's default. Without a house style (or with `--house-style none`), it uses the template's defaults.
+The converter's settings are a course's choices for the companion document. **It reads them from the course's house style:** a copy of the [house-style template](../guide/house-style-template.md) with its entries filled in, saved as `house-style.md` beside the decks or in a folder above them (the converter uses the nearest one), or named with `--house-style`. It prints what it read from each entry. A choice it can't match to the template's options, or one it can't do yet (speaker notes in the companion, for one), keeps the default and is flagged in the review list, so check those by hand. Entries written *default* take the template's default, and entries written *not applicable* (with or without a reason) keep the built-in values. Entries under *Course decisions beyond the template*, the course's own choices, aren't read and aren't flagged; an entry the converter doesn't know anywhere else is flagged, since it may be a misspelled heading. Without a house style (or with `--house-style none`), it uses the template's defaults.
 
 The table gives each setting and its default, the template's; the house-style entry that sets it is in brackets. Our course's choices differ in four: its programming language (R), exact large numbers in words, code markers that name R, and a table palette ([house-style-example.md](../guide/house-style-example.md)).
 
@@ -321,13 +348,13 @@ Check each match on the slides before copying. The shipped match is weakest on b
 The [review loop](../ai-assistant/review-loop.md) keeps the conversation about each slide in its speaker notes: an assistant's OPEN items (each with a default) and DONE items, and the instructor's replies beside them. The reply syntax is in that chapter.
 
 - `write` puts a block on every slide from a JSON file of items (tag, text, and for OPEN items the default), replacing any block already there and keeping the instructor's own notes below a `***` line. It stops, writing nothing, if an item names a slide the deck doesn't have.
-- `read` gives each item's decision: no reply takes the default; OK approves; SKIP declines or undoes; an instruction starts with the assistant's name, as in the block's header ("CLAUDE: …"). A reply it can't read, one naming an item the slide doesn't have, or OK and SKIP on the same item, is listed for the assistant to ask about, not guessed at. It also lists requests the instructor wrote outside the blocks.
-- `clear` removes the blocks, the requests and the [a] labels written into object names, before shipping, since screen readers read speaker notes.
+- `read` gives each item's decision, and decides only bare replies: no reply takes the default; OK approves; SKIP (or SKIP #2) declines or undoes; OK or SKIP with no number covers every item on the slide. Any reply with words ("SKIP 1 keep the screenshot", "CLAUDE 2: shorten this") is passed on for the assistant to read, and the default of the item it names is withheld. A reply that names no item, a request the instructor wrote outside the blocks, a number the slide doesn't have, or a "#" with no number holds every item on its slide; OK and SKIP on the same item are listed to ask about. The reply line's placeholders copied as they are aren't read as replies. It ends by naming the slides with replies still to read (with `--json`, each slide's `pending`).
+- `clear` removes the blocks, the requests and the [a] labels written into object names, before shipping, since screen readers read speaker notes. It refuses, writing nothing, while replies are still to read; once they have been carried out, `--handled` clears anyway.
 
 ```
 python3 review_notes.py write deck.pptx items.json      # writes deck_notes.pptx
 python3 review_notes.py read deck_notes.pptx [--json]
-python3 review_notes.py clear deck_notes.pptx            # writes deck_notes_cleared.pptx
+python3 review_notes.py clear deck_notes.pptx [--handled]   # writes deck_notes_cleared.pptx
 ```
 
 `write` and `clear` write a new file, never over an existing one, so the deck with the notes is kept as the record of the review. Deciding what the items say, and carrying out the replies, stay with the assistant.

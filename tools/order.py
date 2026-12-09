@@ -90,7 +90,8 @@ def rows(deck):
 def check(deck):
     '''
     Primary function for check: the slides that break two of stage 4's rules. Reports only; does
-    not change the file. Returns [(slide, problem)], slides counted from 1; hidden slides skipped.
+    not change the file. Returns [(slide, problem)], slides counted from 1; a hidden slide is
+    checked too, since a posted PowerPoint carries it, and its problems marked "(hidden slide)".
       title first     the title is not the first object read (decorative ones left out), or the
                       slide's title sits inside a group;
       left to right   two pictures, groups, tables or charts side by side (tops and heights within
@@ -101,8 +102,7 @@ def check(deck):
     height = prs.slide_height
     found = []
     for n, slide in enumerate(prs.slides, 1):
-        if ooxml.is_hidden(slide):
-            continue
+        start = len(found)
         objs = [el for el in objects(slide) if not _decorative(_cnvpr(el))]
         titles = [el for el in objs if _kind(el) == 'title']
         tree = slide._element.find(P + 'cSld/' + P + 'spTree')
@@ -127,6 +127,8 @@ def check(deck):
                 if side_by_side and ba[0] > bb[0]:        # a is read first but sits to the right
                     found.append((n, f'right before left: {_kind(a)} {_cnvpr(a).get("id")} is read before '
                                      f'{_kind(b)} {_cnvpr(b).get("id")}, to its left'))
+        if ooxml.is_hidden(slide):
+            found[start:] = [(m, f'{p} (hidden slide)') for m, p in found[start:]]
     return found
 
 

@@ -223,7 +223,9 @@ def slide_sections(doc):
     def heading_label(e):
         if e.tag != W_P or not _style(e).lower().startswith(('heading', 'title')): return None
         m = SLIDE_HEADING_RE.match(''.join(x.text or '' for x in e.iter(qn('w:t'))))
-        return (f'slide {m.group(1)}' + (f' to {m.group(2)}' if m.group(2) else '')) if m else None
+        if not m: return None
+        # the heading's numbers are the companion's: name PowerPoint's
+        return ctx.slide_range_label(int(m.group(1)) - 1, int(m.group(2) or m.group(1)) - 1)
     els = list(doc.element.body.iterchildren(W_P, W_TBL))
     by_heading = any(heading_label(e) for e in els)
     where = 'the start'

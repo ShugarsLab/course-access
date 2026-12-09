@@ -166,6 +166,7 @@ def visible_slides(prs):
     '''Step 1: the slides that aren't hidden; the hidden ones go on the review list.'''
     all_slides = list(prs.slides)
     hidden = [i + 1 for i, s in enumerate(all_slides) if ooxml.is_hidden(s)]
+    ctx.numbers[:] = [i + 1 for i, s in enumerate(all_slides) if not ooxml.is_hidden(s)]
     if hidden:
         ctx.review.append(f'hidden slides skipped and not numbered, as in the exported PDF: {", ".join(map(str, hidden))}')
     return [s for s in all_slides if not ooxml.is_hidden(s)]
@@ -200,7 +201,8 @@ class SlideWriter:
             if at is None:
                 ctx.review.append(f'section "{name}" is listed in the agenda, but no agenda slide opens it; add its heading above its first slide')
             else:
-                ctx.review.append(f'slide {at + 1}: section "{name}" has no agenda slide of its own; its heading is placed above this slide (check)')
+                ctx.review.append(f'{ctx.slide_label(at)}: section "{name}" has no agenda slide of '
+                                  'its own; its heading is placed above this slide (check)')
             for r in rest:
                 ctx.review.append(f'section "{r}" is listed in the agenda, but no agenda slide opens it; add its heading above its first slide')
         has_sections = any(k == 'section' for k, _ in self.plan.values())
@@ -225,7 +227,7 @@ class SlideWriter:
         except Exception as e:
             restore(saved)
             self.skip_slide(i, s, e)
-        label_new(saved, f'slide {i + 1}')
+        label_new(saved, ctx.slide_label(i))
 
     def skip_slide(self, i, s, error):
         '''A slide that couldn't be converted, written after the document is restored: its heading
@@ -241,15 +243,17 @@ class SlideWriter:
         ctx.notes.doc.add_heading(slide_heading(n, n, tt), level=self.title_level if self.in_section else 2)
         ctx.notes.doc.add_paragraph(SKIPPED_LINE)
         stats_inc('slides that could not be converted')
-        ctx.review.append(f'slide {n}: could not be converted ({type(error).__name__}: {error}); skipped, and the document '
-                          f'says so in its place; check the slide by hand (details at the end of the report)')
+        ctx.review.append(f'{ctx.slide_label(i)}: could not be converted '
+                          f'({type(error).__name__}: {error}); skipped, and the document says so '
+                          'in its place; check the slide by hand (details at the end of the '
+                          'report)')
         self.failures.append((n, traceback.format_exc()))
 
     def convert_slide(self, i, s):
         '''One slide: a section heading if one starts here, its own heading, its shapes in reading
         order, any narration left over, and the join to the slide before if it is a build.'''
         n = i + 1                               # the slide's page in the exported PDF
-        where = f'slide {n}'
+        where = ctx.slide_label(i)              # PowerPoint's number, for the review list
         ctx.notes.new_slide(where); ctx.notes.slide = s
         if self.early and self.early[0] == i:
             h = clean_title(self.early[1])
@@ -453,6 +457,17 @@ def save(deck, base, out):
             shutil.copyfile(gen, master); print('wrote', master)
     return saved
 
+def slides_said(labels):
+    '''Several slide labels (slide_label()) as one: "slides 1, 2, 8", or, where hidden slides make
+    the numbers differ, "slides 1, 3, 9 (1, 2, 7 in the companion and PDF)".'''
+    ppt, comp = [], []
+    for w in labels:
+        m = re.match(r'slide (\d+(?: to \d+)?)(?: \(slides? (.+) in the companion and PDF\))?$', w)
+        ppt.append(m.group(1) if m else w); comp.append(m.group(2) or m.group(1) if m else w)
+    said = 'slides ' + ', '.join(ppt)
+    return said + (f' ({", ".join(comp)} in the companion and PDF)' if comp != ppt else '')
+
+
 def report(deck, saved, changes, failures=()):
     '''Step 7: the report, printed and saved as <name>_report.txt beside saved, and the change list,
     saved as <name>_changes.csv or as changes. failures: (what was skipped, traceback) pairs,
@@ -479,14 +494,14 @@ def report(deck, saved, changes, failures=()):
         ws = groups[k]
         if not ws: uniq.append(k)
         elif len(ws) == 1: uniq.append(f'{ws[0]}: {k}')
-        else: uniq.append('slides ' + ', '.join(w.split()[-1] for w in ws) + f': {k}')
+        else: uniq.append(f'{slides_said(ws)}: {k}')
     say('review:' if uniq else 'review: nothing flagged')
     for r in uniq: say(f'  - {r}')
     if ctx.notes.changes:
         say(f'numbers, signs, symbols and labels rewritten for listening, or left as possible years ({len(ctx.notes.changes)}; check each):')
         for w, kind, before, after in ctx.notes.changes: say(f'  - {w}, {kind}: {before} -> {after}')
     for what, tb in failures:
-        name = f'slide {what}' if isinstance(what, int) else what
+        name = ctx.slide_label(what - 1) if isinstance(what, int) else what
         lines += ['', f'{name} could not be converted; the details, for fixing the converter:', tb.rstrip()]
     stem = os.path.splitext(saved)[0]
     with open(stem + '_report.txt', 'w', encoding='utf-8') as fh:

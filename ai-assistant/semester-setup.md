@@ -13,13 +13,14 @@ In your first reply, say in a sentence what you're setting up, and ask for what 
 
 ## 2. Draft the house style
 
-Make a copy of the [house-style template](../guide/house-style-template.md), named `house-style.md`, in the course folder, or hand it to the instructor to save there (the Word companion's converter looks for it there). Fill it in from the syllabus and the decks:
+Make a copy of the [house-style template](../guide/house-style-template.md), named `house-style.md`, in the course folder, or hand it to the instructor to save there (the Word companion's converter looks for it there). Keep one copy of each course file, in the course folder; if your tool keeps project files too, point to the folder's copy rather than adding a second. Leave out the template's introduction, whose links work only beside the guide, or make its links full ones (https://github.com/ShugarsLab/course-access/blob/main/guide/...). Fill it in from the syllabus and the decks:
 
-- the course and its students: level, prior knowledge, programming language, and the text-only answer;
+- the course and its students: level, prior knowledge, programming language, the text-only answer, and whether the PowerPoint is posted;
 - every other entry: its default, unless the materials show the course already does something else (a spelling variety, a notation, a palette); write what you saw in the entry's **Evidence** field;
-- the companion entries: their defaults if a student needs a text-only version, otherwise *not applicable*.
+- the companion entries: their defaults if a student needs a text-only version, otherwise *not applicable*;
+- choices the course makes that the template has no entry for: under *Course decisions beyond the template*, each with its evidence.
 
-Check the theme's colors once, with `contrast.py` on one deck, and propose any fix in the theme ([before you start](../guide/slides.md#before-you-start)).
+Check the theme's colors once, with `contrast.py` on one deck, and propose any fix in the theme ([before you start](../guide/slides.md#before-you-start)), with the passing text color for each fill under *Course decisions beyond the template*. For a course whose decks are made in Keynote, the fix is the instructor's, in Keynote's theme; the exported PowerPoint only shows whether it worked.
 
 Then show the instructor a short list: only the entries where you departed from a default or couldn't tell, each with your recommendation. Everything else stays a default. Go through every entry only if they ask.
 
@@ -29,7 +30,7 @@ Beside the house style, write `course-notes.md`: the subject and level; the orde
 
 ## 4. A first deck
 
-Ask which deck to start with, or suggest one with figures and equations. Take it through the [instructions for an AI assistant](assistant-instructions.md), reading `house-style.md` and `course-notes.md` first; the two questions at the hand-back are already answered. When the instructor says they're done, propose changes to the house style from the pattern of their answers, each with the answers it rests on, and update the course record.
+Ask which deck to start with, or suggest one with figures and equations. Take it through the [instructions for an AI assistant](assistant-instructions.md), reading `house-style.md` and `course-notes.md` first; the two questions at the hand-back are already answered. When the instructor says they're done, propose changes to the house style from the pattern of their answers, each with the answers it rests on, and update the course record. For a deck made in Keynote, the changes are made in the exported PowerPoint, so give the instructor a checklist of what to copy back into the Keynote file: each description, by slide and object, and each wording or color change ([after posting](../guide/slides.md#after-posting)).
 
 ## 5. Each week after
 

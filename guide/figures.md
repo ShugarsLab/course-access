@@ -325,7 +325,9 @@ A description written in the voice of a journal article is a different lecture f
 
 - **Keep the small words that paint the picture.** Articles and labels make a description easier to follow by ear, even when they make it longer: "an arrow labeled a runs from x up to m", not "arrow a from x to m"; "box x at the lower left"; "y on the vertical axis"; "black circles show cases where z equals 0". Clarity beats brevity, and two short sentences beat one long one.
 
-**Evidence:** our practice; the small words inferred from edits, then confirmed (the instructor's blind review of drafts).
+- **Describe; don't instruct.** A description says what the figure shows, never what the student should do with it ("look at", "notice", "click"). Words the figure itself shows, such as a task's directions in a screenshot, are quoted when students need them for the task.
+
+**Evidence:** our practice; the small words inferred from edits, then confirmed (the instructor's blind review of drafts); describing rather than instructing from a test run (December 2026).
 
 <a id="f18"></a>
 

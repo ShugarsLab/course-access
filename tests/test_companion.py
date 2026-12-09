@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
 EXAMPLE = os.path.join(os.path.dirname(HERE), 'guide', 'house-style-example.md')
 sys.path.insert(0, HERE)
-from decks import agenda_deck, basics_deck, case_deck, fill_in_deck, math_deck, repeats_deck
+from decks import A, agenda_deck, basics_deck, case_deck, fill_in_deck, math_deck, repeats_deck
 
 def body(path):
     '''The document's paragraphs and tables in order: ('p', style, text) or ('table', rows).'''
@@ -103,7 +103,10 @@ class Basics(unittest.TestCase):
         stem = self.runs['none'][1][:-5]
         self.assertTrue(os.path.isfile(stem + '_report.txt'))
         with open(stem + '_changes.csv', encoding='utf-8') as fh: lines = fh.read().splitlines()
-        self.assertEqual(lines, ['where,kind,before,after', 'slide 6,range,18–44,18 to 44', 'slide 6,number,"36,803",36803'])
+        # slide 4 is hidden: the list names PowerPoint's number, and the companion's beside it
+        where = 'slide 7 (slide 6 in the companion and PDF)'
+        self.assertEqual(lines, ['where,kind,before,after', f'{where},range,18–44,18 to 44',
+                                 f'{where},number,"36,803",36803'])
 
     def test_settings_from_a_script_and_two_conversions(self):
         '''convert() with settings passed in, then again without: the second matches the command line.'''
@@ -520,6 +523,24 @@ def run_settings(deck, out, **settings):
             '    P.convert(sys.argv[2], out=sys.argv[3], settings=P.Settings(**json.loads(sys.argv[4])))\n')
     return run_python(code, deck, out, json.dumps(settings))
 
+class SlideLabels(unittest.TestCase):
+    '''The review list names slides by PowerPoint's numbers, with the companion's where hidden
+    slides make them differ, for one slide and for several.'''
+    def test_labels(self):
+        sys.path.insert(0, TOOLS)
+        from word_companion import context
+        from word_companion.convert import slides_said
+        context.numbers[:] = [1, 3, 9, 10]                 # slides 2 and 4 to 8 hidden
+        try:
+            self.assertEqual(context.slide_label(0), 'slide 1')
+            self.assertEqual(context.slide_label(1), 'slide 3 (slide 2 in the companion and PDF)')
+            self.assertEqual(slides_said([context.slide_label(0), context.slide_label(1),
+                                          context.slide_range_label(2, 3)]),
+                             'slides 1, 3, 9 to 10 (1, 2, 3 to 4 in the companion and PDF)')
+        finally:
+            context.numbers[:] = []
+
+
 class MoreDecks(unittest.TestCase):
     '''Equations in tables and text, agenda slides, a table filled in by a build, and letter case,
     with slide headings on and off.'''
@@ -569,6 +590,30 @@ class MoreDecks(unittest.TestCase):
         d = body(out)
         self.assertEqual([x for x in d if x[0] == 'table' or x[1].startswith('Heading 2')],
                          [('p', 'Heading 2', 'Slides 1 to 2: Results'), ('table', [['Group', 'Mean'], ['Control', '4.2']])])
+
+    def test_symbol_font_characters(self):
+        '''Bullets typed as characters in Symbol or Wingdings (private-use code points) become the
+        character they show; one the converter doesn't know is kept and goes on the review list.'''
+        from pptx import Presentation
+        from pptx.util import Inches
+        from lxml import etree
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[5])
+        s.shapes.title.text = 'Contact'
+        box = s.shapes.add_textbox(Inches(1), Inches(2), Inches(8), Inches(1))
+        p = box.text_frame.paragraphs[0]
+        for text, font in (('Instructor ', None), ('\uf0b7', 'Symbol'), (' Email ', None),
+                           ('\uf0d8', 'Wingdings'), (' Office ', None), ('\uf021', 'Webdings')):
+            r = p.add_run(); r.text = text
+            if font:
+                etree.SubElement(r._r.get_or_add_rPr(), '{%s}sym' % A, typeface=font)
+        deck = self.path('symbols.pptx'); prs.save(deck)
+        out = self.path('symbols.docx')
+        convert_deck(deck, out)
+        texts = [x[2] for x in body(out) if x[0] == 'p']
+        self.assertIn('Instructor • Email ➢ Office \uf021', texts)
+        with open(out[:-5] + '_report.txt', encoding='utf-8') as fh: report = fh.read()
+        self.assertIn('a character typed in a symbol font, U+F021 (Webdings)', report)
 
     def test_letter_case_on_separate_slides(self):
         '''N and n on different slides are each their own symbol: neither is changed.'''
@@ -713,6 +758,21 @@ class HouseStyle(unittest.TestCase):
         self.assertIn('house style: "Large numbers" could not be read ("whatever looks nice"); the built-in value is kept, '
                       'so check the document', st.read_flags)
         self.assertIn('house style: no entry "spelling variety"; the built-in value is used', st.read_flags)
+
+    def test_not_applicable_with_a_reason(self):
+        st = self.read('### Lists and bullets\n- **My choice:** '
+                       'not applicable (no student needs a text-only version yet).\n')
+        self.assertIn('Lists and bullets: not applicable (built-in values kept)', st.read_notes)
+        self.assertFalse([f for f in st.read_flags if 'could not be read' in f])
+
+    def test_course_decisions_and_posting_are_not_flagged(self):
+        st = self.read('### Posting the PowerPoint\n- **My course:** the PDF only\n\n'
+                       '## Course decisions beyond the template\n\n### Slide colors\n'
+                       '- **My choice:** white text on scarlet\n\n'
+                       '## Open questions\n\n### Misspelt entry\n- **My choice:** something\n')
+        unknown = [f for f in st.read_flags if 'not one of the template' in f]
+        flag = 'house style: entry "Misspelt entry" is not one of the template\'s; not read'
+        self.assertEqual(unknown, [flag])
 
     def test_the_house_style_changes_the_document(self):
         '''End to end: the variant's choices reach the companion (figure prefix, numbers, code markers).'''

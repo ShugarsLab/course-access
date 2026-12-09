@@ -8,9 +8,14 @@ Ally flag some large text between the two, so the repository's default is 4.5:1 
 --wcag-large applies WCAG's 3:1 to large text instead, and a failure that passes it is marked.
 Checking by eye means finding every colored box first; this reads the deck instead, and works out
 each run of text's color and what is drawn behind it, as PowerPoint layers them (see check()
-below). Each failing pair of colors is listed once, with the slides it is on. Text over a picture,
-a photo fill or a gradient is listed as "not checked", for checking by eye, and so is text whose
-color can't be worked out, counted by slide. It reports; it changes nothing.
+below). Each failing pair of colors is listed once, with the slides it is on. Where different kinds
+of text share a pair (a title, and a footer the layout draws on every slide), each kind gets a line
+of its own, so one can't hide another; text a layout or master draws is marked as such, and hidden
+slides are checked and marked. Text over a picture is judged by the picture's own pixels behind
+it: it passes if nearly all of them pass, fails if a quarter or more fall short, and otherwise is
+listed as "not checked", with the range, for checking by eye. So is text over a rotated picture, a
+photo fill or a gradient, and text on a fill or in a color that can't be worked out, counted by
+slide. It reports; it changes nothing.
 
 Usage:
     python3 contrast.py deck.pptx [other.pptx ...]     # each failure: slides, ratio, colors, size, text
@@ -38,6 +43,10 @@ R = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}'
 # The ways a shape can be filled, as PowerPoint writes them.
 FILLS = ('solidFill', 'gradFill', 'blipFill', 'pattFill', 'grpFill', 'noFill')
 STANDARD_WIDTH_PT = 960          # a 13.33-inch slide, in points
+# Text over a picture passes if at most PICTURE_PASS of the picture behind it falls short, and fails
+# if at least PICTURE_FAIL does; in between, it is not checked.
+PICTURE_PASS = 0.05
+PICTURE_FAIL = 0.25
 MAP = {'tx1': 'dk1', 'bg1': 'lt1', 'tx2': 'dk2', 'bg2': 'lt2'}
 
 
@@ -91,14 +100,15 @@ def apply_mods(c, el):
 
 
 def color_of(el, scheme, placeholder_color=None):
-    '''A color element's RGB (srgbClr, schemeClr, sysClr, prstClr white or black), or None.'''
+    '''A color element's RGB (srgbClr, schemeClr, sysClr, prstClr white or black), or None, also
+    for a color element with no value (<a:srgbClr/>).'''
     if el is None: return None
     t = el.tag.split('}')[1]
-    if t == 'srgbClr': return apply_mods(rgb(el.get('val')), el)
+    if t == 'srgbClr': return apply_mods(rgb(el.get('val')), el) if el.get('val') else None
     if t == 'schemeClr':
         name = el.get('val')
         if name == 'phClr': return placeholder_color
-        return apply_mods(rgb(scheme[name]), el) if name in scheme else None
+        return apply_mods(rgb(scheme[name]), el) if scheme.get(name) else None
     if t == 'sysClr': return apply_mods(rgb(el.get('lastClr', '000000')), el)
     if t == 'prstClr': return {'white': [1, 1, 1], 'black': [0, 0, 0]}.get(el.get('val'))
     return None
@@ -141,14 +151,121 @@ def picture_fill(blip_fill, part):
     return _picture_fills[key]
 
 
+_picture_images = {}
+
+
+def picture_pixels(pic, pbox, part, tbox):
+    '''The colors of a picture behind a text box, as (r, g, b, alpha) from 0 to 1, read from the
+    image itself with its crop (srcRect) and any flip allowed for, at most 64 by 64 of them; alpha
+    is the pixel's own opacity (1 for an image with none). None for a
+    picture that is rotated, tiled or inset, in a format Pillow can't open (EMF, WMF), or that
+    doesn't overlap the text box. Effects PowerPoint applies when it draws the picture come after
+    (picture_effects()).'''
+    xf = pic.find(P + 'spPr/' + A + 'xfrm')
+    if xf is not None and xf.get('rot', '0') != '0': return None
+    flip_h = xf is not None and xf.get('flipH') in ('1', 'true')
+    flip_v = xf is not None and xf.get('flipV') in ('1', 'true')
+    bf = pic.find(P + 'blipFill')
+    fr = bf.find(A + 'stretch/' + A + 'fillRect') if bf is not None else None
+    if bf is None or bf.find(A + 'tile') is not None or (fr is not None and len(fr.attrib)):
+        return None
+    blip = bf.find(A + 'blip')
+    rid = blip.get(R + 'embed') if blip is not None else None
+    if part is None or not rid: return None
+    key = (id(part), rid)
+    if key not in _picture_images:
+        try:
+            from PIL import Image
+            blob = part.related_part(rid).blob
+            _picture_images[key] = Image.open(io.BytesIO(blob)).convert('RGBA')
+        except Exception:
+            _picture_images[key] = None
+    im = _picture_images[key]
+    if im is None: return None
+    px, py, pw, ph = pbox
+    tx, ty, tw, th = tbox
+    x0, x1, y0, y1 = max(px, tx), min(px + pw, tx + tw), max(py, ty), min(py + ph, ty + th)
+    if x1 <= x0 or y1 <= y0 or pw <= 0 or ph <= 0: return None
+    # where the overlap falls in the picture as drawn (0 to 1), mirrored for a flip
+    a, b = (x0 - px) / pw, (x1 - px) / pw
+    c, d = (y0 - py) / ph, (y1 - py) / ph
+    if flip_h: a, b = 1 - b, 1 - a
+    if flip_v: c, d = 1 - d, 1 - c
+    src = bf.find(A + 'srcRect')
+    cl, ct, cr, cb = (int(src.get(k, '0')) / 100000 if src is not None else 0 for k in 'ltrb')
+    w, h = im.size
+    fx = lambda f: min(max((cl + f * (1 - cl - cr)) * w, 0), w)
+    fy = lambda f: min(max((ct + f * (1 - ct - cb)) * h, 0), h)
+    left, top = int(fx(a)), int(fy(c))
+    region = im.crop((left, top, max(left + 1, round(fx(b))), max(top + 1, round(fy(d)))))
+    region.thumbnail((64, 64))
+    raw = region.tobytes()
+    return [tuple(v / 255 for v in raw[i:i + 4]) for i in range(0, len(raw), 4)]
+
+
+def picture_effects(pic, pixels, under):
+    '''The pixels, as RGB, as PowerPoint draws the picture, so far as its effects can be followed:
+    brightness and contrast (a:lum, or Office 2010's brightnessContrast), then the picture's
+    transparency (alphaModFix) and each pixel's own, blended over the color under the picture
+    (under: the slide's background). None if the picture lets through something whose color isn't
+    known (under is None).'''
+    blip = pic.find(P + 'blipFill/' + A + 'blip')
+    amt = 1.0
+    m = blip.find(A + 'alphaModFix') if blip is not None else None
+    if m is not None: amt = min(int(m.get('amt', '100000')) / 100000, 1.0)
+    if under is None and (amt < 1 or any(c[3] < 1 for c in pixels)): return None
+    rgb = [c[:3] for c in pixels]
+    if blip is None: return rgb
+    bright = contrast = 0.0
+    for e in blip.iter():
+        if isinstance(e.tag, str) and e.tag.split('}')[1] in ('lum', 'brightnessContrast'):
+            bright += int(e.get('bright', '0')) / 100000
+            contrast += int(e.get('contrast', '0')) / 100000
+    if bright or contrast:
+        adj = lambda v: min(max((v - 0.5) * (1 + contrast) + 0.5 + bright, 0), 1)
+        rgb = [tuple(adj(v) for v in c) for c in rgb]
+    if amt < 1 or any(c[3] < 1 for c in pixels):
+        rgb = [blend((c, amt * p[3]), under) for c, p in zip(rgb, pixels)]
+    return rgb
+
+
+FOLLOWED = {'extLst', 'alphaModFix', 'lum', 'grayscl', 'imgProps', 'imgLayer', 'imgEffect', 'ext',
+            'brightnessContrast', 'saturation', 'blip'}
+
+
+def has_effects(pic):
+    '''Whether PowerPoint changes a picture when it draws it in a way picture_effects() doesn't
+    follow: an artistic effect, recoloring, a duotone. (Saturation and grayscale change little of a
+    color's lightness.)'''
+    blip = pic.find(P + 'blipFill/' + A + 'blip')
+    if blip is None: return False
+    return any(isinstance(e.tag, str) and e.tag.split('}')[1] not in FOLLOWED for e in blip.iter())
+
+
+def over_picture(fg, pixels, need):
+    '''What text in color fg reads against the picture pixels behind it: ('pass', ratio) if at most
+    PICTURE_PASS of them fall short of need (ratio: the worst once those are set aside); ('fail',
+    ratio, share) if at least PICTURE_FAIL do (ratio: the tenth percentile, against the picture's
+    worst parts); otherwise ('mixed', low, high), the fifth to ninety-fifth percentiles.'''
+    rs = sorted(ratio(fg, c) for c in pixels)
+    share = sum(r < need for r in rs) / len(rs)
+    at = lambda q: rs[min(int(len(rs) * q), len(rs) - 1)]
+    if share <= PICTURE_PASS: return 'pass', at(PICTURE_PASS)
+    if share >= PICTURE_FAIL: return 'fail', at(0.10), share
+    return 'mixed', at(0.05), at(0.95)
+
+
 def fill_of(sppr, scheme, group_fill=None, part=None):
-    '''('solid', rgb) | ('alpha', (rgb, a)) | ('texture', rgb) | ('none', None) | ('other', kind) | (None, None) if unsaid.'''
+    '''('solid', rgb) | ('alpha', (rgb, a)) | ('texture', rgb) | ('none', None) | ('other', kind) |
+    ('unknown', None) for a fill whose color can't be worked out (an empty <a:solidFill/>) |
+    (None, None) if unsaid.'''
     if sppr is None: return None, None
     for k in FILLS:
         f = sppr.find(A + k)
         if f is None: continue
         if k == 'solidFill':
             c = color_of(f[0] if len(f) else None, scheme)
+            if c is None: return 'unknown', None
             al = f[0].find(A + 'alpha') if len(f) else None
             if c is not None and al is not None and int(al.get('val', '100000')) < 100000:
                 return 'alpha', (c, int(al.get('val')) / 100000)      # see-through: blended with what's under
@@ -170,8 +287,46 @@ def style_fill(sp, scheme):
     '''A fill from the theme, for a shape with none of its own (p:style's fillRef), as ('solid', rgb).'''
     ref = sp.find(P + 'style/' + A + 'fillRef')
     if ref is not None and ref.get('idx') not in (None, '0') and len(ref):
-        return 'solid', color_of(ref[0], scheme)
+        c = color_of(ref[0], scheme)
+        return ('solid', c) if c is not None else ('unknown', None)
     return None, None
+
+
+def shape_fill(el, scheme, gfill, part, slide):
+    '''The fill a shape draws with: its own; for a placeholder on the slide with none of its own,
+    its layout's placeholder's, then its master's (as PowerPoint inherits it); then its theme
+    style's (style_fill()). In the same forms as fill_of().'''
+    f = fill_of(el.find(P + 'spPr'), scheme, gfill, part)
+    on_slide = slide is not None and part is slide.part
+    if f[0] is None and on_slide and el.find('.//' + P + 'ph') is not None:
+        layout, master = slide.slide_layout, slide.slide_layout.slide_master
+        parts = {id(layout._element): layout.part, id(master._element): master.part}
+        for src in placeholder_sources(el, slide):
+            src_part = parts.get(id(src.getroottree().getroot()))
+            f = fill_of(src.find(P + 'spPr'), scheme, part=src_part)
+            if f[0] is not None: return f
+    if f[0] is None: f = style_fill(el, scheme)
+    return f
+
+
+def where_drawn(part, slide):
+    '''Where an element is drawn from: 'slide', or 'layout' or 'master' and its file
+    ('layout slideLayout7.xml').'''
+    if part is None or part is slide.part: return 'slide'
+    name = str(part.partname).split('/')[-1]
+    return ('layout ' if part is slide.slide_layout.part else 'master ') + name
+
+
+ROLES = {'title': 'title', 'ctrTitle': 'title', 'subTitle': 'subtitle', 'body': 'body text',
+         'obj': 'body text', 'ftr': 'footer', 'sldNum': 'slide number', 'dt': 'date'}
+
+
+def role_of(el, cell):
+    '''What a piece of text is, for the report: a placeholder's kind (title, footer ...), a table
+    cell, or text.'''
+    if cell is not None: return 'table cell'
+    ph = el.find('.//' + P + 'ph')
+    return ROLES.get(ph.get('type', 'body'), 'placeholder') if ph is not None else 'text'
 
 
 def blend(top, under):
@@ -190,6 +345,7 @@ def slide_background(slide, scheme):
             kind, c = fill_of(pr, scheme, part=part.part)
             if kind in ('solid', 'texture') and c: return c, None
             if kind == 'other': return None, f'a {c} background'
+            if kind == 'unknown': return None, "a background whose color couldn't be worked out"
         ref = bg.find(P + 'bgRef')
         if ref is not None and len(ref):
             c = color_of(ref[0], scheme)
@@ -203,12 +359,14 @@ def placeholder_sources(sp, slide):
     if ph is None or slide is None: return []
     typ, idx, out = ph.get('type', 'body'), ph.get('idx'), []
     cands = lambda tree: [(c, c.find('.//' + P + 'ph')) for c in tree.iter(P + 'sp') if c.find('.//' + P + 'ph') is not None]
-    lay = cands(slide.slide_layout._element)
-    hit = [c for c, cph in lay if idx and cph.get('idx') == idx] or [c for c, cph in lay if cph.get('type', 'body') == typ]
-    out += hit[:1]
-    # the master has only title, body, date, footer and slide-number placeholders: a subtitle or content
-    # placeholder takes the body's
+    # a title slide's centered title (ctrTitle) takes a layout's or master's title, a subtitle or
+    # content placeholder the body's, when there is no placeholder of its own type
     kind = lambda t: {'ctrTitle': 'title', 'subTitle': 'body', 'obj': 'body'}.get(t, t)
+    lay = cands(slide.slide_layout._element)
+    hit = ([c for c, cph in lay if idx and cph.get('idx') == idx]
+           or [c for c, cph in lay if cph.get('type', 'body') == typ]
+           or [c for c, cph in lay if kind(cph.get('type', 'body')) == kind(typ)])
+    out += hit[:1]
     out += [c for c, cph in cands(slide.slide_layout.slide_master._element)
             if kind(cph.get('type', 'body')) == kind(typ)][:1]
     return out
@@ -447,15 +605,22 @@ def check(path, show_all=False, wcag_large=False):
     wcag_large, large text needs 3:1, as WCAG allows.
 
     What is behind the text is found as PowerPoint draws it:
-      * the text box's own fill, or a table cell's (its own, or what the table's style gives it:
+      * the text box's own fill (for a placeholder with none, its layout's placeholder's, then its
+        master's: shape_fill()), or a table cell's (its own, or what the table's style gives it:
         whole table, banded rows and columns, first and last row and column);
       * a fill taken from the group it sits in (grpFill);
       * otherwise the nearest filled shape underneath it: earlier in the drawing order, on the
         slide or on its layout and master, covering the middle and at least half of the text box
         (for a freeform, inside its outline, not just its box);
       * or else the slide's background (its own, or its layout's or master's).
-    A see-through fill is blended with what is under it. A picture fill close to one color (a paper
-    or linen texture) counts as its average color, and the report says so. Theme colors go through
+    A see-through fill is blended with what is under it; over a picture, what is behind the text
+    lies between the fill laid over black and over white, so text that passes against both passes
+    (marked "at worst"). Text over a picture is measured against the picture's pixels behind the
+    text box (picture_pixels(), over_picture()), with its brightness, contrast and transparency
+    applied (picture_effects()) and a see-through fill blended over them; effects that can't be
+    followed (artistic effects, recoloring) aren't, and the report says so where there are some.
+    A picture fill close to one color (a paper or linen texture) counts as its average color, and
+    the report says so. Theme colors go through
     the slide's own master's theme and color map, with their modifiers. A run with no color of its
     own takes one as PowerPoint does (run_color()). The background is the shape under the middle of
     the text, so text that runs partly over another color is judged by its middle.
@@ -466,9 +631,12 @@ def check(path, show_all=False, wcag_large=False):
     scale = STANDARD_WIDTH_PT / (prs.slide_width / 12700)
     styles = table_styles(prs)
     found = {}                # one entry per color pair (or unchecked fill), with the slides it is on
+                              # and each kind of text with that pair (where it's drawn, role, size)
+    hidden = set()
     unresolved = {}           # slide -> runs whose text color couldn't be worked out
     print(f'===== {path}' + (f'   (font sizes scaled by {scale:.2f} to a 13.33-inch slide)' if abs(scale - 1) > 0.01 else ''))
     for n, slide in enumerate(prs.slides, 1):
+        if slide._element.get('show') in ('0', 'false'): hidden.add(n)
         scheme = theme_colors(slide)
         sbg, sbg_note = slide_background(slide, scheme)
         items = underlay(slide, scheme) + drawn(slide.shapes._spTree, scheme, slide.part)
@@ -476,8 +644,7 @@ def check(path, show_all=False, wcag_large=False):
             # Each piece of text in this element, with the fill directly behind it: the element's
             # own text, or each table cell's.
             bodies = []
-            own = fill_of(el.find(P + 'spPr'), scheme, gfill, epart)
-            if own[0] is None: own = style_fill(el, scheme)
+            own = shape_fill(el, scheme, gfill, epart, slide)
             if el.find(P + 'txBody') is not None:
                 bodies.append((el.find(P + 'txBody'), own, None))
             for tbl in el.iter(A + 'tbl'):
@@ -495,8 +662,10 @@ def check(path, show_all=False, wcag_large=False):
             for body, (kind, fc), cell in bodies:
                 if body is None: continue
                 bg, note, tex = None, None, kind == 'texture'
+                pic, pixels = None, None    # a picture behind the text, and its colors there
                 if kind in ('solid', 'texture'): bg = fc
                 elif kind == 'other': note = f'a {fc} fill'
+                elif kind == 'unknown': note = "a fill whose color couldn't be worked out"
                 else:                    # see-through (or partly): what is drawn underneath, or the slide
                     if b is not None:
                         cx, cy = b[0] + b[2] / 2, b[1] + b[3] / 2
@@ -505,16 +674,27 @@ def check(path, show_all=False, wcag_large=False):
                             if ub is None or not (ub[0] <= cx <= ub[0] + ub[2] and ub[1] <= cy <= ub[1] + ub[3]): continue
                             if covered(b, ub) < 0.5: continue      # a small shape (an icon) the text only runs over
                             if not inside_outline(under, ub, cx, cy): continue   # a freeform's box is not its outline
-                            if under.tag == P + 'pic': note = 'a picture'; break
-                            uk, uc = fill_of(under.find(P + 'spPr'), scheme, ug, upart)
-                            if uk is None: uk, uc = style_fill(under, scheme)
+                            if under.tag == P + 'pic':
+                                note, pic = 'a picture', (under, ub, upart); break
+                            uk, uc = shape_fill(under, scheme, ug, upart, slide)
                             if uk in ('solid', 'texture') and uc: bg, tex = uc, uk == 'texture'; break
                             if uk == 'alpha': bg = blend(uc, sbg or [1, 1, 1]); break
                             if uk == 'other': note = f'a {uc} fill'; break
+                            if uk == 'unknown':
+                                note = "a fill whose color couldn't be worked out"; break
                     if bg is None and note is None:
                         bg, note = sbg, sbg_note
                     if kind == 'alpha' and bg is not None:
                         bg = blend(fc, bg)
+                # a see-through fill over a picture: what's behind the text lies between the fill
+                # laid over black and over white, so text that passes against both passes
+                span = None
+                if kind == 'alpha' and note == 'a picture':
+                    span = (blend(fc, [0, 0, 0]), blend(fc, [1, 1, 1]))
+                if pic is not None and b is not None:
+                    pixels = picture_pixels(pic[0], pic[1], pic[2], b)
+                    if pixels: pixels = picture_effects(pic[0], pixels, sbg)
+                    if pixels and kind == 'alpha': pixels = [blend(fc, c) for c in pixels]
                 for para in body.iter(A + 'p'):
                     for r in para.iter(A + 'r'):
                         text = ''.join(t.text or '' for t in r.iter(A + 't'))
@@ -526,41 +706,113 @@ def check(path, show_all=False, wcag_large=False):
                         eff = sz * scale
                         large = eff >= 18 or (bold and eff >= 14)
                         need = 3.0 if large and wcag_large else 4.5
-                        if note:
-                            key = ('note', note)
-                            msg = f'not checked, text over {note}'
+                        # this run's own reading of what is behind it; the box's stays as it is
+                        run_note, run_bg = note, bg
+                        worst = None
+                        if span is not None:
+                            lo, hi = sorted(lum(c) for c in span)
+                            if not lo <= lum(fg) <= hi:
+                                worst = min(span, key=lambda c: ratio(fg, c))
+                                if ratio(fg, worst) < need: worst = None   # the picture decides
+                        large_note = ''
+                        over = None                     # text over a picture, judged by its pixels
+                        if run_note == 'a picture' and worst is None and pixels:
+                            over = over_picture(fg, pixels, need)
+                            if over[0] == 'mixed':
+                                over, lo, hi = None, over[1], over[2]
+                                run_note = f'a picture ({lo:.1f}:1 to {hi:.1f}:1 behind the text)'
+                                if has_effects(pic[0]):
+                                    run_note = (run_note[:-1] + ', estimated: the picture has '
+                                                'an effect this can\'t follow)')
+                        if run_note and worst is None and over is None:
+                            key = ('note', run_note)
+                            head, need_s, tex_note = f'not checked, text over {run_note}', '', ''
                         else:
-                            cr = ratio(fg, bg)
+                            if worst is not None: run_bg = worst
+                            cr = ratio(fg, run_bg) if over is None else over[1]
                             if cr >= need and not show_all: continue
-                            key = (hexc(fg), hexc(bg), need)
-                            msg = (f'{"FAIL" if cr < need else "ok"} {cr:.2f}:1, text {hexc(fg)} on {hexc(bg)}, '
-                                   f'{round(eff, 1):g} pt{" bold" if bold else ""} (needs {need:g}:1)'
-                                   + (' [large text: passes WCAG\'s 3:1]'
-                                      if large and 3.0 <= cr < need else '')
-                                   + (' [average of a texture fill]' if tex else ''))
-                        e = found.setdefault(key, {'msg': msg, 'slides': [], 'text': text.strip()[:40]})
+                            verdict = 'FAIL' if cr < need else 'ok'
+                            if over is None:
+                                key = (hexc(fg), hexc(run_bg), need)
+                                head = f'{verdict} {cr:.2f}:1, text {hexc(fg)} on {hexc(run_bg)}'
+                            else:
+                                key = (hexc(fg), 'picture', need, round(cr, 1))
+                                head = f'{verdict} {cr:.2f}:1, text {hexc(fg)} over a picture'
+                            need_s = f' (needs {need:g}:1)'
+                            if large and 3.0 <= cr < need:
+                                large_note = ' [large text: passes WCAG\'s 3:1]'
+                            tex_note = ' [average of a texture fill]' if tex else ''
+                            if worst is not None:
+                                tex_note = ' [at worst: a see-through fill over a picture]'
+                            effects = ''
+                            if over is not None and has_effects(pic[0]):
+                                effects = (' (estimated: PowerPoint adds an effect to the picture '
+                                           'that this can\'t follow)')
+                            if over is not None and over[0] == 'fail':
+                                short = f'{over[2]:.0%}'
+                                tex_note = f' [{short} of the picture behind the text falls short]'
+                            elif over is not None:
+                                share = f'{1 - PICTURE_PASS:.0%}'
+                                tex_note = f' [{share} or more of the picture behind it passes]'
+                            if effects: tex_note = tex_note[:-1] + effects + ']'
+                        e = found.setdefault(key, {'head': head, 'need': need_s, 'tex': tex_note,
+                                                   'slides': [], 'kinds': {}})
                         if n not in e['slides']: e['slides'].append(n)
+                        # kinds of text with this pair: where it's drawn, what it is, and (for a
+                        # pair that is measured) whether it counts as large
+                        kind_key = (where_drawn(epart, slide), role_of(el, cell), large_note)
+                        g = e['kinds'].setdefault(kind_key, {'sizes': set(), 'slides': [],
+                                                             'text': text.strip()[:40]})
+                        g['sizes'].add((round(eff, 1), bold))
+                        if n not in g['slides']: g['slides'].append(n)
     fails = 0
+    on = lambda sl: f'slide{"s" if len(sl) > 1 else ""} {slide_ranges(sl, hidden)}'
     for key, e in sorted(found.items(), key=lambda kv: kv[1]['slides'][0]):
-        fails += e['msg'].startswith('FAIL')
-        sl = e['slides']
-        print(f'  slide{"s" if len(sl) > 1 else ""} {slide_ranges(sl)}: {e["msg"]}: {e["text"]!r}')
+        fails += e['head'].startswith('FAIL')
+        kinds = sorted(e['kinds'].items(), key=lambda kv: kv[1]['slides'][0])
+        measured = key[0] != 'note'
+        if len(kinds) == 1:
+            (where, role, large_note), g = kinds[0]
+            size = f', {size_range(g["sizes"])}' if measured else ''
+            drawn_from = ''
+            if where != 'slide': drawn_from = f' [text on the {where}, shown on these slides]'
+            notes = f'{e["need"]}{large_note}{e["tex"]}{drawn_from}'
+            print(f'  {on(e["slides"])}: {e["head"]}{size}{notes}: {g["text"]!r}')
+            continue
+        # different kinds of text with the same pair: one line each, so one can't hide another
+        print(f'  {on(e["slides"])}: {e["head"]}{e["need"]}{e["tex"]}, '
+              f'in {len(kinds)} kinds of text:')
+        for (where, role, large_note), g in kinds:
+            what = f'{role}, {size_range(g["sizes"])}{large_note}' if measured else role
+            shown = f'{what}: {on(g["slides"])}'
+            if where != 'slide': shown = f'{what}, on the {where}, shown on {on(g["slides"])}'
+            print(f'      {shown}: {g["text"]!r}')
     print(f'  {fails} failing color pair{"s" if fails != 1 else ""}' if fails else '  no contrast failures found')
     if unresolved:
         print(f'  not checked: {sum(unresolved.values())} run(s) of text whose color couldn\'t be worked out, on '
-              f'slide{"s" if len(unresolved) > 1 else ""} {slide_ranges(sorted(unresolved))}; check by eye')
+              f'{on(sorted(unresolved))}; check by eye')
     return fails
 
 
-def slide_ranges(nums):
-    '''[8, 9, 10, 11, 73] -> '8-11, 73'.'''
+def size_range(sizes):
+    '''Font sizes as the report gives them: '17.5 pt bold', or a range, '17.5 to 30 pt' ('bold' when
+    every size is).'''
+    pts = sorted({pt for pt, _ in sizes})
+    bold = ' bold' if all(b for _, b in sizes) else ''
+    return (f'{pts[0]:g} pt' if len(pts) == 1 else f'{pts[0]:g} to {pts[-1]:g} pt') + bold
+
+
+def slide_ranges(nums, hidden=()):
+    '''[8, 9, 10, 11, 73] -> '8-11, 73', followed by the hidden ones among them:
+    '8-11, 73 (hidden: 9)'.'''
     out, start = [], None
     for i, v in enumerate(nums):
         if start is None: start = v
         if i + 1 == len(nums) or nums[i + 1] != v + 1:
             out.append(f'{start}' if start == v else f'{start}-{v}')
             start = None
-    return ', '.join(out)
+    hid = [v for v in nums if v in hidden]
+    return ', '.join(out) + (f' (hidden: {slide_ranges(hid)})' if hid else '')
 
 
 def main():

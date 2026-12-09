@@ -24,7 +24,7 @@ OPEN
    If no reply, ASSISTANT will add higher or lower to those cells in the Word companion. The slide is unchanged.
 
 --- your replies below this line (any OPEN or DONE items) ---
-OK / SKIP 2 / SKIP 2: reason / ASSISTANT: instruction
+OK / SKIP # / SKIP #: reason / ASSISTANT: your request
 
 ---
 
@@ -34,10 +34,10 @@ DONE
 4. DECORATIVE: [c], the box behind the bottom line.
 ```
 
-- **OPEN items need the instructor's direction.** Each gives its default on its own line, "If no reply, ASSISTANT will …", with the assistant's name in capitals (CLAUDE, CHATGPT) so the proposal is easy to find. An item with no reply takes its default.
-- **DONE items are already made.** A visible change is shown as before → after, and SKIP undoes it. With nothing open, the block says OPEN: NO ACTION NEEDED; with nothing done, DONE: NO ACTION TAKEN.
+- **OPEN items need the instructor's direction.** Each gives its default on its own line, "If no reply, ASSISTANT will …", with the assistant's name in capitals (CLAUDE, CHATGPT) so the proposal is easy to find. An item with no reply takes its default, so the default is an action, never a question; a question goes in the item. A change to a number, the math, the wording or a figure's look is OPEN even when it looks like a correction, and its default keeps the original; only a yes makes the change. For REVEALS, the default is the description that doesn't give the conclusion away.
+- **DONE items are already made:** changes with a clear right answer, including typos and font changes. A visible change is shown as before → after, and SKIP undoes it. With nothing open, the block says OPEN: NO ACTION NEEDED; with nothing done, DONE: NO ACTION TAKEN.
 - **One reply area, right after the OPEN items, on every slide,** so the open question stays in view while the instructor types in the small notes pane. Replies to DONE items go there too. With nothing open, the reply line follows OPEN: NO ACTION NEEDED. The reply syntax appears only on slides with OPEN items.
-- **Replies:** OK approves; SKIP 2 declines or undoes item 2, and SKIP 2: reason records why; ASSISTANT: followed by an instruction asks for something else (CLAUDE: shorten this). OK or SKIP with no number applies to every item on the slide. Saying "done" in the chat approves everything not answered.
+- **Replies:** in the reply line, # stands for an item's number and "your request" for what the instructor types. OK approves; SKIP 2 (or SKIP #2) declines or undoes item 2; OK or SKIP with no number applies to every item on the slide. Any other reply that names the item is fine too (SKIP 2: not needed; 2: keep the screenshot; CLAUDE 1: shorten this): the assistant reads it and carries it out, or asks, and that item's default waits. A reply that doesn't say which item it means, or a request written elsewhere in the notes, holds that slide's items until the assistant has asked. Saying "done" in the chat approves everything not answered.
 - **Items are numbered across both sections,** OPEN first, so a number points at one item wherever the reply is typed. **Every item has a capitalized tag:** QUESTION, ALTTEXT, REVEALS, NARRATION, CONTENT, CONTRAST, COLOR, TABLE, GROUP, DECORATIVE, ORDER, TITLE, EQUATION, DELETE, WORD. REVEALS marks a description that gives away a conclusion the slide sets up for students to reach ([F4](../guide/figures.md#f4)). NARRATION proposes a short phrase for an arrow that joins two callouts in an argument, with no narration as the default ([F18](../guide/figures.md#f18)).
 - **ALTTEXT items quote the full description,** so it can be reviewed in the notes and recovered if it is cleared by accident.
 - **WORD items say how the slide will come out in the Word companion,** naming the house-style choice already agreed (a label joined to its value, program output as a table), so the instructor doesn't have to remember what is settled. A new kind of handling is an OPEN item.

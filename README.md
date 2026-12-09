@@ -16,13 +16,13 @@ Following the guidance in this repository, the assistant will then make a first 
 
 If you know a student in the course uses a **screen reader**, add to the prompt: "A student in this course uses a screen reader, so please include the text-only Word companion."
 
-**AI assistants:** read [instructions for an AI assistant](ai-assistant/assistant-instructions.md) before you start.
+**AI assistants:** read [instructions for an AI assistant](ai-assistant/assistant-instructions.md) before you start (also at https://shugarslab.github.io/course-access/ai-assistant/assistant-instructions.html, for a tool that can't follow a link from this page).
 
 When working with an AI assistant:
 
 * **Be mindful of privacy.** Use a tool your institution has approved for course materials, and check its privacy and access settings: some tools can read other files on your computer.
 
-* **Expect some permission prompts.** Depending on the tool and its settings, an assistant that works on your files may ask before it goes online (to read this repository) and before it runs commands (small programs that check and edit its copy of your slides). Approving them is expected. The assistant works on copies and never changes your original file.
+* **Expect some permission prompts.** Depending on the tool and its settings, an assistant that works on your files may ask before it goes online (to read this repository) and before it runs commands (small programs that check and edit its copy of your slides). Approving them is expected, and a tool may add a warning to some, such as one about deleting files in the assistant's own working folder. The assistant works on copies and never changes your original file.
 
 ### Setting up for a semester
 
@@ -81,8 +81,8 @@ Whether done with an AI assistant, by scripts, or by hand, our remediation pipel
 | Folder | What | Status |
 |---|---|---|
 | [`guide/`](guide/) | Principles, the pipeline, house style, rules for figures and equations, WCAG coverage, and chapters for slides, the Word companion, R Markdown, and readings; all doable by hand | Draft |
-| [`tools/`](tools/) | Python scripts: the Word companion converter, checks and fixes for decks and PDFs, and R Markdown and readings tools | Working; tested on one course's decks |
-| [`tests/`](tests/) | Tests for the Word companion converter, `pdf_alt.py strip`, `picture_sheet.py`, the decorative-flag check, and the equation, contrast and review-label checks, on small files the tests build themselves | Started |
+| [`tools/`](tools/) | Python scripts: the Word companion converter, checks and fixes for decks and PDFs, and R Markdown and readings tools | Working |
+| [`tests/`](tests/) | Tests for the Word companion converter, `pdf_alt.py strip`, `picture_sheet.py`, the decorative-flag check, the equation, contrast and review-label checks, and the replies in the review notes, on small files the tests build themselves | Started |
 | [`ai-assistant/`](ai-assistant/) | Working with an AI assistant: what to give it, prompts for any AI chat tool, a rubric | Very preliminary: one prompt, tested once |
 | [`students/`](students/) | Guides for students: working in R with a screen reader | Draft |
 | [`testing/`](testing/) | What we found when we tested our materials (the evidence the guide's rules cite), and test kits to run with a screen reader | Two screen readers so far; one kit, partly tested |
