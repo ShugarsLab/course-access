@@ -51,7 +51,7 @@ These entries describe the course rather than record a choice, so each has **My 
 ### Posting the PowerPoint
 - **Question:** besides the accessible PDF, do students get the PowerPoint file itself?
 - **Options:** the PDF only; the PowerPoint too. A deck can differ from the course: say so when you start it.
-- **Where it matters:** a posted PowerPoint is read as it is, so its animations, speaker notes and object names reach students; it is prepared as [Ship](slides.md#ship) step 7 says. With the PDF only, those steps are skipped.
+- **Where it matters:** a posted PowerPoint is read as it is, so its animations, speaker notes and object names reach students; a separate copy to post is prepared as [Ship](slides.md#ship) step 7 says, and the teaching copy keeps its builds. With the PDF only, those steps are skipped.
 - **Default:** the PDF only.
 - **My course:** ______
 

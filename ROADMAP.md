@@ -4,7 +4,7 @@ What we plan to add. Version 1.0 is what we aim to release on January 8, 2027; t
 
 ## 1.0: first formal release (aim: January 8, 2027)
 
-- A Claude plugin and a custom GPT that take an instructor through the stages with the scripts' checks, including a setup prompt that walks through the house style.
+- A Claude plugin that takes an instructor through the stages with the scripts' checks, including a setup prompt that walks through the house style.
 - An extract step: a deck's slide images and its objects and alt text, the input every prompt needs.
 - The scripts tested on decks from more than one course ([tools](tools/README.md)).
 - A demo deck, made for this repository, before and after remediation.
@@ -14,7 +14,7 @@ What we plan to add. Version 1.0 is what we aim to release on January 8, 2027; t
 
 ## After 1.0
 
-- Test results from the plugin and the custom GPT on the same figures, rated blind, and the scripts tested on other instructors' decks.
+- Test results from the plugin on the same figures, rated blind, and the scripts tested on other instructors' decks.
 - One installable command-line tool (`pip install …`), with the tests in `tests/` extended to the demo decks, and a settings file for the habits now built into the scripts (agenda slides, fonts).
 - Equation readings from MathCAT, with ClearSpeak as an option, beside the guide's own reading conventions.
 - A graphics-contrast and color-vision check for figures, as flags for the instructor to judge.
@@ -23,6 +23,7 @@ What we plan to add. Version 1.0 is what we aim to release on January 8, 2027; t
 
 ## Later
 
+- A route for ChatGPT users, once one is tested.
 - Testing with screen-reader users, and piloting with other instructors.
 - Learning a house style from an instructor's own descriptions and from what they decline.
 - Writing alt text back into Google Slides and Keynote files.

@@ -6,10 +6,10 @@ These tools save time on the parts of remediation that are tedious to check manu
 
 ## Install
 
-To run the scripts yourself, or with an AI assistant that works on your computer, you need Python 3.10 or later. In a terminal, from this folder:
+To run the scripts yourself, or with an AI assistant that works on your computer, you need Python 3.9 or later (a Mac's built-in `python3` is 3.9). In a terminal, from this folder:
 
 ```
-pip install -r requirements.txt
+python3 -m pip install -r requirements.txt
 ```
 
 On Windows, Python's command is usually `python` or `py` rather than `python3` (`py -m pip install -r requirements.txt`), wherever this README says `python3`. Keep the scripts together in this folder, since they use each other: run them from here, or as `python3 tools/name.py` from the repository's top folder, and not in Python's isolated mode (`-I`), which stops them finding each other.
@@ -53,6 +53,7 @@ Change a deck or PDF, or write a corrected copy. These scripts take shape ids, c
 | `decorate.py` | [Stage 4](../guide/slides.md#4-reading-order-and-decorative) | Marks shapes decorative without deleting their alt text (PowerPoint's checkbox deletes it) |
 | `title_first.py` | [Stage 4](../guide/slides.md#4-reading-order-and-decorative) | Puts each slide's title first in reading order, cropping the strip of a picture hidden behind the title bar so the title stays visible; leaves a slide it can't keep visible as it is |
 | `review_notes.py` | Reviewing any stage, in the [review loop](../ai-assistant/review-loop.md) | Writes, reads and clears the review blocks in a deck's speaker notes |
+| `post_copy.py` | [Ship](../guide/slides.md#ship) step 7, only when the PowerPoint file itself is posted | Makes a copy to post: removes animations, transitions and comments, dissolves groups of text with no description, gives objects short names, and lists speaker notes |
 | `pdf_alt.py` | [Ship](../guide/slides.md#ship) (`strip`); [readings](../guide/readings.md#4-write-the-descriptions-and-the-language) (`write`) | Removes PowerPoint's " (Grouped Object)" and other shape types from a PDF's alt text, or writes approved alt text into a reading's figures |
 | `rmd_pdf.py` | [R Markdown](../guide/rmarkdown.md#4-remediate-the-knitted-pdf), stage 4 | Corrects an Autotagged R Markdown PDF's tags from a file of approved texts, and checks the result |
 
@@ -91,7 +92,7 @@ The checks change nothing they read; `--csv` writes their findings to a file, re
 
 `cells.py blank`, `group.py` and `decorate.py` edit the deck in place unless given `-o`, never while it is open in PowerPoint and always after saving a dated copy in `_snapshots/` (`guard.py`, which also keeps a small record of its writes in `_working/.a11y_state.json` beside the deck). 
 
-`review_notes.py`, `make_title.py`, `title_first.py`, `pdf_alt.py` and `rmd_pdf.py` write a new file, and stop rather than replace one; `picture_sheet.py` writes a new folder, and stops if it exists. The converter writes `<deck>.docx` beside the deck, but never over one already there, which it treats as the instructor's edited copy ([its section](#word-companion) says more).
+`review_notes.py`, `make_title.py`, `title_first.py`, `post_copy.py`, `pdf_alt.py` and `rmd_pdf.py` write a new file, and stop rather than replace one; `picture_sheet.py` writes a new folder, and stops if it exists. The converter writes `<deck>.docx` beside the deck, but never over one already there, which it treats as the instructor's edited copy ([its section](#word-companion) says more).
 
 <a id="alt-text-audit"></a>
 
@@ -109,6 +110,8 @@ python3 alt_audit.py --csv findings.csv lecture.pptx
 Each item is a lead to check on the slide: a small picture can carry meaning, and a repeated plot may have something new on it. The script can't tell whether a description is accurate or teaches what it should. `--csv` saves the worklist, replacing a file already there.
 
 It also lists any description, on a picture, shape or group, that still starts with a review label (`[a] `), which a screen reader would read aloud as part of the description. The labels belong in object names and the review notes; remove each one it lists. It lists rather than removes them, since a description could start with a bracketed letter on purpose.
+
+It ends with the number of items Check Accessibility should list as missing alt text, and the objects other than pictures behind that number: those directly on a slide with no description and no decorative flag, sorted by what to do. A shape or line with no text is usually decoration to mark (or a pointer to describe); a group of text kept for a build is expected; a group of text with no build is a callout box to ungroup, or a figure whose labels are text, to describe; a group with no text is a figure that needs a description or a decorative flag. Text boxes, tables and pieces inside a group aren't counted, since Check Accessibility doesn't list them. On the decks it was compared with, the number matched Check Accessibility's; charts, diagrams and hidden slides haven't been compared yet.
 
 <a id="covered-cells"></a>
 
@@ -133,9 +136,9 @@ python3 contrast.py --all lecture.pptx
 python3 contrast.py --wcag-large lecture.pptx
 ```
 
-Each failing pair of colors is listed once, with its slides, its ratio, both colors, the text's size and the start of the text; `--all` lists passing pairs too. Where different kinds of text share a pair, such as a deck's titles and a footer its layout draws on every slide, each kind gets a line of its own, so an invisible footer can't hide a failing title. Text a layout or master draws is marked as such, and hidden slides are checked and marked "hidden". A placeholder with no fill of its own takes its layout's or master's, as PowerPoint draws it; a see-through bar over a photo passes when the text would pass whatever the photo shows. Font sizes are scaled to a standard 13.33-inch slide first, since Keynote's larger slides use larger point sizes. Text over a picture is measured against the picture's own pixels behind it: it passes if 95% or more of them pass, fails if a quarter or more fall short (with the ratio against the picture's worst parts, and the share that falls short), and otherwise is listed as "not checked", with the range of ratios. The picture's transparency (its own, and any transparency in the image itself, over the slide's background), brightness and contrast are applied as PowerPoint draws them; other effects (artistic effects, recoloring) can't be followed, and the line says when a picture has one. Text over a rotated picture, a photo fill or a gradient, and text on a fill or in a color that can't be worked out, is listed as "not checked", for checking by eye, so "no contrast failures found" doesn't hide anything.
+Each failing pair of colors is listed once, with its slides, its ratio, both colors, the text's size and the start of the text; `--all` lists passing pairs too. Where different kinds of text share a pair, such as a deck's titles and a footer its layout draws on every slide, each kind gets a line of its own, so an invisible footer can't hide a failing title. Text a layout or master draws is marked as such, and hidden slides are checked and marked "hidden". A placeholder with no fill of its own takes its layout's or master's, as PowerPoint draws it; a see-through bar over a photo passes when the text would pass whatever the photo shows. Text with no fill of its own over a separate see-through shape is measured against that shape laid over whatever is under it, a photo included. An equation's text is checked like any other text. Font sizes are scaled to a standard 13.33-inch slide first, since Keynote's larger slides use larger point sizes. Text over a picture is measured against the picture's own pixels behind it: it passes if 95% or more of them pass, fails if a quarter or more fall short (with the ratio against the picture's worst parts, and the share that falls short), and otherwise is listed as "not checked", with the range of ratios. The picture's transparency (its own, and any transparency in the image itself, over the slide's background), brightness and contrast are applied as PowerPoint draws them; other effects (artistic effects, recoloring) can't be followed, and the line says when a picture has one. Text over a rotated picture, a photo fill or a gradient, and text on a fill or in a color that can't be worked out, is listed as "not checked", for checking by eye, so "no contrast failures found" doesn't hide anything.
 
-Check each finding on the slide: a label running partly over a colored shape is judged by its middle. When the same pair fails on many slides, the color comes from the theme or a reused shape, and can be fixed once there.
+Check each finding on the slide: a label running partly over a colored shape is judged by its middle. It reads colors from the file, so it can't see text that spills past its box onto another color, which PowerPoint's Check Accessibility flags. When the same pair fails on many slides, the color comes from the theme or a reused shape, and can be fixed once there.
 
 ## decorate.py: mark as decorative without deleting the description
 
@@ -343,13 +346,22 @@ python3 reuse.py lecture5.pptx --prior lecture4.pptx          # no untouched cop
 
 Check each match on the slides before copying. The shipped match is weakest on builds (several shipped slides hold the same words) and on slides that are mostly one picture.
 
+## post_copy.py: a copy to post as a PowerPoint file
+
+The finished deck is the teaching copy: it keeps its builds, and callout boxes stay grouped for them, which the PDF reads as text. When students get the PowerPoint file itself, they meet these differently: a build hides content until a click in Slide Show, a group with no description is listed as missing alt text, and a screen reader reads object names aloud. `post_copy.py` writes a separate copy to post. It removes every animation and transition; dissolves each group of text that has no description and isn't decorative, keeping each piece where it appears (as `group.py ungroup` does); names objects by kind, numbered on each slide ("Title", "Text 3", "Picture 1"); and removes comments, in both formats PowerPoint writes. A group with a description, a decorative group and a group with no text are kept, the last listed, since a figure's group needs a description; so is a rotated or flipped group, for PowerPoint to dissolve. It lists each group it dissolves, by slide, so the assistant can check that none was a figure whose description is missing. Speaker notes are listed, since only the instructor knows which are meant for students; `--drop-notes` removes them. Run it on the finished copy, after `review_notes.py clear`, and check the reading order again with `order.py check`.
+
+```
+python3 post_copy.py deck.pptx                  # writes deck_post.pptx
+python3 post_copy.py deck.pptx --drop-notes
+```
+
 ## review_notes.py: the review loop in the speaker notes
 
 The [review loop](../ai-assistant/review-loop.md) keeps the conversation about each slide in its speaker notes: an assistant's OPEN items (each with a default) and DONE items, and the instructor's replies beside them. The reply syntax is in that chapter.
 
-- `write` puts a block on every slide from a JSON file of items (tag, text, and for OPEN items the default), replacing any block already there and keeping the instructor's own notes below a `***` line. It stops, writing nothing, if an item names a slide the deck doesn't have.
-- `read` gives each item's decision, and decides only bare replies: no reply takes the default; OK approves; SKIP (or SKIP #2) declines or undoes; OK or SKIP with no number covers every item on the slide. Any reply with words ("SKIP 1 keep the screenshot", "CLAUDE 2: shorten this") is passed on for the assistant to read, and the default of the item it names is withheld. A reply that names no item, a request the instructor wrote outside the blocks, a number the slide doesn't have, or a "#" with no number holds every item on its slide; OK and SKIP on the same item are listed to ask about. The reply line's placeholders copied as they are aren't read as replies. It ends by naming the slides with replies still to read (with `--json`, each slide's `pending`).
-- `clear` removes the blocks, the requests and the [a] labels written into object names, before shipping, since screen readers read speaker notes. It refuses, writing nothing, while replies are still to read; once they have been carried out, `--handled` clears anyway.
+- `write` puts a block on every slide from a JSON file of items (tag, text, and for OPEN items the default), replacing any block already there and keeping the instructor's own notes below a `***` line. It stops, writing nothing, if an item names a slide the deck doesn't have, or if an OPEN item has no default (naming each one). Each item is written on one line.
+- `read` gives each item's decision, and decides only bare replies: no reply takes the default; OK approves; SKIP (or SKIP #2) declines or undoes; OK or SKIP with no number covers every item on the slide. Any reply with words ("SKIP 1 keep the screenshot", "CODEX 2: shorten this") is passed on for the assistant to read, and the default of the item it names is withheld. Replies are read from under the reply marker, from the marker line after its closing `---`, and from any line typed among the items (a reply to the item above it); the assistant may be named as CLAUDE, CHATGPT, CODEX, GEMINI, COPILOT or ASSISTANT, as well as by the block's own name. Blocks written by earlier versions are read too. A reply that names no item, a request the instructor wrote outside the blocks, a number the slide doesn't have, or a "#" with no number holds every item on its slide; OK and SKIP on the same item are listed to ask about. The reply marker's placeholders copied as they are aren't read as replies. It ends by naming the slides with replies still to read (with `--json`, each slide's `pending`).
+- `clear` removes the blocks and the [a] labels written into object names, before shipping, since screen readers read speaker notes. It leaves the instructor's own notes (below the `***` line) as they are, requests included, and lists the slides that still have a request. It refuses, writing nothing, while replies are still to read; once they have been carried out, `--handled` clears anyway.
 
 ```
 python3 review_notes.py write deck.pptx items.json      # writes deck_notes.pptx
@@ -396,7 +408,7 @@ Each finding is a place to look, not a verdict: a callout placed over a picture 
 - **`mathspeech.py` is narrow.** In the companion, it writes a symbol or two inside a sentence as words (mu, beta sub 1), since Word announces the start of every equation ([E17](../guide/equations.md#e17)). Full equations stay live Word equations, read by the listener's screen reader and math add-on, not by this script; it can also draft a written reading of a full equation for the instructor to review ([E11](../guide/equations.md#e11)). It follows the guide's own reading conventions, not ClearSpeak, and reads S followed by E or D as SE or SD, a statistics habit.
 - **Code needs a code font.** Code set in a proportional font is read as prose, without code markers or straight quotes. The review list flags lines that look like code, but only by common R and Python patterns.
 - **Built around one course.** The heuristics come from one instructor's decks: decks authored in Keynote, exported to .pptx, re-saved in PowerPoint ([before you start](../guide/slides.md#before-you-start)) and remediated in PowerPoint. Decks from other sources may surface cases the scripts don't handle. The review list is there to catch them.
-- **Tested** with Python 3.10.12, python-pptx 1.0.2, python-docx 1.2.0, lxml 6.1.3, pikepdf 10.13.0.post1, and pdfplumber 0.11.10.
+- **Tested** with Python 3.10.12, python-pptx 1.0.2, python-docx 1.2.0, lxml 6.1.3, pikepdf 10.13.0.post1, and pdfplumber 0.11.10; and with Python 3.9.25, the same versions but pikepdf 9.11.0 or 8.15.1 and pdfplumber 0.11.8, which `requirements.txt` picks on Python 3.9.
 
 ## How these were developed
 

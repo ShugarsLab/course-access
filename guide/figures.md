@@ -339,7 +339,7 @@ A description written in the voice of a journal article is a different lecture f
 
 - **Symbols in narration are named exactly as the equation readings name them** ("beta sub 0", not "beta not", if the equations say "beta sub 0"). A listener hears both, and two names for one symbol teach two notations.
 - An arrow carrying narration is a deliberate choice, not a missed decorative flag.
-- In our testing the screen reader did **not** read alt text on arrows in PowerPoint's Slide Show mode, but narration reaches a listener reliably in the Word companion, where it is joined to the sentence it leads into. For a .pptx shared as the accessible document itself, narration would have to be visible slide text.
+- In our testing the screen reader did **not** read alt text on arrows in PowerPoint's Slide Show mode, but narration reaches a listener reliably in the Word companion, where it is joined to the sentence it leads into.
 
 **Evidence:** our practice; arrows not read found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026).
 

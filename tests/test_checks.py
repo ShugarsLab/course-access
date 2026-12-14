@@ -1,6 +1,7 @@
 '''Tests for three of the checks: equations.py's lone symbols (E15), contrast.py (its 4.5:1 default,
-what placeholders inherit, fills with no color, and kinds of text kept apart), and alt_audit.py's
-review labels left in descriptions.
+what placeholders inherit, fills with no color, kinds of text kept apart, see-through shapes over a
+picture, and equations), and alt_audit.py's review labels left in descriptions and the other
+objects Check Accessibility lists as missing alt text.
 
 Run from the repository's top folder: python3 -m unittest discover tests
 They need only the packages in tools/requirements.txt. Set COMPANION_TOOLS to test another copy
@@ -16,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, HERE)
-import alt_audit, contrast, equations
+import alt_audit, contrast, equations, group
 from decks import A, BETA0, describe, hide, inline_math, png
 
 MU = '<m:r><m:t>μ</m:t></m:r>'
@@ -311,6 +312,62 @@ class ContrastOverPictureTest(Decks):
         self.assertIn('not checked, text over a picture (1.0:1 to', out)
 
 
+class SeeThroughShapeTest(Decks):
+    '''Text with no fill of its own over a separate see-through box: the box is laid over what is
+    under it, a picture or the slide, before the text is measured.'''
+    def deck(self, with_picture):
+        '''Black text over a gray box, 90% opaque, over a navy picture or the white slide.'''
+        from PIL import Image
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        if with_picture:
+            Image.new('RGB', (20, 20), 'navy').save(self.path('navy.png'))
+            s.shapes.add_picture(self.path('navy.png'), 0, 0, Inches(10), Inches(5))
+        rect = s.shapes.add_shape(1, Inches(1), Inches(1), Inches(6), Inches(2))   # a rectangle
+        sppr = rect._element.find('{%s}spPr' % P)
+        for f in sppr.findall('{%s}solidFill' % A): sppr.remove(f)
+        geom = sppr.find('{%s}prstGeom' % A)
+        geom.addnext(solid(etree.Element('x'), 'solidFill', '727D85', alpha=90000))
+        box = s.shapes.add_textbox(Inches(1.5), Inches(1.5), Inches(5), Inches(1))
+        r = box.text_frame.paragraphs[0].add_run()
+        r.text = 'Every time I see this string'; r.font.size = Pt(20)
+        r.font.color.rgb = RGBColor(0, 0, 0)
+        prs.save(self.path('see_through_shape.pptx'))
+        return self.path('see_through_shape.pptx')
+
+    def test_over_a_picture_the_picture_shows_through(self):
+        out, fails = printed(contrast.check, self.deck(True))
+        self.assertEqual(fails, 1, out)                    # it passed against the white slide
+        self.assertIn('text 000000 over a picture', out)
+
+    def test_over_the_slide_as_before(self):
+        out, fails = printed(contrast.check, self.deck(False))
+        self.assertEqual(fails, 0, out)                    # black on the box over white: 6:1
+
+
+class EquationContrastTest(Decks):
+    '''An equation's text is measured like any other run.'''
+    def deck(self, color):
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        box = s.shapes.add_textbox(Inches(1), Inches(2), Inches(4), Inches(1))
+        p = box.text_frame.paragraphs[0]
+        p._p.append(inline_math(f'<m:r><a:rPr><a:solidFill><a:srgbClr val="{color}"/></a:solidFill>'
+                                '</a:rPr><m:t>μ=190</m:t></m:r>'))
+        prs.save(self.path('equation.pptx'))
+        return self.path('equation.pptx')
+
+    def test_a_white_equation_on_white_fails(self):
+        out, fails = printed(contrast.check, self.deck('FFFFFF'))
+        self.assertEqual(fails, 1, out)
+        self.assertIn('FAIL 1.00:1, text FFFFFF on FFFFFF', out)
+        self.assertIn("'μ=190'", out)
+
+    def test_a_black_equation_on_white_passes(self):
+        out, fails = printed(contrast.check, self.deck('000000'))
+        self.assertEqual(fails, 0, out)
+
+
 class LabelTest(Decks):
     def test_labels_left_in_descriptions(self):
         img = png(self.path('block.png'))
@@ -328,6 +385,48 @@ class LabelTest(Decks):
         prs.save(self.path('labels.pptx'))
         found = alt_audit.labels_left(self.path('labels.pptx'))
         self.assertEqual([(n, alt[:4]) for n, _, alt in found], [(1, '[a] '), (1, '[b2]')])
+
+
+class UndescribedTest(Decks):
+    '''The objects other than pictures that Check Accessibility lists as missing alt text.'''
+    def deck(self):
+        '''One slide: a box with no text; a callout (a box and its text, grouped) with a build;
+        another without one; a figure (two boxes grouped, no description); a described figure; a
+        decorative box; a text box; a table.'''
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        box = lambda x, y: s.shapes.add_shape(1, Inches(x), Inches(y), Inches(1), Inches(1))
+        def text(x, y):
+            t = s.shapes.add_textbox(Inches(x), Inches(y), Inches(1), Inches(1))
+            t.text_frame.text = 'A callout'
+            return t
+        box(0, 0)
+        built = group.group_in(s, [box(1, 0).shape_id, text(1, 0).shape_id])[0]
+        group.group_in(s, [box(2, 0).shape_id, text(2, 0).shape_id])
+        group.group_in(s, [box(3, 0).shape_id, box(3, 1).shape_id])
+        group.group_in(s, [box(4, 0).shape_id, box(4, 1).shape_id], alt='Two boxes.')
+        group.group_in(s, [box(5, 0).shape_id], decorative=True)
+        text(6, 0)
+        s.shapes.add_table(2, 2, Inches(0), Inches(3), Inches(3), Inches(1))
+        P_ = '{http://schemas.openxmlformats.org/presentationml/2006/main}'
+        s._element.append(parse_xml(
+            f'<p:timing xmlns:p="{P_[1:-1]}"><p:tnLst><p:par><p:cTn id="1"><p:childTnLst>'
+            f'<p:set><p:cBhvr><p:cTn id="2"/><p:tgtEl><p:spTgt spid="{built}"/></p:tgtEl>'
+            '</p:cBhvr></p:set></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>'))
+        prs.save(self.path('undescribed.pptx'))
+        return self.path('undescribed.pptx')
+
+    def test_each_kind_once(self):
+        found = alt_audit.undescribed(self.deck())
+        self.assertEqual(sorted(k for _, _, k, _, _ in found),
+                         ['build', 'callout', 'figure', 'shape'])
+
+    def test_the_count_check_accessibility_should_give(self):
+        deck = self.deck()
+        out, _ = printed(alt_audit.report_undescribed, alt_audit.audit(deck),
+                         alt_audit.undescribed(deck))
+        self.assertIn('Check Accessibility should list 4 as missing alt text', out)
+        self.assertIn('groups of text with no build (1): ungroup a callout box', out)
 
 
 if __name__ == '__main__':

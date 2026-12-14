@@ -29,7 +29,7 @@ Each stage is described further below. For those working by hand, we've included
 - **Put PowerPoint's Accessibility tab on the ribbon.** It gathers most of the tools this chapter uses (Check Accessibility, the Reading Order Pane, Alt Text), and helps however the remediation is done. By default it appears only while one of those panes is open. To keep it on the ribbon, go to PowerPoint's ribbon settings: on a Mac, PowerPoint › Settings (or Preferences) › Ribbon & Toolbar, then check Accessibility in the list of tabs; on Windows, File › Options › Customize Ribbon. Which tools it holds depends on your version of PowerPoint.
 - **Start from a house style,** which records spelling, preferred terms, how symbols are spelled out, and a colorblind-safe palette. The [template](house-style-template.md)'s defaults are a complete starting point; record your own choices as they come up.
 - **Find out whether any student needs a text-only version** of the slides, often an accommodation for a student who uses a screen reader. It decides whether the course posts a [Word companion](word-companion.md).
-- **Check the theme's colors.** Most contrast problems come from a theme or template. Aim for a contrast ratio of at least 4.5:1 between text and its background, at every size. WCAG allows 3:1 for large text (18 pt, or 14 pt bold), but PowerPoint's Check Accessibility and learning-management checkers such as Ally flag some large text between the two, and aiming for 4.5:1 clears many of those flags. Fix the colors in the theme, and in the source file if the deck is authored elsewhere, so the fix is made once rather than slide by slide. For text on a colored fill, change the text color before the fill.
+- **Check the theme's colors.** Most contrast problems come from a theme or template. Aim for a contrast ratio of at least 4.5:1 between text and its background, at every size. WCAG allows 3:1 for large text (18 pt, or 14 pt bold), but PowerPoint's Check Accessibility and learning-management checkers such as Ally flag some large text between the two, and aiming for 4.5:1 clears many of those flags. Fix the colors in the theme, and in the source file if the deck is authored elsewhere, so the fix is made once rather than slide by slide. For light text on a colored fill, try a darker shade of the fill first; under dark text, never darken the fill.
 - **Set up an AI assistant, if you're using one.** See [working with an AI assistant](../ai-assistant/README.md) for details on this process.
 
 ### For each lecture deck
@@ -63,12 +63,12 @@ Note that grouping removes any animation on the pieces. This is one reason to re
 
 **By hand in PowerPoint.**
 
-1. Open the **Reading Order Pane** (Accessibility › Reading Order Pane; without that tab on the ribbon, Review › Check Accessibility opens it), which lists the slide's objects in reading order, each group as one item. The **Selection Pane** (Home › Arrange › Selection Pane) shows what is inside each group.
+1. Open the **Reading Order Pane** (Accessibility › Reading Order, or the arrow beside Review › Check Accessibility › Reading Order Pane), which lists the slide's objects in reading order, each group as one item. The **Selection Pane** (Home › Arrange › Selection Pane) shows what is inside each group.
 2. **Group a figure:** select its pieces, then right-click › Group › Group. Include labels and arrows that point into the figure; leave out sentences and slide-level text. Equations are the exception: leave labels pointing at an equation's terms ungrouped ([E13](equations.md#e13)), and rebuild an equation made of pieces as one live equation ([E14](equations.md#e14)).
-3. **Ungroup a callout box:** right-click › Group › Ungroup. Its background is marked decorative at stage 4.
+3. **Ungroup a callout box:** right-click › Group › Ungroup. Its background is marked decorative at stage 4. If it has a build, keep it grouped: the PDF reads its text as text. Only a posted PowerPoint file needs it ungrouped (`post_copy.py` does this).
 4. **Group every copy of a repeated figure the same way,** even copies that will be decorative, so the decision is made once per figure.
 5. **Split a build that covers content:** duplicate the slide for each step that matters (right-click its thumbnail › Duplicate Slide) and keep only what is visible at that step.
-6. **Make a typed title a real title:** choose a layout with a title (Home › Layout), move the text into the title placeholder, and match the old formatting (`make_title.py` does this, keeping the heading's look).
+6. **Make a typed title a real title:** choose a layout with a title (Home › Layout), move the text into the title placeholder, and match the old formatting (`make_title.py` does this, keeping the heading's look). For a slide with no heading text, propose a short title placed just off the slide, where screen readers find it but no one sees it, as an OPEN item. When the PDF is checked ([Ship](#ship) step 4), make sure it became that slide's heading.
 7. **Dissolve a group that holds a whole slide,** regroup any figure inside it, and check that no piece lost its fill.
 
 **With the scripts.** `group.py` groups a figure's pieces under one description, keeping the drawing order, and dissolves a group, copying its fill down to the pieces that use it (*Editing the file directly*, below). `triage.py` lists the slides to look at: a build whose later steps cover earlier content, loose pictures that may be one figure's pieces, and a missing or grouped title.
@@ -120,11 +120,11 @@ Note that grouping removes any animation on the pieces. This is one reason to re
 
 | Assistant | Instructor |
 |---|---|
-| Proofreads every slide and lists each fix | Skips any fix that isn't wanted |
+| Proofreads every slide and proposes each correction as an OPEN item, defaulting to the original. Straightens curly quotes in code and sets code in a monospace font, listed so any can be skipped | Approves each correction wanted; anything unanswered stays as it was |
 | Measures text contrast on the rendered slides; flags color-only meaning, sight-only wording, bare links, and animated GIFs | Skips any finding; carries visible fixes back to the source file if the deck is authored elsewhere |
 | Transcribes pictures of text and code; proposes real tables with header rows; finds hidden cells | Skips a swap where the picture should stay, saying what its description should cover |
 | Recommends which repeated figures to mark decorative, once per figure | Skips any recommendation |
-| Carries out everything not skipped | Says "done" to approve the rest |
+| Carries out everything not skipped, and each correction as answered | Says "done" to accept the defaults for the rest |
 
 **Editing the file directly.** Header flags set in the .pptx let the table style restyle the flagged cells: the banding can shift, or a dark fill can land under dark text. Set each flagged cell's current fill and text format explicitly, reading them from the table's own style, then render the slide and re-measure contrast.
 
@@ -206,7 +206,7 @@ Repeated **text** is marked decorative here: a title repeated across a build, a 
 
 **Decks made by students** go through this process only to make them accessible, so changes are minimal:
 
-- **No proofreading; the students' wording is kept.** A numerical typo may be corrected; other factual issues are left alone.
+- **No proofreading; the students' wording is kept.** A numerical typo is proposed as an OPEN item; other factual issues are left alone.
 - **Contrast fixes are made, not asked about,** as DONE items listed on the first slide's notes.
 - **The students' speaker notes are cleared** from the working copy; the untouched copy keeps them.
 - **A slide with no title is left untitled.** Check Accessibility lists it, and a Word companion gives it a numbered heading.
@@ -220,12 +220,12 @@ Repeated **text** is marked decorative here: a title repeated across a build, a 
 **By hand.**
 
 1. **Set the document title and language.** The title is under File › Info › Properties (Windows) or File › Properties › Summary (Mac); without it, screen readers announce the file name. Set the language with every slide's text selected: Review › Language.
-2. **Run Check Accessibility** last before exporting (Review › Check Accessibility, or Tools › Check Accessibility in the Mac menu bar; turn off "Show only issues on current slide"). It checks that alt text exists, not that it is any good, and flags some deliberate choices, such as a title kept across a run of slides, and a group kept for an animation, listed as missing alt text (step 7 says why it has none). A reading-order warning can be deliberate too: keep the order if it follows the lesson and the PDF reads it that way. Treat it as a quick check, not a sign-off.
+2. **Run Check Accessibility** last before exporting (Review › Check Accessibility, or Tools › Check Accessibility in the Mac menu bar; turn off "Show only issues on current slide"). It checks that alt text exists, not that it is any good. A contrast flag on text a contrast checker passes can mean text spilling past its colored box (widen the box) or a line or shape drawn across the text (move it clear, or keep it if it is part of the design). It also flags some deliberate choices, such as a title kept across a run of slides, and a group kept for an animation, listed as missing alt text (step 7 says why it has none). A reading-order warning can be deliberate too: keep the order if it follows the lesson and the PDF reads it that way. Treat it as a quick check, not a sign-off.
 3. **Export the PDF from PowerPoint** with the accessibility option: on Windows, File › Save As › PDF › Options › **Document structure tags for accessibility**; on Mac, File › Save As › PDF › **Best for electronic distribution and accessibility**. On a Mac this uploads the deck to a Microsoft service; check that your institution allows it.
 4. **Check the PDF:** page through it first, since text can be clipped in the export when it isn't in PowerPoint; then check that it is tagged, language set, title shown, alt text on every figure, header cells on tables, a heading for each slide (Acrobat's accessibility checker covers these). List each equation's reading and fix any bad one in the equation itself ([E5](equations.md#e5)).
 5. **Remove " (Grouped Object)"** from the PDF's alt text. PowerPoint appends it to every grouped figure's description on each export, and the shape's type (" (Shape)", " (Rectangle)", " (Oval)", " (Straight Connector)") to some described shapes. In Acrobat Pro, edit the figure's alternate text in the tags.
 6. **Never run Acrobat's Autotag on a PowerPoint export:** it discards PowerPoint's tags, including every equation's reading ([E6](equations.md#e6)).
-7. **If the .pptx itself is shared:** remove animations, comments, and speaker notes not meant for students, and give objects short meaningful names, since screen readers read both. With the animations gone, ungroup any callout box kept grouped for its build ([stage 1](#1-structure)) and check the reading order again: PowerPoint's Check Accessibility lists a group with no description as missing alt text. Don't give a group of text boxes a description instead; in the PDF, it would hide the text behind the description.
+7. **If the .pptx itself is shared:** keep the teaching copy, with its animations, and make a separate copy to post. In it, remove animations, comments, and speaker notes not meant for students, and give objects short meaningful names, since screen readers read both. `post_copy.py` does all of this except the notes, which it lists. With the animations gone, ungroup any callout box kept grouped for its build ([stage 1](#1-structure)) and check the reading order again: PowerPoint's Check Accessibility lists a group with no description as missing alt text. Don't give a group of text boxes a description instead; in the PDF, it would hide the text behind the description.
 
 **With the scripts.** `pdf_audit.py` lists the PDF's tags: language, headings, figures, and their alt text; `--check` flags what is mechanically wrong (with `--expect-formulas`, a lost equation), and `--formulas` lists each equation's reading in full. `pdf_alt.py strip` removes " (Grouped Object)" and the other shape types PowerPoint adds.
 

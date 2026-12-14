@@ -10,7 +10,7 @@ the instructor's replies.
 This script has three main functions:
     write   a block on every slide, from a list of items (items.json)
     read    each item and what was decided, from the instructor's replies
-    clear   remove the blocks, the requests and the [a] labels, as before shipping
+    clear   remove the blocks and the [a] labels, as before shipping; list requests left
 
 Usage:
     python3 review_notes.py write deck.pptx items.json [-o out.pptx]
@@ -26,15 +26,25 @@ write takes items.json:
    "slides": {"3": {"open": [{"tag": "COLOR", "text": "the colored cells in [b] ...",
                                "default": "add higher or lower to those cells in the Word companion"}],
                     "done": [{"tag": "ALTTEXT", "text": "[a] The paper's Figure 1 ..."}]}}}
-Slide numbers count from 1. Each main function's rules are in its docstring below.
+Slide numbers count from 1. Every OPEN item needs a "default", the action taken if there is no
+reply; write refuses an items.json without one. Each main function's rules are in its docstring
+below.
 '''
 import argparse, copy, json, os, re, sys
 from lxml import etree
 from pptx import Presentation
 
 HEADER_RE = re.compile(r'^=== A11Y NOTES \((.+?)\) ===\s*$')
-REPLY_LINE = '--- your replies below this line (any OPEN or DONE items) ---'
-REPLY_NONE = '--- your replies below this line ---'
+# The reply marker: the instructor types on the blank line under it, up to the --- line.
+REPLY_LINE = '--- reply below: OK / SKIP # / #: your comment or request ---'
+REPLY_NONE = '--- reply below with any request for this slide ---'
+# The start of every reply marker, this version's and earlier ones'.
+MARKERS = ('--- reply below', '--- your replies below this line')
+LEGEND = 'OPEN: your decision; no reply means the default. DONE: already made; SKIP # undoes it.'
+LEGEND_DONE = 'NO ACTION NEEDED. DONE: already made; SKIP # undoes it.'
+# Names a reply or request may address the assistant by, besides the block's own: the instructor
+# may know the assistant by another name (a block signed CHATGPT, a reply typed to Codex).
+NAMES = ('ASSISTANT', 'CLAUDE', 'CHATGPT', 'CODEX', 'GEMINI', 'COPILOT')
 INSTRUCTOR = '***'
 LABEL_RE = re.compile(r'^\[[a-z]\d*\]\s*')
 # XML namespaces. PresentationML (P): shape names (cNvPr) and the notes master's entry in
@@ -46,6 +56,12 @@ A = 'http://schemas.openxmlformats.org/drawingml/2006/main'
 
 
 # ---------------------------------------------------------------- notes text
+def names_re(who):
+    '''A regular expression for the block's own name or any of NAMES.'''
+    names = sorted({n for n in (who.upper(), *NAMES) if n}, key=len, reverse=True)
+    return '(?:' + '|'.join(re.escape(n) for n in names) + ')'
+
+
 def split_notes(text):
     '''(review block or '', the instructor's text). The block runs from its header to a *** line
     or the end; text before the header, or after ***, is the instructor's.'''
@@ -59,72 +75,109 @@ def split_notes(text):
 
 
 def render(n, spec, cfg):
-    '''The block for slide n.'''
+    '''The block for slide n: a header; the date and a line saying what OPEN and DONE mean; the
+    OPEN items; the reply marker with a blank line under it, then ---; the DONE items. Each item is
+    one line, its default the next, so read() can tell a line the instructor typed among them.'''
     who = cfg.get('assistant', 'ASSISTANT').upper()
     header = f'=== A11Y NOTES ({who.lower()}) ==='
     op, dn = spec.get('open', []), spec.get('done', [])
     first = cfg.get('first') if n == 1 else None
     if not op and not dn and not first:
-        return f'{header}\nNO ACTION NEEDED\n\n{REPLY_NONE}'
-    status = f'{cfg.get("mode", "review")} · {cfg.get("date", "")} · OPEN items need a reply; DONE items are already made, SKIP undoes one'
-    parts = [header + '\n' + status]
+        return f'{header}\nNO ACTION NEEDED\n\n{REPLY_NONE}\n\n---'
+    mode, date = cfg.get('mode', 'review'), cfg.get('date', '')
+    label = 'review' if mode in ('review', 'single-stage review') else mode
+    top = [header, f'{label} · {date}' if date else label, LEGEND if op else LEGEND_DONE]
+    parts = ['\n'.join(top)]
     if first: parts.append(first.strip())
+    one_line = lambda t: re.sub(r'\s*\n\s*', ' ', t.strip())
     k = 0; lines = []
     for it in op:
         k += 1
-        lines.append(f'{k}. {it["tag"].upper()}: {it["text"]}' +
-                     (f'\n   If no reply, {who} will {it["default"]}' if it.get('default') else ''))
+        default = one_line(it.get('default') or '')
+        lines.append(f'{k}. {it["tag"].upper()}: {one_line(it["text"])}' +
+                     (f'\n   If no reply, {who} will {default}' if default else ''))
     done = []
     for it in dn:
         k += 1
-        done.append(f'{k}. {it["tag"].upper()}: {it["text"]}')
-    parts.append('OPEN\n' + '\n\n'.join(lines) if op else 'OPEN: NO ACTION NEEDED')
-    reply = f'OK / SKIP # / SKIP #: reason / {who}: your request'
-    parts.append(REPLY_LINE + '\n' + reply if op else REPLY_LINE)
+        done.append(f'{k}. {it["tag"].upper()}: {one_line(it["text"])}')
+    if op: parts.append('OPEN\n' + '\n\n'.join(lines))
+    parts.append(REPLY_LINE)
     parts.append('---')
     parts.append('DONE\n' + '\n'.join(done) if done else 'DONE: NO ACTION TAKEN')
     return '\n\n'.join(parts)
 
 
-# The reply line as write() puts it under the reply marker, and as earlier versions did; only an
-# exact copy is skipped when reading, so a line filled in where it stands is read as a reply.
+# The reply line earlier versions put under the reply marker (this one has it in the marker); only
+# an exact copy is skipped when reading, so a line filled in where it stands is read as a reply.
 SYNTAX_RE = re.compile(r'^OK / SKIP # / SKIP #: reason / [A-Z]+: your request$'
-                       r'|^OK / SKIP 2 / SKIP 2: reason / [A-Z]+: instruction$')
+                       r'|^OK / SKIP 2 / SKIP 2: reason / [A-Z]+: instruction$'
+                       r'|^OK / SKIP # / #: your comment or request$')
 ITEM_RE = re.compile(r'^(\d+)\.\s+([A-Z]+)[:,]\s*(.*)$')     # "2. ALTTEXT: ...", "1. ALTTEXT, your note: ..."
 DEFAULT_RE = re.compile(r'^\s*If no reply, (\S+) will (.*)$')
 
 
 def parse_block(block, who):
-    '''Items [{n, section, tag, text, default}], reply lines, and the syntax line skipped.'''
+    '''Items [{n, section, tag, text, default}] and the instructor's reply lines. Replies are the
+    lines under the reply marker, up to the --- line; anything typed on the marker line after its
+    closing ---; any other line among the items, which is a reply to the item above it (among()),
+    since render() writes each item on one line and its default on the next; and any line typed
+    below the reply area's closing ---, which is a reply for the whole slide, even on a slide with
+    no items. An exact copy of an earlier version's reply line is skipped. Blocks in earlier
+    versions' format are read too.'''
     items, replies = [], []
-    section, in_reply, cur = None, False, None
+    section, in_reply, cur, below = None, False, None, False
     for raw in block.split('\n')[1:]:
         line = raw.rstrip()
         s = line.strip()
-        if s.startswith('--- your replies below this line'):
-            in_reply = True; continue
+        if s.startswith(MARKERS):
+            in_reply = True
+            if s.startswith(MARKERS[0]):         # text typed after the marker's closing ---
+                end = s.find('---', 3)
+                rest = s[end + 3:].strip() if end >= 0 else ''
+                if rest: replies.append(rest)
+            continue
         if in_reply:
-            if s == '---':
-                in_reply = False; continue
+            if s == '---':                       # below it, a line is for the whole slide
+                in_reply, below, cur = False, True, None; continue
             if s and not SYNTAX_RE.match(s):
                 replies.append(s)
             continue
-        if s in ('OPEN', 'OPEN: NO ACTION NEEDED'): section = 'OPEN'; continue
-        if s in ('DONE', 'DONE: NO ACTION TAKEN'): section = 'DONE'; continue
+        if s in ('OPEN', 'OPEN: NO ACTION NEEDED'): section = 'OPEN'; cur = None; continue
+        if s in ('DONE', 'DONE: NO ACTION TAKEN'): section = 'DONE'; cur = None; continue
         m = ITEM_RE.match(s)
         if m and section:
             cur = {'n': int(m.group(1)), 'section': section, 'tag': m.group(2), 'text': m.group(3), 'default': None}
             items.append(cur); continue
         d = DEFAULT_RE.match(line)
-        if d and cur is not None:
+        if d and cur is not None and cur['default'] is None:
             cur['default'] = d.group(2); continue
-        if cur is not None and s:
-            cur['text'] += ' ' + s
+        if s and (section or below):            # typed among the items by the instructor
+            replies.append(among(s, cur['n'], who) if cur else s)
     return items, replies
 
 
+class Placed(str):
+    '''A reply already placed on one item (its number in item), so decide() doesn't look for item
+    numbers in its words ("leave the pause for 2 seconds" under item 1 is about item 1).'''
+    def __new__(cls, text, item):
+        obj = super().__new__(cls, text); obj.item = item; return obj
+
+
+def among(line, n, who):
+    '''A line the instructor typed under item n, as a reply naming it: OK or SKIP alone becomes
+    "OK n" or "SKIP n"; a line that starts by naming an item ("SKIP 2", "2: keep it", "#2",
+    "CLAUDE 2: ...") stays as it is; anything else becomes "n: line", placed on item n.'''
+    m = BARE_RE.match(line)
+    if m and not re.search(r'\d', m.group(2)): return f'{m.group(1)} {n}'
+    if re.match(rf'^(?:(?:OK|SKIP|{names_re(who)})\b\s*,?\s*(?:items?\s+)?#?\s*\d|#\s*\d'
+                rf'|\d+\s*[:)]|items?\s+\d)', line, re.I):
+        return line
+    return Placed(f'{n}: {line}', n)
+
+
 BARE_RE = re.compile(r'^(OK|SKIP)\s*((?:[#\d\s,]|\band\b)*)\.?$', re.I)
-PLACEHOLDER_RE = re.compile(r'^your request\W*$', re.I)
+PLACEHOLDER_RE = re.compile(r'^(?:#\s*:?\s*)?(?:your (?:comment or )?request'
+                            r'|any request for this slide)\W*$', re.I)
 
 
 NUMBERS = r'#?\s*\d+(?:\s*(?:,|and|&)\s*#?\s*\d+)*'      # 2; #2; 1, 2; 1 and 2
@@ -135,7 +188,7 @@ def targets(reply, who):
     name anywhere in it ("SKIP 1 and 2: keep them", "OK 1, SKIP 2: keep it", "CLAUDE 2: ..."), after
     "#", "item" or "for" ("items 1 and 3", "for 2"), and at its start ("2: ..."). Numbers inside the
     text itself ("change 190.1 to 190") don't count.'''
-    pats = [rf'\b(?:OK|SKIP|{re.escape(who)})\b\s*,?\s*(?:items?\s+)?({NUMBERS})',
+    pats = [rf'\b(?:OK|SKIP|{names_re(who)})\b\s*,?\s*(?:items?\s+)?({NUMBERS})',
             rf'#\s*({NUMBERS})', rf'^({NUMBERS})\s*[:)]',
             rf'\b(?:items?|for|number|no\.)\s+({NUMBERS})']
     return {int(n) for p in pats for m in re.findall(p, reply, re.I) for n in re.findall(r'\d+', m)}
@@ -152,13 +205,15 @@ def decide(items, replies, who, requests_=()):
     whole slide, whose items are then all held. So is a reply naming an item the slide doesn't have,
     a number left as "#", and a request the instructor wrote outside the block (requests_). The
     reply line's request placeholder copied as it is ("CLAUDE: your request") is listed, not read
-    as a request. An item given both OK and SKIP is decided as "conflicting replies: ask".'''
+    as a request. The assistant may be named by the block's name or any of NAMES ("CODEX 1: ..." in
+    a block signed CHATGPT). An item given both OK and SKIP is decided as "conflicting replies:
+    ask".'''
     numbers = {it['n'] for it in items}
     ok, skip, to_read, slide_replies, unread = set(), set(), {}, [], []
     said = {}                                  # item -> the bare reply lines that named it
     hold = False                               # a reply on the slide whose target isn't clear
     for r, outside in [(r, False) for r in replies] + [(q, True) for q in requests_]:
-        body = re.sub(rf'^{re.escape(who)}\s*#?\s*\d*\s*[:,]\s*', '', r, flags=re.I)
+        body = re.sub(rf'^{names_re(who)}\s*#?\s*\d*\s*[:,]\s*', '', r, flags=re.I)
         if PLACEHOLDER_RE.match(body):
             unread.append(f'{r}  (the placeholder, not a request)'); continue
         # several bare replies on one line, each starting with OK or SKIP: "OK 1, SKIP 2"
@@ -178,10 +233,10 @@ def decide(items, replies, who, requests_=()):
                     (ok if m.group(1).upper() == 'OK' else skip).add(n)
                     said.setdefault(n, []).append(x)
             continue
-        named = targets(r, who)
+        named = {r.item} if isinstance(r, Placed) else targets(r, who)
         # an OK or SKIP with no number is for every item ("OK / SKIP 2" left from the reply line)
         unnumbered = re.search(r'\b(?:OK|SKIP)\b(?!\s*,?\s*(?:items?\s+)?#?\s*\d)', r, re.I)
-        if unnumbered and len(numbers) > 1: named = set()
+        if unnumbered and len(numbers) > 1 and not isinstance(r, Placed): named = set()
         if named - numbers:
             missing = ', '.join(map(str, sorted(named - numbers)))
             unread.append(f'{r}  (no item {missing} on this slide)'); hold = True; continue
@@ -216,8 +271,10 @@ def pending(decided, slide_replies, unread):
 
 
 def requests(mine, who):
-    '''The instructor's requests to the assistant outside the blocks ("CLAUDE: read ... first").'''
-    return [m.group(1).strip() for l in mine.split('\n') for m in [re.match(rf'^\s*{re.escape(who)}\s*:\s*(.+)$', l, re.I)] if m]
+    '''The instructor's requests to the assistant outside the blocks ("CLAUDE: read ... first"),
+    under the block's name or any of NAMES.'''
+    pat = rf'^\s*{names_re(who)}\s*:\s*(.+)$'
+    return [m.group(1).strip() for l in mine.split('\n') for m in [re.match(pat, l, re.I)] if m]
 
 
 # ---------------------------------------------------------------- the deck
@@ -283,7 +340,9 @@ def write(deck, items_path, out):
     sits right after the OPEN items. A block already there is replaced. Anything else in the notes
     is the instructor's: it is kept, below a *** line, with its formatting, and never changed.
     Replies in a block being replaced aren't carried over (the input deck keeps them); the slides
-    are named.
+    are named. It refuses, writing nothing, if an OPEN item has no default (the action taken if
+    there is no reply), naming each one, so no item reaches the instructor with nothing to fall
+    back on; a default written into the item's text instead is pointed out.
     '''
     with open(items_path, encoding='utf-8') as fh: cfg = json.load(fh)
     prs = Presentation(deck)
@@ -291,6 +350,17 @@ def write(deck, items_path, out):
         slides = {int(k): v for k, v in cfg.get('slides', {}).items()}
     except ValueError:
         sys.exit(f'{items_path}: slide numbers must be whole numbers: {sorted(cfg["slides"])}')
+    missing = []
+    for k, v in sorted(slides.items()):
+        for j, it in enumerate(v.get('open', []), 1):
+            if not str(it.get('default') or '').strip():
+                moved = re.search(r'if no reply\b.*\bwill\b', str(it.get('text', '')), re.I)
+                missing.append(f'slide {k}, OPEN item {j} ({it.get("tag", "?")})'
+                               + (': its text says "If no reply ... will"; move that into "default"'
+                                  if moved else ''))
+    if missing:
+        sys.exit(f'{items_path}: every OPEN item needs a "default", the action taken if there '
+                 'is no reply; missing for ' + '; '.join(missing) + '. Nothing written')
     outside = sorted(k for k in slides if not 1 <= k <= len(prs.slides))
     if outside:
         sys.exit(f'{items_path}: items for slide(s) {outside}, but the deck has slides 1 to {len(prs.slides)}; '
@@ -348,19 +418,24 @@ def read(deck, as_json=False):
     if not report: print('no review blocks or requests')
     waiting = [r['slide'] for r in report if r['pending']]
     if waiting:
-        print(f'replies to read on slide(s) {", ".join(map(str, waiting))}: read them in the notes '
-              'and carry them out, or ask, before applying any default there')
+        print(f'replies to read on slide(s) {", ".join(map(str, waiting))}: read them in the '
+              'notes and carry them out, or ask. A reply for the slide holds its items: work out '
+              'which item it concerns; items it clearly doesn\'t concern take their defaults; if '
+              'unclear, ask')
 
 
 def clear(deck, out, handled=False):
     '''
-    Primary function for clear: remove every review block, the requests, and the [a] labels written
-    into object names, as before shipping (screen readers read speaker notes), saved to a new file.
-    The instructor's own notes stay, with their formatting. It refuses, writing nothing, while a
-    slide still has a reply to read (read() names them), so a reply isn't lost before it is carried
-    out; once the assistant has carried them out or asked about them, handled clears anyway.
+    Primary function for clear: remove every review block and the [a] labels written into object
+    names, as before shipping (screen readers read speaker notes), saved to a new file. The
+    instructor's own notes (below the *** line, or the whole notes with no block) are never changed,
+    so requests written there stay; the slides that still have one are listed, for the instructor
+    to delete if the PowerPoint file itself is posted. A note that only looks like a request (a
+    "CHATGPT:" line in a lecture about AI) is kept with the rest. It refuses, writing nothing, while
+    a slide still has a reply to read (read() names them), so a reply isn't lost before it is
+    carried out; once the assistant has carried them out or asked about them, handled clears anyway.
     '''
-    prs = Presentation(deck); blocks = reqs = labels = 0
+    prs = Presentation(deck); blocks = labels = 0
     waiting = []
     for n, s in enumerate(prs.slides, 1):
         text = s.notes_slide.notes_text_frame.text if s.has_notes_slide else ''
@@ -372,23 +447,25 @@ def clear(deck, out, handled=False):
         sys.exit(f'replies still to read on slide(s) {", ".join(map(str, waiting))} '
                  '(review_notes.py read); carry them out or ask, then clear with --handled; '
                  'nothing written')
-    for s in prs.slides:
+    left = []                                  # slides with a request still in the notes
+    for n, s in enumerate(prs.slides, 1):
         if s.has_notes_slide:
             tf = s.notes_slide.notes_text_frame
-            block, _ = split_notes(tf.text)
+            block, mine = split_notes(tf.text)
             who = HEADER_RE.match(block.split('\n')[0]).group(1) if block else 'CLAUDE'
-            mine = instructor_paragraphs(tf)
-            kept = [p for p in mine if not re.match(rf'^\s*{re.escape(who)}\s*:', p.text, re.I)]
-            reqs += len(mine) - len(kept)
-            if block or len(kept) != len(mine):
-                set_notes(tf, '', kept)          # the instructor's paragraphs, formatting kept
-                blocks += bool(block)
+            if requests(mine, who): left.append(n)
+            if block:
+                set_notes(tf, '', instructor_paragraphs(tf))   # formatting kept
+                blocks += 1
         for el in s._element.iter('{%s}cNvPr' % P):
             name = el.get('name') or ''
             if LABEL_RE.match(name):
                 el.set('name', LABEL_RE.sub('', name)); labels += 1
     prs.save(out)
-    print(f'wrote {out}: {blocks} review blocks, {reqs} requests, {labels} [a] labels removed')
+    print(f'wrote {out}: {blocks} review blocks, {labels} [a] labels removed')
+    if left:
+        print(f'requests left in the instructor\'s notes on slide(s) {", ".join(map(str, left))}: '
+              'the instructor deletes them if the PowerPoint file itself is posted')
 
 
 def main():
@@ -398,7 +475,7 @@ def main():
     w.add_argument('deck'); w.add_argument('items'); w.add_argument('-o', '--out')
     r = sub.add_parser('read', help='each item and what was decided')
     r.add_argument('deck'); r.add_argument('--json', action='store_true')
-    c = sub.add_parser('clear', help='remove the blocks, requests and [a] labels, as before shipping')
+    c = sub.add_parser('clear', help='remove the blocks and [a] labels, as before shipping')
     c.add_argument('deck'); c.add_argument('-o', '--out')
     c.add_argument('--handled', action='store_true',
                    help='clear although slides have replies to read: they have been carried out')

@@ -13,7 +13,9 @@ and prints a worklist by slide. Every verdict is a lead to check on the slide:
 a small picture can carry meaning, and a long description can still be wrong.
 It also lists any description, on a picture, shape or group, that still starts
 with a review label ("[a] "), which a screen reader would read aloud (see
-labels_left()). It reports; it doesn't change the deck.
+labels_left()), and the other objects Check Accessibility will list as missing
+alt text, sorted by what to do about each, with the number it should list in all
+(see undescribed()). It reports; it doesn't change the deck.
 
 How it decides (see audit() below):
   1. Each picture gets a verdict from its alt text (classify()), unless it is
@@ -29,6 +31,14 @@ How it decides (see audit() below):
      set, or a described group is 'ok'; otherwise a repeat or a possibly
      decorative picture is 'possibly-decorative', and anything else
      'NEEDS-DESCRIPTION'.
+
+The other objects are those directly on a slide, not inside a group, with no
+description and no decorative flag: a shape or line with no text, a group, and a
+chart or diagram. Text boxes, tables, placeholders and pieces inside a group
+aren't listed, since Check Accessibility doesn't list them. Groups are sorted by
+whether they hold text and have a build (see kind_of()). On the decks it was
+compared with, the count matched Check Accessibility's; charts and diagrams, and
+hidden slides, haven't been compared yet.
 
 Usage:
     python3 alt_audit.py deck.pptx [deck2.pptx ...]
@@ -173,6 +183,8 @@ def audit(path):
                 'alt': (alt_of(shape) or '').strip(),
                 'verdict': verdict,
                 'repeat_of': first if first != index else None,
+                # directly on the slide, not inside a group (as Check Accessibility counts)
+                'top': not any(ooxml.local(a) == 'grpSp' for a in shape._element.iterancestors()),
             })
 
     # Second pass, once every repeat has been counted.
@@ -210,6 +222,88 @@ def labels_left(path):
             if LABEL.match(alt):
                 out.append((index, shape.name, alt))
     return out
+
+
+# ---------------------------------------------------------------- other objects
+# What to do about each kind of object undescribed() lists, as the report says it.
+KINDS = {
+    'shape': ('shapes or lines with no text',
+              'mark them decorative, or describe one that points at something'),
+    'build': ('groups of text kept for a build',
+              'expected, since a description would hide the text in the PDF'),
+    'callout': ('groups of text with no build',
+                'ungroup a callout box (stage 1); describe a figure whose labels are text'),
+    'figure': ('groups with no text', 'describe each figure, or mark it decorative'),
+    'chart': ('charts or diagrams', 'describe them'),
+}
+
+
+def has_text(el):
+    '''Whether any text in an object (an equation's included) is more than spaces.'''
+    return any((t.text or '').strip() for t in el.iter() if ooxml.local(t) == 't')
+
+
+def animated(slide_el):
+    '''The ids of the shapes a build (animation) on the slide points at.'''
+    timing = slide_el.find(ooxml.P + 'timing')
+    return ({t.get('spid') for t in timing.iter(ooxml.P + 'spTgt')}
+            if timing is not None else set())
+
+
+def kind_of(el, builds):
+    '''What an undescribed object is, as a key of KINDS: a shape or line with no text, a group
+    (of text with a build, of text without one, or with no text: a figure), or a chart or
+    diagram. None for anything Check Accessibility doesn't list: text, tables, placeholders.'''
+    tag = ooxml.local(el)
+    if tag in ('sp', 'cxnSp'):
+        return None if ooxml.is_placeholder(el) or has_text(el) else 'shape'
+    if tag == 'grpSp':
+        if not has_text(el): return 'figure'
+        return 'build' if ooxml.cnvpr(el).get('id') in builds else 'callout'
+    if tag == 'graphicFrame':
+        data = el.find('.//' + ooxml.A + 'graphicData')
+        return None if data is not None and data.get('uri', '').endswith('/table') else 'chart'
+    return None                                   # pictures are audit()'s
+
+
+def undescribed(path):
+    '''The objects other than pictures that Check Accessibility lists as missing alt text: on
+    each slide, those directly on it with no description and no decorative flag, by kind
+    (kind_of()). [(slide, hidden, kind, shape id, name)]; slides count from 1.'''
+    out = []
+    for n, slide in enumerate(Presentation(path).slides, 1):
+        builds = animated(slide._element)
+        for el in slide.shapes._spTree:
+            el = ooxml.unwrap(el)
+            c = ooxml.cnvpr(el) if el is not None else None
+            if c is None or (c.get('descr') or '').strip() or ooxml.is_decorative(el):
+                continue
+            k = kind_of(el, builds)
+            if k:
+                out.append((n, ooxml.is_hidden(slide), k, c.get('id'), c.get('name') or ''))
+    return out
+
+
+def report_undescribed(records, found):
+    '''Print the other objects by kind and by slide, and the number Check Accessibility should
+    list as missing alt text: these, and the pictures directly on a slide with no description
+    and no decorative flag.'''
+    pictures = sum(1 for r in records if r['verdict'] == 'MISSING' and r['top'])
+    print(f'  -> Check Accessibility should list {len(found) + pictures} as missing alt text '
+          f'({pictures} pictures, {len(found)} other objects)')
+    if not found:
+        return
+    print('\n  OTHER OBJECTS WITH NO DESCRIPTION')
+    for k, (what, todo) in KINDS.items():
+        rows = [f for f in found if f[2] == k]
+        if not rows:
+            continue
+        print(f'    {what} ({len(rows)}): {todo}')
+        by_slide = collections.defaultdict(list)
+        for slide, hidden, _, sid, _ in rows:
+            by_slide[(slide, hidden)].append(sid)
+        for (slide, hidden), ids in sorted(by_slide.items()):
+            print(f"      slide {slide:>3}{' (hidden)' if hidden else ''}  ids {', '.join(ids)}")
 
 
 def report(path, records):
@@ -257,6 +351,7 @@ def main():
         for record in records:
             record['deck'] = os.path.basename(deck)
         report(deck, records)          # print the summary and worklist
+        report_undescribed(records, undescribed(deck))   # the other objects, and the total
         left = labels_left(deck)       # review labels still at the start of a description
         if left:
             print(f'\n  REVIEW LABELS LEFT IN DESCRIPTIONS ({len(left)}): remove each label')

@@ -48,7 +48,7 @@ These are offered as settings, not rules: another course, or another listener, m
 
 | Assistant | Instructor |
 |---|---|
-| Runs the converter; fixes what the review list flags; does by hand what the converter doesn't yet; lists every number it rewrote | Reviews the companion; edits wording |
+| Runs the converter; fixes what the review list flags; does by hand what the converter doesn't yet; keeps the slides' content as it is, listing possible errors by slide rather than correcting them; lists every number it rewrote for listening | Reviews the companion; edits wording |
 | Without the converter, builds the companion from the list in [What goes in the Word companion](#what-goes-in-the-word-companion) and the house style | Checks headings, tables, and equations in Word |
 | Removes comments and tracked changes from the copy that will be posted | Posts it |
 

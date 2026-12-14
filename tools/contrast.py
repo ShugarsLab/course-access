@@ -26,7 +26,7 @@ Font sizes are scaled to a standard 13.33-inch-wide slide for the large-text tes
 Keynote's size draws 36-point text at the size a standard slide draws 18-point). Not checked:
 graphics (WCAG 1.4.11's 3:1 for lines and markers).
 '''
-import argparse, colorsys, io, sys
+import argparse, colorsys, functools, io, sys
 from lxml import etree
 from pptx import Presentation
 
@@ -36,6 +36,9 @@ A = '{http://schemas.openxmlformats.org/drawingml/2006/main}'
 # XML namespace for PresentationML: the slide's shape tree, placeholders, backgrounds, and the
 # master's text styles and color map.
 P = '{http://schemas.openxmlformats.org/presentationml/2006/main}'
+# XML namespace for Office math: an equation's runs (m:r) and text (m:t), each run with a DrawingML
+# rPr for its color and size.
+M = '{http://schemas.openxmlformats.org/officeDocument/2006/math}'
 # XML namespace for relationships: how a picture fill points at its image file.
 R = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}'
 # Note: tags are written as A + 'solidFill', which lxml reads as {namespace}solidFill.
@@ -613,14 +616,16 @@ def check(path, show_all=False, wcag_large=False):
         slide or on its layout and master, covering the middle and at least half of the text box
         (for a freeform, inside its outline, not just its box);
       * or else the slide's background (its own, or its layout's or master's).
-    A see-through fill is blended with what is under it; over a picture, what is behind the text
+    A see-through fill is blended with what is under it, whether it is the text box's own or a
+    shape's underneath (the search goes on below such a shape, to a fill, a picture or the slide,
+    and lays each see-through fill over what it finds); over a picture, what is behind the text
     lies between the fill laid over black and over white, so text that passes against both passes
     (marked "at worst"). Text over a picture is measured against the picture's pixels behind the
     text box (picture_pixels(), over_picture()), with its brightness, contrast and transparency
     applied (picture_effects()) and a see-through fill blended over them; effects that can't be
     followed (artistic effects, recoloring) aren't, and the report says so where there are some.
     A picture fill close to one color (a paper or linen texture) counts as its average color, and
-    the report says so. Theme colors go through
+    the report says so. An equation's text is checked like any other run. Theme colors go through
     the slide's own master's theme and color map, with their modifiers. A run with no color of its
     own takes one as PowerPoint does (run_color()). The background is the shape under the middle of
     the text, so text that runs partly over another color is judged by its middle.
@@ -663,6 +668,7 @@ def check(path, show_all=False, wcag_large=False):
                 if body is None: continue
                 bg, note, tex = None, None, kind == 'texture'
                 pic, pixels = None, None    # a picture behind the text, and its colors there
+                layers = []                 # see-through shapes under the text, top first
                 if kind in ('solid', 'texture'): bg = fc
                 elif kind == 'other': note = f'a {fc} fill'
                 elif kind == 'unknown': note = "a fill whose color couldn't be worked out"
@@ -678,26 +684,30 @@ def check(path, show_all=False, wcag_large=False):
                                 note, pic = 'a picture', (under, ub, upart); break
                             uk, uc = shape_fill(under, scheme, ug, upart, slide)
                             if uk in ('solid', 'texture') and uc: bg, tex = uc, uk == 'texture'; break
-                            if uk == 'alpha': bg = blend(uc, sbg or [1, 1, 1]); break
+                            if uk == 'alpha': layers.append(uc); continue   # look under it too
                             if uk == 'other': note = f'a {uc} fill'; break
                             if uk == 'unknown':
                                 note = "a fill whose color couldn't be worked out"; break
                     if bg is None and note is None:
                         bg, note = sbg, sbg_note
-                    if kind == 'alpha' and bg is not None:
-                        bg = blend(fc, bg)
-                # a see-through fill over a picture: what's behind the text lies between the fill
+                # the see-through fills over what was found, from the bottom up: the shapes
+                # underneath, then the text box's own
+                fills = layers[::-1] + ([fc] if kind == 'alpha' else [])
+                over = lambda c: functools.reduce(lambda acc, f: blend(f, acc), fills, c)
+                if fills and bg is not None:
+                    bg = over(bg)
+                # see-through fills over a picture: what's behind the text lies between the fills
                 # laid over black and over white, so text that passes against both passes
                 span = None
-                if kind == 'alpha' and note == 'a picture':
-                    span = (blend(fc, [0, 0, 0]), blend(fc, [1, 1, 1]))
+                if fills and note == 'a picture':
+                    span = (over([0, 0, 0]), over([1, 1, 1]))
                 if pic is not None and b is not None:
                     pixels = picture_pixels(pic[0], pic[1], pic[2], b)
                     if pixels: pixels = picture_effects(pic[0], pixels, sbg)
-                    if pixels and kind == 'alpha': pixels = [blend(fc, c) for c in pixels]
+                    if pixels and fills: pixels = [over(c) for c in pixels]
                 for para in body.iter(A + 'p'):
-                    for r in para.iter(A + 'r'):
-                        text = ''.join(t.text or '' for t in r.iter(A + 't'))
+                    for r in para.iter(A + 'r', M + 'r'):          # text runs and equation runs
+                        text = ''.join(t.text or '' for t in r.iter(A + 't', M + 't'))
                         if not text.strip(): continue
                         fg = run_color(r, para, body, el, scheme, inherited, cell[0] if cell else None)
                         if fg is None:            # counted, so "no failures" isn't read as "all checked"

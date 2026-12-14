@@ -30,7 +30,7 @@ Beside the house style, write `course-notes.md`: the subject and level; the orde
 
 ## 4. A first deck
 
-Ask which deck to start with, or suggest one with figures and equations. Take it through the [instructions for an AI assistant](assistant-instructions.md), reading `house-style.md` and `course-notes.md` first; the two questions at the hand-back are already answered. When the instructor says they're done, propose changes to the house style from the pattern of their answers, each with the answers it rests on, and update the course record. For a deck made in Keynote, the changes are made in the exported PowerPoint, so give the instructor a checklist of what to copy back into the Keynote file: each description, by slide and object, and each wording or color change ([after posting](../guide/slides.md#after-posting)).
+Ask which deck to start with, or suggest one with figures and equations. Take it through the [instructions for an AI assistant](assistant-instructions.md), reading `house-style.md` and `course-notes.md` first; the question at the hand-back is already answered, and the house style says whether to make a copy to post. When the instructor says they're done, propose changes to the house style from the pattern of their answers, each with the answers it rests on, and update the course record. For a deck made in Keynote, the changes are made in the exported PowerPoint, so give the instructor a checklist of what to copy back into the Keynote file: each description, by slide and object, and each wording or color change ([after posting](../guide/slides.md#after-posting)).
 
 ## 5. Each week after
 

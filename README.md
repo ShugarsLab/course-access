@@ -12,7 +12,7 @@ Attach your slides (a .pptx) or other material to a new chat with an assistant t
 Please help me make this accessible. Use this repository and follow its instructions: https://github.com/ShugarsLab/course-access
 ```
 
-Following the guidance in this repository, the assistant will then make a first pass and hand back a review copy. In the slides' speaker notes, the assistant will detail what it changed (DONE) and what decisions need you (OPEN). Answer the OPEN items (each comes with a recommendation, and saying you're done accepts it). You can adjust or undo any DONE item. When you tell the assistant you're done, it will make the finished copy. You then export a PDF from PowerPoint and send it back, and the assistant checks it before you post it. [More on working with an assistant](ai-assistant/README.md).
+Following the guidance in this repository, the assistant will then make a first pass and hand back a review copy. In the slides' speaker notes, the assistant will detail what it changed (DONE) and what decisions need you (OPEN). The notes name objects by short labels such as [a] and [b], which you can find in the Reading Order Pane (Accessibility › Reading Order, or the arrow beside Review › Check Accessibility › Reading Order Pane). Answer the OPEN items (each comes with a recommendation, and saying you're done accepts it). You can adjust or undo any DONE item. When you tell the assistant you're done, it will make the finished copy. You then export a PDF from PowerPoint and send it back, and the assistant checks it before you post it. [More on working with an assistant](ai-assistant/README.md).
 
 If you know a student in the course uses a **screen reader**, add to the prompt: "A student in this course uses a screen reader, so please include the text-only Word companion."
 
@@ -22,7 +22,9 @@ When working with an AI assistant:
 
 * **Be mindful of privacy.** Use a tool your institution has approved for course materials, and check its privacy and access settings: some tools can read other files on your computer.
 
-* **Expect some permission prompts.** Depending on the tool and its settings, an assistant that works on your files may ask before it goes online (to read this repository) and before it runs commands (small programs that check and edit its copy of your slides). Approving them is expected, and a tool may add a warning to some, such as one about deleting files in the assistant's own working folder. The assistant works on copies and never changes your original file.
+* **Results vary between AI models.** If the assistant's work isn't good enough (descriptions that miss the point, skipped steps, or changes to your content you didn't ask for), start a new chat and choose a more capable model, if your plan offers one.
+
+* **Expect some permission prompts.** Your assistant may ask for internet access, to download this public repository or the packages its checks use, and before running commands on its working copy. If it says it needs internet access and no prompt appears, reply: "Please open the internet approval prompt, then retry after I approve." If it moves your slides into a separate editor to make its changes, say: "Please edit a copy of the attached PowerPoint file directly and return the edited .pptx here." The assistant works on copies and never changes your original file.
 
 ### Setting up for a semester
 
