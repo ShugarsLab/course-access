@@ -210,6 +210,7 @@ def main():
         return
     if a.mode == 'snapshot':
         out = a.out or os.path.splitext(a.first)[0] + '_order.csv'
+        ooxml.check_output(out, [a.first])
         if os.path.exists(out) and not a.force:
             ap.error(f'{out} exists: it may be the "before" snapshot to compare with; '
                      'name another file with -o, or pass --force to replace it')

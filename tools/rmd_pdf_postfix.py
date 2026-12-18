@@ -86,6 +86,10 @@ def merge_jumps(path):
 
 def main():
     '''Primary function: the tag fixes, then the reading-order merges, then save.'''
+    if len(sys.argv) < 4 or {'-h', '--help'} & set(sys.argv[1:]):
+        sys.exit('usage: python3 rmd_pdf_postfix.py in.pdf out.pdf config.json\n'
+                 'Usually run by rmd_pdf.py fix, which runs every pass in order: '
+                 'python3 rmd_pdf.py fix --help')
     src, dst, cfgp = sys.argv[1:4]
     with open(cfgp, encoding='utf-8') as fh: cfg = json.load(fh)
     f = Fixer(src)

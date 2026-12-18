@@ -8,10 +8,10 @@ from . import context as ctx
 from .common import LONE_NUMBER_RE, RELATION_RE, RELATION_START_RE, SKIP_PH, abs_box, beside, clean_math, clean_text, descr, is_decorative, is_mono, local, ph_info, q, stats_inc, unwrap
 from .mathtext import math_text, strip_trailing_colon
 from .document import emit_figure, flush_number, flush_symbol, replay_skipped
-from .text import emit_textbody, flush_label, para_key
+from .text import TILE_RE, emit_textbody, flush_label, para_key, put_tile
 from .tables import emit_grid_table, emit_table, table_data
 from .equation_groups import emit_equation_figure, emit_equation_group, has_omath, is_equation_group, leaf_text, leaves
-from .labels import annotate_table_row, covered_label, is_narration_group, join_label, label_joins, label_text, line_ends, reorder_lead_labels, table_edge_math
+from .labels import annotate_table_row, covered_label, figure_label_math, is_narration_group, join_label, label_joins, label_text, line_ends, reorder_lead_labels, table_edge_math
 
 def new_paras(before):
     '''The Word paragraphs added to the document since `before` (a set of its elements) was taken.'''
@@ -115,6 +115,22 @@ def walk_text(el, where, info, container):
     if math_els and not text_only and table_edge_math(el, math_els): return
     if ctx.notes.pending_symbol is None and covered_label(el, paras, math_els, text_only):
         stats_inc('labels left to the figure description'); return
+    fig_math = None
+    if ctx.notes.pending_symbol is None:
+        fig_math = figure_label_math(el, paras, math_els, text_only)
+    if fig_math:
+        words, said = fig_math
+        flush_label()
+        if said:
+            ctx.review.append(f'{where}: the label "{words}" on a figure is left out; its '
+                              'description already says it')
+            stats_inc('labels left to the figure description'); return
+        p = ctx.notes.para(None, para_key(paras[0]))
+        if p is not None: p.add_run(words)
+        ctx.review.append(f'{where}: the label "{words}" on a figure is written as words; '
+                          'consider putting it in the figure\'s description, or grouping it with the '
+                          'figure')
+        stats_inc('figure labels as words'); return
     m = LONE_NUMBER_RE.match(text_only) if not math_els and len(paras) == 1 else None
     if m and ctx.notes.pending_symbol is None:
         # A box holding only a number (a step in a designed list): the next paragraph
@@ -122,8 +138,26 @@ def walk_text(el, where, info, container):
         flush_label()                       # a held label before it was an item of its own
         if ctx.notes.pending_number is not None: flush_number()
         ctx.notes.pending_number = int(m.group(1)); return
-    lab = (label_text(el, paras, math_els, text_only, info) if ctx.S.JOIN_LABELS and container.tag == q('p', 'spTree')
-           and id(el) not in ctx.notes.lead_labels and ctx.notes.pending_symbol is None and not ctx.notes.prefix else None)
+    may_label = (ctx.S.JOIN_LABELS and id(el) not in ctx.notes.lead_labels
+                 and ctx.notes.pending_symbol is None and not ctx.notes.prefix)
+    held = ctx.notes.pending_label
+    tile = (held is not None and ctx.notes.label_tile is None
+            and TILE_RE.fullmatch(label_text_of(held[0])))
+    top = container.tag == q('p', 'spTree')
+    # Inside a group, only a letter tile and the word it starts are labels (G, then Generative).
+    letters = tile.group(0) if tile else ''
+    starts = bool(tile) and text_only[:len(letters)].upper() == letters != text_only.upper()
+    if may_label and (top or TILE_RE.fullmatch(text_only) or starts):
+        lab = label_text(el, paras, math_els, text_only, info, quiet=not top)
+    else:
+        lab = None
+    # A letter tile beside the word it starts (G beside Generative): the two make one label.
+    tile_word = (lab is not None and starts
+                 and label_joins(held[1], el, paras, el.find(q('p', 'txBody'))))
+    if lab is not None and tile_word:
+        ctx.notes.label_tile = letters; ctx.notes.pending_label = (el, abs_box(el), info)
+        ctx.notes.changes.append((where, 'letter tile joined', letters, f'{letters}, {lab}'))
+        stats_inc('letter tiles joined to their words'); return
     if lab is not None:
         flush_label(); ctx.notes.pending_label = (el, abs_box(el), info); return
     if ctx.notes.pending_label is not None:
@@ -158,6 +192,10 @@ def walk_text(el, where, info, container):
             flush_symbol()
     emit_textbody(el, placeholder_body=bool(info and info[0] in ('body', 'obj')))
 
+def label_text_of(el):
+    '''A held label's text, as typed.'''
+    return ''.join(x.text or '' for x in el.iter(q('a', 't'))).strip()
+
 def join_held_label(lab_el, lab_info, el, info, where):
     '''The held label and the text it names written together: the value's first paragraph moves
     into the label's, "H1. More frequent ...".'''
@@ -165,6 +203,7 @@ def join_held_label(lab_el, lab_info, el, info, where):
     n0 = set(ctx.notes.doc.element.body)
     emit_textbody(lab_el, placeholder_body=bool(lab_info and lab_info[0] in ('body', 'obj')))
     lp = new_paras(n0)
+    put_tile(lp[0] if lp else None)
     n1 = set(ctx.notes.doc.element.body)
     emit_textbody(el, placeholder_body=bool(info and info[0] in ('body', 'obj')))
     vp = new_paras(n1)

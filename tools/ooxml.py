@@ -19,7 +19,13 @@ unless they say otherwise:
     own_box(el)               a shape's box from its own transform, in its parent's coordinates
     to_slide(el, box)         that box placed on the slide, through the groups around the shape
     is_opaque(el)             whether a shape hides what is drawn under it
+
+Two functions for any script that writes a file beside the decks it reads:
+
+    same_file(a, b)           whether two paths name one file
+    check_output(out, ins)    stop before writing out over one of the files read
 '''
+import os, sys
 
 # XML namespaces. PresentationML (p): the slide's shape tree, shape names and ids (cNvPr), groups,
 # placeholders, hidden slides. DrawingML (a): positions and sizes (xfrm), fills, text. Markup
@@ -198,3 +204,19 @@ def is_opaque(el):
             return _opacity(child) >= OPAQUE
     ref = el.find(P + 'style/' + A + 'fillRef')
     return ref is not None and ref.get('idx', '0') != '0'
+
+
+def same_file(a, b):
+    '''Whether two paths name one file: the same real path (a link or alias counts), or, for files
+    that exist, the same file on disk (a hard link counts).'''
+    if os.path.realpath(a) == os.path.realpath(b):
+        return True
+    return os.path.exists(a) and os.path.exists(b) and os.path.samefile(a, b)
+
+
+def check_output(out, inputs):
+    '''Stop the script, before anything is written, if out names one of the files it reads.'''
+    for path in inputs:
+        if same_file(out, path):
+            sys.exit(f'{out} is {path}, which this script reads; choose another name for the '
+                     'output')

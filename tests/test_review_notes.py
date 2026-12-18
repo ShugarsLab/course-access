@@ -3,7 +3,9 @@ instructor's replies (only bare OK and SKIP; a reply with words is passed on and
 withheld; a reply with no clear target holds the slide), replies typed among the items, the names
 the assistant may be addressed by, blocks in the earlier format, write's refusal of an OPEN item
 with no default, lines typed below the reply area, and clear's refusal while replies wait and its
-keeping the instructor's own notes.
+keeping the instructor's own notes; what OK approves when an item gives a proposal; and, with
+the copy sent, edits typed inside items, missing blocks, moved and deleted slides, a save with no
+edits, and a second hand-back.
 
 Run from the repository's top folder: python3 -m unittest discover tests
 They need only the packages in tools/requirements.txt. Set COMPANION_TOOLS to test another copy
@@ -364,6 +366,171 @@ class DeckTest(unittest.TestCase):
         out = os.path.join(self.tmp.name, 'cleared.pptx')
         self.run_quiet(review_notes.clear, self.notes, out)
         self.assertTrue(os.path.exists(out))
+
+
+CORRECTION = {'tag': 'TYPO', 'text': 'the bullet says 50; the table says 51. Change 50 to 51?',
+              'proposed': 'change 50 to 51', 'default': 'keep 50'}
+
+
+class ProposalTest(unittest.TestCase):
+    '''An item whose default keeps the original says what OK does.'''
+    def setUp(self):
+        self.block = review_notes.render(2, {'open': [CORRECTION]}, CFG)
+
+    def test_the_block_says_what_ok_does(self):
+        self.assertIn('   If OK, CLAUDE will change 50 to 51\n   If no reply, CLAUDE will keep 50',
+                      self.block)
+        items, replies = review_notes.parse_block(self.block, 'CLAUDE')
+        self.assertEqual((items[0]['proposed'], items[0]['default'], replies),
+                         ('change 50 to 51', 'keep 50', []))
+
+    def test_ok_approves_the_proposal_and_silence_keeps_the_original(self):
+        items, _ = review_notes.parse_block(self.block, 'CLAUDE')
+        decide = lambda replies: review_notes.decide(items, replies, 'CLAUDE')[0][0]['decision']
+        self.assertEqual(decide(['OK 1']), 'approved: change 50 to 51')
+        self.assertEqual(decide(['SKIP 1']), 'declined')
+        self.assertEqual(decide([]), 'no reply, the default: keep 50')
+
+    def test_without_a_proposal_ok_approves_the_default(self):
+        self.assertEqual(decisions(['OK 1'])[0][1],
+                         'approved: replace the screenshot with its text')
+
+
+class SentCopyTest(unittest.TestCase):
+    '''read, clear and write with --sent: the returned blocks compared with the blocks sent.'''
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        prs = Presentation()
+        for title in ('Welcome', 'Survey lab', 'Results'):
+            prs.slides.add_slide(prs.slide_layouts[5]).shapes.title.text = title
+        deck = self.path('deck.pptx')
+        prs.save(deck)
+        items = self.path('items.json')
+        slides = {'2': {'open': [CORRECTION], 'done': SPEC['done']},
+                  '3': {'done': [{'tag': 'ALTTEXT', 'text': '[a] A parrot on a branch.'}]}}
+        with open(items, 'w') as fh: json.dump(dict(CFG, slides=slides), fh)
+        self.sent = self.path('sent.pptx')
+        with contextlib.redirect_stdout(io.StringIO()):
+            review_notes.write(deck, items, self.sent)
+        self.back = self.path('back.pptx')
+        Presentation(self.sent).save(self.back)          # saved again, with no edits
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def path(self, name):
+        return os.path.join(self.tmp.name, name)
+
+    def edit(self, slide, old, new):
+        '''Replace old with new in a slide's notes (counted from 1), as the instructor would.'''
+        prs = Presentation(self.back)
+        tf = prs.slides[slide - 1].notes_slide.notes_text_frame
+        self.assertIn(old, tf.text)
+        tf.text = tf.text.replace(old, new, 1)
+        prs.save(self.back)
+
+    def report(self, sent=True):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            review_notes.read(self.back, True, self.sent if sent else None)
+        data = json.loads(out.getvalue())
+        slides = data['slides'] if sent else data
+        gone = data.get('deleted_from_copy_sent') if sent else None
+        return {r['slide']: r for r in slides}, gone
+
+    def decision(self, slide, n, sent=True):
+        r = self.report(sent)[0][slide]
+        return next(it['decision'] for it in r['items'] if it['n'] == n)
+
+    def test_a_save_with_no_edits_changes_nothing(self):
+        slides, gone = self.report()
+        self.assertEqual(gone, [])
+        self.assertFalse(any(r['pending'] for r in slides.values()))
+        self.assertEqual(self.decision(2, 1), 'no reply, the default: keep 50')
+        self.assertEqual(self.decision(3, 1), 'kept')
+
+    def test_skip_typed_at_the_end_of_the_item(self):
+        self.edit(2, 'Change 50 to 51?', 'Change 50 to 51? SKIP 1')
+        self.assertEqual(self.decision(2, 1), 'declined')
+        self.assertEqual(self.decision(2, 1, sent=False), 'no reply, the default: keep 50')
+
+    def test_reply_typed_on_the_if_no_reply_line(self):
+        self.edit(2, 'will keep 50', 'will keep 50. Please change it to 51 on every slide')
+        d = self.decision(2, 1)
+        self.assertTrue(d.startswith('reply to read: 1: its "If no reply" line had text typed'), d)
+        self.assertIn('"keep 50. Please change it to 51 on every slide"', d)
+        with self.assertRaises(SystemExit):
+            review_notes.clear(self.back, self.path('cleared.pptx'), False, self.sent)
+        self.assertFalse(os.path.exists(self.path('cleared.pptx')))
+
+    def test_unfinished_or_numeric_replies_on_a_line_hold_the_item(self):
+        for typed, shows in ((' OK #', 'keep 50 OK #'), (' SKIP #', 'keep 50 SKIP #'),
+                             ('.1', 'keep 50.1'), (' -2', 'keep 50 -2')):
+            with self.subTest(typed=typed):
+                Presentation(self.sent).save(self.back)
+                self.edit(2, 'will keep 50', 'will keep 50' + typed)
+                d = self.decision(2, 1)
+                self.assertTrue(d.startswith('reply to read'), d)
+                self.assertIn(f'now reads: "{shows}"', d)
+                with self.assertRaises(SystemExit):
+                    review_notes.clear(self.back, self.path('cleared.pptx'), False, self.sent)
+
+    def test_a_reply_typed_on_a_line_is_not_part_of_the_action(self):
+        self.edit(2, 'will change 50 to 51', 'will change 50 to 51 OK')
+        self.assertEqual(self.decision(2, 1), 'approved: change 50 to 51')
+
+    def test_an_edited_done_description_is_a_reply(self):
+        self.edit(3, 'A parrot on a branch.', 'A green parrot on a branch, facing left.')
+        d = self.decision(3, 1)
+        self.assertIn('was edited in the notes and now reads', d)
+        self.assertIn('A green parrot', d)
+        self.assertEqual(self.decision(3, 1, sent=False), 'kept')
+
+    def test_a_missing_block_is_listed(self):
+        prs = Presentation(self.back)
+        prs.slides[2].notes_slide.notes_text_frame.text = ''
+        prs.save(self.back)
+        for sent in (True, False):
+            with self.subTest(sent=sent):
+                r = self.report(sent)[0][3]
+                self.assertTrue(r['pending'])
+                self.assertIn('review block', r['unread'][0])
+        with self.assertRaises(SystemExit):
+            review_notes.clear(self.back, self.path('cleared.pptx'), False, self.sent)
+
+    def test_moved_slides_keep_their_answers(self):
+        self.edit(2, review_notes.REPLY_LINE, review_notes.REPLY_LINE + '\nOK 1')
+        prs = Presentation(self.back)
+        ids = prs.slides._sldIdLst
+        ids.insert(0, ids[1])                            # Survey lab moved to the front
+        prs.save(self.back)
+        slides, _ = self.report()
+        self.assertEqual(slides[1]['slide_in_copy_sent'], 2)
+        self.assertEqual(self.decision(1, 1), 'approved: change 50 to 51')
+        self.assertFalse(any(r['pending'] for r in slides.values()))
+
+    def test_a_deleted_slide_is_listed(self):
+        prs = Presentation(self.back)
+        ids = prs.slides._sldIdLst
+        prs.part.drop_rel(ids[2].rId); ids.remove(ids[2])
+        prs.save(self.back)
+        self.assertEqual(self.report()[1], [3])
+        with self.assertRaises(SystemExit):
+            review_notes.clear(self.back, self.path('cleared.pptx'), False, self.sent)
+
+    def test_a_second_hand_back_waits_for_replies(self):
+        self.edit(2, review_notes.REPLY_LINE, review_notes.REPLY_LINE + '\n1: use 51 everywhere')
+        items = self.path('items2.json')
+        with open(items, 'w') as fh:
+            done = [{'tag': 'TYPO', 'text': '50 changed to 51.'}]
+            json.dump(dict(CFG, slides={'2': {'done': done}}), fh)
+        with self.assertRaises(SystemExit) as stop:
+            review_notes.write(self.back, items, self.path('second.pptx'), False, self.sent)
+        self.assertIn('slide(s) 2', str(stop.exception.code))
+        self.assertFalse(os.path.exists(self.path('second.pptx')))
+        with contextlib.redirect_stdout(io.StringIO()):
+            review_notes.write(self.back, items, self.path('second.pptx'), True, self.sent)
+        self.assertTrue(os.path.exists(self.path('second.pptx')))
 
 
 if __name__ == '__main__':

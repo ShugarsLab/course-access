@@ -34,8 +34,9 @@ class Settings:
     SUBSCRIPTS_AS_WORDS = True          # beta with subscript k -> beta sub k, in prose [same]
     TIMES_AS_WORD = True                # a × b -> a times b, in prose [same]
     SIGNS_AS_WORDS = True               # in sentences and tables: ranges with to (18 to 44), comparison
-                                        # signs, the tilde, arrows and check marks as words (34999 or
-                                        # less, about 13%, safety up, H1 supported) [same]
+                                        # signs, plus or minus, the tilde, arrows and check marks as
+                                        # words (34999 or less, 190 plus or minus 6.5, about 13%,
+                                        # safety up, H1 supported) [same]
     REAL_BULLETS = True                 # off: bullets become indented paragraphs [Lists and bullets]
     CODE_LANGUAGES = ()                 # the course's programming languages, as named ('R', 'Python'):
                                         # whose output can become a table, and the "In R:" label dropped

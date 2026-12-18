@@ -158,6 +158,8 @@ def main():
     ap.add_argument('--threshold', type=float, default=0.75, help='text similarity for a match (default 0.75)')
     ap.add_argument('--csv', help='also write one row per slide here')
     a = ap.parse_args()
+    if a.csv:
+        ooxml.check_output(a.csv, [a.deck] + [d for group in a.prior for d in group])
     prior, shipped_paths = {}, {}
     for files in a.prior:
         if len(files) > 2:

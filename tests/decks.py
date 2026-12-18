@@ -15,8 +15,17 @@ Each writes a deck to path and returns path:
                                    section in bold, and an agenda slide with no list
     fill_in_deck(path)             two slides with the same title and table, the second filling
                                    in a cell the first left empty
-    case_deck(path)                N on one slide and n on the next, each its own symbol'''
-import struct, zlib
+    case_deck(path)                N on one slide and n on the next, each its own symbol
+    meaning_deck(path)             no Title property and no title slide; a sum, comparisons after a
+                                   variable and real ranges in sentences (one beside p=1); a link in a sentence
+                                   and two in a table (one to the same address as the
+                                   sentence's)
+    slips_deck(path, image_dir)    a title over two lines after a colon; quote marks before ??;
+                                   colons before a common word, a name and a number; letter tiles
+                                   (in a group with their word, and in separate boxes); a short
+                                   equation just above four described pictures, one whose
+                                   description gives it, one with 190.1, one with greater than'''
+import os, struct, zlib
 from lxml import etree
 from pptx import Presentation
 from pptx.util import Inches, Pt
@@ -190,5 +199,68 @@ def case_deck(path):
     prs = Presentation()
     text_slide(prs, 'The population', ['N is the population size'])
     text_slide(prs, 'The sample', ['Draw n observations'])
+    prs.save(path)
+    return path
+
+def meaning_deck(path):
+    prs = Presentation()
+    s = text_slide(prs, 'Survey lab', ['5-2 = 3', 'p<0.05 and p≤0.05', 'Ages 18–44',
+                                       'A spike of p=1 around value 4-5', 'We need p≤0.05.',
+                                       'Then x < 5-2', 'And 5-2 < 4', 'Flippers of 190 ± 6.5 mm'])
+    r = s.placeholders[1].text_frame.add_paragraph().add_run()
+    r.text = 'Download the survey data'
+    r.hyperlink.address = 'https://example.org/survey.csv'
+    s2 = prs.slides.add_slide(prs.slide_layouts[5])
+    s2.shapes.title.text = 'Sources'
+    cell = s2.shapes.add_table(2, 1, Inches(1), Inches(2), Inches(6), Inches(1)).table.cell(1, 0)
+    cell.text = ''
+    run = cell.text_frame.paragraphs[0].add_run()
+    run.text = 'The codebook'
+    run.hyperlink.address = 'https://example.org/codebook.pdf'
+    cell = s2.shapes[-1].table.cell(0, 0)                 # the same address as slide 1's link
+    run = cell.text_frame.paragraphs[0].add_run()
+    run.text = 'The survey data'
+    run.hyperlink.address = 'https://example.org/survey.csv'
+    prs.save(path)
+    return path
+
+MU_190 = '<m:r><m:t>μ=190</m:t></m:r>'
+
+def slips_deck(path, image_dir):
+    prs = Presentation()
+    s = prs.slides.add_slide(prs.slide_layouts[0])                   # 1. the title slide
+    tf = s.shapes.title.text_frame
+    tf.text = 'Comm 432:'
+    tf.add_paragraph().text = 'Communication, Technology, and Society'
+    s.placeholders[1].text = 'Week 2.1'
+    text_slide(prs, 'Sayings', ['What constitutes \u201cmany\u201d ??',
+                                'Knit \u201c.Rmd\u201d to a pdf',
+                                'Note: You\u2019ll see n-1 later', 'Credit: Shugars drew this',
+                                'Three items: 6 - 6 = 0. The model fits exactly'])
+    s = prs.slides.add_slide(prs.slide_layouts[5])                   # 3. letter tiles
+    s.shapes.title.text = 'The GPT in ChatGPT'
+    g = s.shapes.add_group_shape()                                   # a tile and its word, grouped
+    g.shapes.add_textbox(Inches(0.5), Inches(1.5), Inches(0.8), Inches(0.8)).text_frame.text = 'G'
+    word = g.shapes.add_textbox(Inches(1.5), Inches(1.5), Inches(5), Inches(1)).text_frame
+    word.text = 'Generative'
+    word.add_paragraph().text = 'The model generates new, original text'
+    for x, y, text in ((0.5, 3.5, 'P'), (1.5, 3.5, 'Pre-Trained'),
+                       (1.5, 4.0, 'The model is trained before you use it')):
+        w = Inches(0.8 if len(text) == 1 else 6)
+        s.shapes.add_textbox(Inches(x), Inches(y), w, Inches(0.5)).text_frame.text = text
+    s = prs.slides.add_slide(prs.slide_layouts[5])                   # 4. a label above a figure
+    s.shapes.title.text = 'Normal distribution'
+    img = png(os.path.join(image_dir, 'curve.png'))
+    pairs = [((0.5, 'A normal curve centered on the mean, mu, at 190.'), (5.0, 'A second curve.')),
+             ((0.5, 'A curve centered on mu at 190.1'), (5.0, 'The value of mu is greater than 190'))]
+    for k, alts in enumerate(pairs):
+        if k:
+            s = prs.slides.add_slide(prs.slide_layouts[5])           # 5. descriptions that differ
+            s.shapes.title.text = 'Other curves'
+        for x, alt in alts:
+            pic = s.shapes.add_picture(img, Inches(x), Inches(3), Inches(4), Inches(3))
+            describe(pic, alt)
+            box = s.shapes.add_textbox(Inches(x + 1), Inches(2.4), Inches(2), Inches(0.5))
+            box.text_frame.paragraphs[0]._p.append(inline_math(MU_190))
     prs.save(path)
     return path

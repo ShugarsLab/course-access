@@ -273,6 +273,8 @@ def main():
     ap.add_argument('deck')
     ap.add_argument('--csv', help='also write one row per slide here')
     a = ap.parse_args()
+    if a.csv:
+        ooxml.check_output(a.csv, [a.deck])
     rows = triage(a.deck)
     report(a.deck, rows)
     if a.csv:

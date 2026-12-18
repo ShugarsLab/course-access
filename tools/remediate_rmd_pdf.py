@@ -739,6 +739,10 @@ def remove_temp_pdfs():
 def main():
     '''Run the corrections, then rebuild any code block whose reading order still jumps back (up
     to three rounds), and save. With --dry-run, print the corrections without saving.'''
+    if len(sys.argv) < 4 or {'-h', '--help'} & set(sys.argv[1:]):
+        sys.exit('usage: python3 remediate_rmd_pdf.py in.pdf out.pdf config.json [--dry-run]\n'
+                 'Usually run by rmd_pdf.py fix, which runs every pass in order: '
+                 'python3 rmd_pdf.py fix --help')
     src, dst, cfgp = sys.argv[1:4]
     with open(cfgp, encoding='utf-8') as fh: cfg = json.load(fh)
     f = Fixer(src)

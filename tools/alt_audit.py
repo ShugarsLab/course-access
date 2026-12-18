@@ -344,6 +344,8 @@ def main():
     parser.add_argument('decks', nargs='+')
     parser.add_argument('--csv', help='write all findings to this CSV')
     args = parser.parse_args()
+    if args.csv:
+        ooxml.check_output(args.csv, args.decks)
 
     everything = []
     for deck in args.decks:

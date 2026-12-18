@@ -1,7 +1,7 @@
 '''Tests for post_copy.py: the copy of a deck to post as a PowerPoint file, with its animations and
 transition removed, its groups of text with no description dissolved (a figure's group kept), its
-objects given short names, its comments removed in both formats, and its speaker notes listed, or
-removed when asked.
+objects given short names, its comments removed in both formats, its speaker notes listed, or
+removed when asked with their pages, and its hidden slides kept or removed only when asked.
 
 Run from the repository's top folder: python3 -m unittest discover tests
 They need only the packages in tools/requirements.txt. Set COMPANION_TOOLS to test another copy
@@ -55,7 +55,7 @@ class PostCopyTest(unittest.TestCase):
     def path(self, name):
         return os.path.join(self.tmp.name, name)
 
-    def deck(self, notes='', comments=None):
+    def deck(self, notes='', comments=None, hidden=False, link=None, button=False):
         '''One slide: a title; a callout (a filled box and its text, grouped, with a build); a
         figure (two shapes grouped, with a description); a fade transition. comments: 'legacy' or
         'modern' adds a comment in that format.'''
@@ -72,6 +72,18 @@ class PostCopyTest(unittest.TestCase):
         el.append(etree.fromstring(TRANSITION))
         el.append(etree.fromstring(TIMING.replace('{spid}', str(callout))))
         if notes: s.notes_slide.notes_text_frame.text = notes
+        if link:                                        # a link in the notes, to an outside page
+            run_ = s.notes_slide.notes_text_frame.paragraphs[0].add_run()
+            run_.text = 'the data'
+            run_.hyperlink.address = link
+        if hidden:                                      # a second slide, hidden: an answer key
+            key = prs.slides.add_slide(prs.slide_layouts[5])
+            key.shapes.title.text = 'Answer key'
+            key._element.set('show', '0')
+            if button:                                  # a button on slide 1 that jumps to the key
+                b = s.shapes.add_shape(1, Inches(8), Inches(6), Inches(1), Inches(0.5))
+                b.text_frame.text = 'Answers'
+                b.click_action.target_slide = key
         if comments:
             blob = (f'<p:cmLst xmlns:p="{P}"><p:cm authorId="0" idx="1"><p:pos x="10" y="10"/>'
                     '<p:text>Check this</p:text></p:cm></p:cmLst>').encode()
@@ -131,8 +143,50 @@ class PostCopyTest(unittest.TestCase):
 
     def test_notes_dropped_when_asked(self):
         done, s = self.post('--drop-notes', notes='Ask the class first.')
-        self.assertEqual(s.notes_slide.notes_text_frame.text, '')
+        self.assertFalse(s.has_notes_slide)
         self.assertIn('speaker notes removed on slide(s) 1', done.stdout)
+
+    def test_dropped_notes_leave_no_link_target(self):
+        self.post('--drop-notes', notes='See ', link='https://example.org/key.csv')
+        with zipfile.ZipFile(self.path('deck_post.pptx')) as z:
+            self.assertFalse([n for n in z.namelist() if 'notesSlide' in n])
+            self.assertFalse([n for n in z.namelist() if b'example.org' in z.read(n)])
+
+    def test_notes_page_without_a_text_box(self):
+        prs = Presentation(self.deck(notes='x'))
+        page = prs.slides[0].notes_slide
+        body = page.notes_placeholder
+        body._element.getparent().remove(body._element)
+        prs.save(self.path('deck.pptx'))
+        done = run(self.path('deck.pptx'))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn('speaker notes on slide', done.stdout)
+
+    def test_hidden_slides_stop_the_copy_until_chosen(self):
+        deck = self.deck(hidden=True)
+        done = run(deck)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn('hidden slide(s) 2', done.stderr)
+        self.assertIn('--hidden keep or --hidden drop', done.stderr)
+        self.assertFalse(os.path.exists(self.path('deck_post.pptx')))
+
+    def test_hidden_slides_kept_when_asked(self):
+        done = run(self.deck(hidden=True), '--hidden', 'keep')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        prs = Presentation(self.path('deck_post.pptx'))
+        self.assertEqual(len(prs.slides), 2)
+        self.assertEqual(prs.slides[1]._element.get('show'), '0')
+        self.assertIn('hidden slide(s) 2 kept', done.stdout)
+
+    def test_hidden_slides_dropped_when_asked(self):
+        done = run(self.deck(hidden=True, notes='Ask first.'), '--hidden', 'drop', '--drop-notes')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        prs = Presentation(self.path('deck_post.pptx'))
+        self.assertEqual(len(prs.slides), 1)
+        self.assertEqual(prs.slides[0].shapes.title.text, 'Predictive text')
+        self.assertIn('hidden slide(s) 2 removed', done.stdout)
+        with zipfile.ZipFile(self.path('deck_post.pptx')) as z:
+            self.assertFalse([n for n in z.namelist() if b'Answer key' in z.read(n)])
 
     def test_comments_removed_in_both_formats(self):
         for kind in ('legacy', 'modern'):
@@ -152,6 +206,26 @@ class PostCopyTest(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn('exists; refusing to overwrite', done.stderr)
 
+
+    def test_a_link_to_a_dropped_slide_is_taken_off(self):
+        done = run(self.deck(hidden=True, button=True), '--hidden', 'drop')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn('slide 1: the link on', done.stdout)
+        out = self.path('deck_post.pptx')
+        with zipfile.ZipFile(out) as z:
+            self.assertEqual([n for n in z.namelist() if n.startswith('ppt/slides/slide')
+                              and n.endswith('.xml')], ['ppt/slides/slide1.xml'])
+            self.assertFalse([n for n in z.namelist() if b'Answer key' in z.read(n)])
+        prs = Presentation(out)
+        s = prs.slides[0]
+        self.assertFalse([e for e in s._element.iter() if e.tag.endswith('}hlinkClick')])
+        self.assertFalse([r for r in s.part.rels.values() if r.reltype.endswith('/slide')])
+
+    def test_a_link_to_a_kept_slide_stays(self):
+        done = run(self.deck(hidden=True, button=True), '--hidden', 'keep')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        s = Presentation(self.path('deck_post.pptx')).slides[0]
+        self.assertTrue([e for e in s._element.iter() if e.tag.endswith('}hlinkClick')])
 
 if __name__ == '__main__':
     unittest.main()

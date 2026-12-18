@@ -18,12 +18,12 @@ import ooxml
 from guard import lock_files
 from . import context as ctx
 from .settings import Settings, find_house_style, read_house_style
-from .common import clean_text, clean_title, is_decorative, stats_inc
+from .common import clean_text, clean_title, is_decorative, q, stats_inc
 from .passes import add_code_markers, letter_case_pass, number_pass, signs_pass, symbol_key_pass, tidy_spacing
 from .output_tables import output_tables
 from .document import Notes, flush_number, flush_symbol
 from .text import flush_label
-from .headings import agenda_items, agenda_plan, close_titles, front_matter, is_title_slide, norm_title, slide_heading, title_slide_lines
+from .headings import agenda_items, agenda_plan, close_titles, front_matter, is_title_slide, join_lines, norm_title, slide_heading, title_slide_lines
 from .tables import drop_filled_tables, grid_table, looks_like_grid
 from .labels import collect_figures, place_trailing_narration
 from .walk import walk
@@ -82,6 +82,7 @@ def convert(deck, out=None, changes=None, settings=None, house_style='auto'):
 
     # 5. Passes over the whole document: output as tables, code markers, spacing, numbers.
     document_passes(writer.failures)
+    links_lost(slides)
 
     # 6. Save: the generated copy in _snapshots/, and <deck>.docx unless an edited one exists.
     # 7. Report: what was read, counted, flagged and changed; printed, and saved beside the copy.
@@ -177,7 +178,39 @@ def document_title(prs, ts, base):
     if not title and ts is not None:            # no Title property: the title slide's "Week N: ..." line
         title = next((l for ls in title_slide_lines(ts) for l in ls if re.match(r'week\s*\d', l, re.I)), '')
         if title: ctx.review.append(f'no Title property in the deck; document title taken from the title slide: "{title}"')
-    return title or os.path.basename(base)
+    if not title:
+        title = os.path.basename(base)
+        ctx.review.append(f'no Title property in the deck, and no "Week N" line on a title slide: '
+                          f'the document title is the file name, "{title}"; give the deck a Title '
+                          '(File › Properties) and convert again, or change the title in Word '
+                          '(File › Properties)')
+    return title
+
+def links_lost(slides):
+    '''Step 5: each web link in the slides' text that the companion didn't keep (a link in a table,
+    say), as a line for the review list. A link counts as kept when the same address is a link
+    from the same slide, or from the slide before with the same title (a build, whose repeated
+    lines are written once).'''
+    from .text import R_ID
+    titles = [norm_title(s.shapes.title.text_frame.text) if s.shapes.title is not None else ''
+              for s in slides]
+    listed = set()
+    for i, s in enumerate(slides):
+        for h in s._element.iter(q('a', 'hlinkClick')):
+            if h.getparent().tag != q('a', 'rPr'): continue      # a link on a shape, not on text
+            try: rel = s.part.rels[h.get(R_ID)] if h.get(R_ID) else None
+            except KeyError: rel = None
+            if rel is None or not rel.is_external: continue
+            url = rel.target_ref
+            if (s.slide_id, url) in ctx.notes.links_kept: continue
+            if i and titles[i] == titles[i - 1] and (slides[i - 1].slide_id, url) in ctx.notes.links_kept:
+                continue
+            if (s.slide_id, url) in listed: continue
+            run = h.getparent().getparent()
+            text = ''.join(t.text or '' for t in run.iter(q('a', 't'))).strip()
+            ctx.review.append(f'{ctx.slide_label(i)}: the link "{text[:50]}" ({url}) is '
+                              'not a link in the companion; add it in Word (Insert › Link)')
+            listed.add((s.slide_id, url))
 
 class SlideWriter:
     '''Steps 3 and 4. When made, it plans the sections, from repeated agenda slides or from titles
@@ -287,8 +320,8 @@ class SlideWriter:
         '''The title slide: with slide headings, "Slide 1: " and its title, then its other lines;
         then everything on it that isn't a text box.'''
         if ctx.S.SLIDE_HEADINGS:                  # title slide: "Slide 1: " and its title, then its other lines
-            tl = ', '.join(' '.join(p.text.replace('\x0b', ' ').split()) for p in s.shapes.title.text_frame.paragraphs
-                           if p.text.strip()) if t_el is not None else ''
+            tl = join_lines([' '.join(p.text.replace('\x0b', ' ').split()) for p in s.shapes.title.text_frame.paragraphs
+                             if p.text.strip()]) if t_el is not None else ''
             ctx.notes.doc.add_heading(slide_heading(1, 1, tl), level=2); stats_inc('slide headings')
             front_matter(self.ts, self.title, skip=t_el, keep_all=True)
         # Everything else on the title slide (pictures, groups, tables, charts, equations) goes

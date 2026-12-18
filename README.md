@@ -12,11 +12,11 @@ Attach your slides (a .pptx) or other material to a new chat with an assistant t
 Please help me make this accessible. Use this repository and follow its instructions: https://github.com/ShugarsLab/course-access
 ```
 
-Following the guidance in this repository, the assistant will then make a first pass and hand back a review copy. In the slides' speaker notes, the assistant will detail what it changed (DONE) and what decisions need you (OPEN). The notes name objects by short labels such as [a] and [b], which you can find in the Reading Order Pane (Accessibility › Reading Order, or the arrow beside Review › Check Accessibility › Reading Order Pane). Answer the OPEN items (each comes with a recommendation, and saying you're done accepts it). You can adjust or undo any DONE item. When you tell the assistant you're done, it will make the finished copy. You then export a PDF from PowerPoint and send it back, and the assistant checks it before you post it. [More on working with an assistant](ai-assistant/README.md).
+Following the guidance in this repository, the assistant will then make a first pass and hand back a review copy. In the slides' speaker notes, the assistant will detail what it changed (DONE) and what decisions need you (OPEN). The notes name objects by short labels such as [a] and [b], which you can find in the Reading Order Pane (Review › Check Accessibility › Reading Order Pane). Answer the OPEN items, or leave their defaults; a correction to your content is made only if you say yes. You can adjust or undo any DONE item. When you tell the assistant you're done, it will make the finished copy. You then export a PDF from PowerPoint and send it back, and the assistant checks it before you post it. [More on working with an assistant](ai-assistant/README.md).
 
 If you know a student in the course uses a **screen reader**, add to the prompt: "A student in this course uses a screen reader, so please include the text-only Word companion."
 
-**AI assistants:** read [instructions for an AI assistant](ai-assistant/assistant-instructions.md) before you start (also at https://shugarslab.github.io/course-access/ai-assistant/assistant-instructions.html, for a tool that can't follow a link from this page).
+**AI assistants:** read [instructions for an AI assistant](ai-assistant/assistant-instructions.md) before you start.
 
 When working with an AI assistant:
 
@@ -24,7 +24,7 @@ When working with an AI assistant:
 
 * **Results vary between AI models.** If the assistant's work isn't good enough (descriptions that miss the point, skipped steps, or changes to your content you didn't ask for), start a new chat and choose a more capable model, if your plan offers one.
 
-* **Expect some permission prompts.** Your assistant may ask for internet access, to download this public repository or the packages its checks use, and before running commands on its working copy. If it says it needs internet access and no prompt appears, reply: "Please open the internet approval prompt, then retry after I approve." If it moves your slides into a separate editor to make its changes, say: "Please edit a copy of the attached PowerPoint file directly and return the edited .pptx here." The assistant works on copies and never changes your original file.
+* **Expect some permission prompts.** Your assistant may ask for internet access or for permission to run commands on its working copy. If it says it needs internet access and no prompt appears, reply: "Please open the internet approval prompt, then retry after I approve." If it moves your slides into a separate editor to make its changes, say: "Please edit a copy of the attached PowerPoint file directly and return the edited .pptx here." The assistant works on copies and never changes your original file.
 
 ### Setting up for a semester
 
@@ -84,7 +84,7 @@ Whether done with an AI assistant, by scripts, or by hand, our remediation pipel
 |---|---|---|
 | [`guide/`](guide/) | Principles, the pipeline, house style, rules for figures and equations, WCAG coverage, and chapters for slides, the Word companion, R Markdown, and readings; all doable by hand | Draft |
 | [`tools/`](tools/) | Python scripts: the Word companion converter, checks and fixes for decks and PDFs, and R Markdown and readings tools | Working |
-| [`tests/`](tests/) | Tests for the Word companion converter, `pdf_alt.py strip`, `picture_sheet.py`, the decorative-flag check, the equation, contrast and review-label checks, and the replies in the review notes, on small files the tests build themselves | Started |
+| [`tests/`](tests/) | Tests for the Word companion converter and most of the checks and fixes (alt text, contrast, equations, reading order, titles, decorative flags, covered cells, the review notes, the copy to post, PDF tags and alt text, the picture sheet), on small files the tests build themselves; GitHub runs them on every push | Started |
 | [`ai-assistant/`](ai-assistant/) | Working with an AI assistant: what to give it, prompts for any AI chat tool, a rubric | Very preliminary: one prompt, tested once |
 | [`students/`](students/) | Guides for students: working in R with a screen reader | Draft |
 | [`testing/`](testing/) | What we found when we tested our materials (the evidence the guide's rules cite), and test kits to run with a screen reader | Two screen readers so far; one kit, partly tested |

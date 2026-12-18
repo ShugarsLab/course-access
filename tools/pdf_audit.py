@@ -15,8 +15,8 @@ publisher's PDF of a reading. It reports; it changes nothing.
     python3 pdf_audit.py --formulas lecture.pdf         # each Formula tag's reading in full: /Alt, ActualText, MathML
     python3 pdf_audit.py --check lecture.pdf [--expect-formulas 15]   # problems only; exit status 1 if any
 
---check flags: not tagged; no language; no title, or a title the viewer doesn't show; a figure or
-formula with no alt text, or a placeholder for one (a file name, "Image", "Line Line": alt_audit.py's
+--check flags: not tagged, or a structure tree with no tags; no language; no title, or a title the
+viewer doesn't show; a figure or formula with no alt text, or a placeholder for one (a file name, "Image", "Line Line": alt_audit.py's
 rules; a formula PowerPoint read as just "equation,", which a one-symbol equation gets); alt text
 ending in a shape type PowerPoint added (" (Grouped Object)": pdf_alt.py strip removes these);
 a heading level skipped (H1 then H3); and, with --expect-formulas, a formula count
@@ -90,7 +90,9 @@ def inventory(pdf):
 def pdfua(pdf):
     '''The PDF/UA part claimed in the XMP metadata, or None.'''
     try:
-        with pdf.open_metadata() as meta:
+        # Read only: by default pikepdf rewrites the document info as the block closes, which
+        # loses a title held only there before the summary reads it.
+        with pdf.open_metadata(set_pikepdf_as_editor=False, update_docinfo=False) as meta:
             return meta.get('pdfuaid:part')
     except Exception:
         return None
@@ -148,6 +150,10 @@ def check(path, expect_formulas=None):
     probs = []
     if not tagged:
         probs.append('not tagged: no structure tree (a screen reader gets no headings, figures or reading order)')
+    elif not sum(counts.values()):
+        probs.append('tagged, but the structure tree holds no tags (a screen reader gets no '
+                     'headings, figures or reading order): export the PDF again with the '
+                     'accessibility option')
     if not str(pdf.Root.get('/Lang', '')).strip():
         probs.append('no document language (/Lang): a screen reader may use the wrong voice')
     title = pdf.docinfo.get('/Title') if pdf.trailer.get('/Info') is not None else None

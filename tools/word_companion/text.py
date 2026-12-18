@@ -4,6 +4,9 @@
     each paragraph's text, adjusted for listening (emit_text_paragraph)
     a held label written on its own (flush_label)'''
 import re
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from docx.shared import Pt
 import mathspeech
 from . import context as ctx
@@ -153,6 +156,30 @@ def symbol_font_chars(flat):
     return out
 
 
+R_ID = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id'
+
+def link_target(rpr):
+    '''The web address a slide run links to (its a:hlinkClick, through the slide's relationships),
+    or None: no link, or one to another slide or file inside the deck.'''
+    h = rpr.find(q('a', 'hlinkClick')) if rpr is not None else None
+    slide = ctx.notes.slide if ctx.notes is not None else None
+    if h is None or slide is None or not h.get(R_ID): return None
+    try: rel = slide.part.rels[h.get(R_ID)]
+    except KeyError: return None
+    return rel.target_ref if rel.is_external else None
+
+def link_run(p, r, rpr):
+    '''Make Word run r, in paragraph p, a link to the address its slide run linked to, if any, and
+    record the address as kept.'''
+    url = link_target(rpr)
+    if not url: return
+    h = OxmlElement('w:hyperlink')
+    h.set(qn('r:id'), p.part.relate_to(url, RT.HYPERLINK, is_external=True))
+    r._r.addprevious(h); h.append(r._r)
+    try: r.style = 'Hyperlink'
+    except KeyError: r.font.underline = True
+    ctx.notes.links_kept.add((ctx.notes.slide.slide_id, url))
+
 def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, into=None, num=None, bu=None):
     '''Write one slide paragraph; returns the Word paragraph, or None if skipped as a repeat.
         into   an existing Word paragraph to continue (a fragment joined to the line before it)
@@ -295,6 +322,7 @@ def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, 
                     continue
             r = p.add_run(line)
             if bold: r.bold = True
+            link_run(p, r, rpr)
             if base > 0:
                 r.font.superscript = True
                 ctx.review.append(f'{ctx.notes.where}: superscript "{line}" in "{key.split("|")[0][:60]}" (a screen reader may not say it; consider words)')
@@ -486,8 +514,21 @@ def emit_textbody(sp, placeholder_body=False):
             ctx.notes.slide_shapes.append((b, first_p._p)); ctx.notes.slide_items.append((b, first_p._p))
     return any_text
 
+TILE_RE = re.compile(r'[A-Z]{1,2}')
+
+def put_tile(p):
+    '''Write the held letter tile, if any, at the start of Word paragraph p ("G, Generative").'''
+    tile, ctx.notes.label_tile = ctx.notes.label_tile, None
+    if not tile or p is None: return
+    ts = [x for x in p.iter(qn('w:t')) if x.text]
+    if ts: ts[0].text = f'{tile}, {ts[0].text.lstrip()}'
+
 def flush_label():
-    '''A held label with nothing to join: written as its own line, as any text box is.'''
+    '''A held label with nothing to join: written as its own line, as any text box is, after the
+    letter tile held with it.'''
     if ctx.notes.pending_label is None: return
     el, _, info = ctx.notes.pending_label; ctx.notes.pending_label = None
+    before = set(ctx.notes.doc.element.body)
     emit_textbody(el, placeholder_body=bool(info and info[0] in ('body', 'obj')))
+    body = ctx.notes.doc.element.body
+    put_tile(next((e for e in body if e.tag == qn('w:p') and e not in before), None))

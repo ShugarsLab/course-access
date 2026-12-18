@@ -64,6 +64,14 @@ QUOTES = set('“”"‘')
 
 CODE_QUOTES = {'‘': "'", '’': "'", '“': '"', '”': '"'}
 
+# Words lowercased after a colon that became a comma ("Note: You'll" -> "Note, you'll"); a name or
+# any other word keeps its capital.
+AFTER_COLON_LOWER = {'an', 'the', 'this', 'that', 'these', 'those', 'it', 'its', 'we', 'you',
+                     'they', 'there', 'here', 'our', 'your', 'their', 'each', 'every', 'some',
+                     'all', 'most', 'many', 'no', 'not', 'if', 'when', 'what', 'how', 'why', 'in', 'on',
+                     'for', 'with', 'from', 'of', 'to', 'is', 'are', 'was', 'were', 'do', 'does',
+                     'don', 'one', 'two', 'three'}
+
 def local(e): return etree.QName(e).localname
 
 def clean_chars(chars, colons=None):
@@ -76,18 +84,35 @@ def clean_chars(chars, colons=None):
     out = []
     n = len(chars)
     open_single = False                 # inside a ‘…’ quotation, whose ’ closes it
+    quote_gone = False                  # a quote mark was just removed
+    lower_next = False                  # a colon just became a comma
     for i, (c, seg) in enumerate(chars):
         prev = chars[i - 1][0] if i > 0 else ''
         nxt = chars[i + 1][0] if i + 1 < n else ''
+        after = chars[i + 2][0] if i + 2 < n else ''
+        if quote_gone and c == ' ' and nxt in ('?', '!', ':') and not after.isalnum():
+            quote_gone = False; continue            # “many” ?? -> many??: no space before the sign
+        quote_gone = False
         if c in QUOTES and ctx.S.REMOVE_QUOTES:
             if c == '‘': open_single = True
+            quote_gone = True
             continue
         if c == '’' and ctx.S.REMOVE_QUOTES and not (prev.isalpha() and nxt.isalpha()):
             # An apostrophe after a word, a digit or “)” is kept (students’, 1990’s, f(x)’s),
             # unless it closes a ‘…’ quotation; a ’ after a space or at the start is a quote mark.
             if open_single or not (prev.isalnum() or prev == ')'):
-                open_single = False
+                open_single = False; quote_gone = True
                 continue
+        if lower_next and not c.isspace() and not c.isalpha():
+            lower_next = False                      # a number or a sign comes first: leave the rest
+        if lower_next and c.isalpha():
+            lower_next = False
+            word = re.match(r"[A-Za-z]+(?:[’'][a-z]+)?", ''.join(ch for ch, _ in chars[i:i + 20]))
+            w = word.group(0) if word else ''
+            base = re.split(r"[’']", w)[0]
+            common = base.lower() in AFTER_COLON_LOWER
+            if len(base) > 1 and base[0].isupper() and base[1:].islower() and common:
+                out.append((c.lower(), seg)); continue
         if c == ':':
             if not colons:
                 out.append((c, seg)); continue
@@ -101,7 +126,7 @@ def clean_chars(chars, colons=None):
             if not rest.strip():
                 stats_inc('colons removed'); continue        # trailing colon
             stats_inc('colons to commas')
-            out.append((',', seg))
+            out.append((',', seg)); lower_next = True
             if nxt not in (' ', '\n'): out.append((' ', seg))
             continue
         out.append((c, seg))

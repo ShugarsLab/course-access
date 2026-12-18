@@ -137,8 +137,21 @@ def number_pass(doc, code_id):
 # ------------------------------------------------------------------ ranges and signs
 _NUM = r'\$?−?(?:\d[\d,]*(?:\.\d+)?|\.\d+)%?k?'
 
-# (kind, pattern, replacement): comparison signs and the tilde before a number, then ranges
+# A comparison after a variable (p<0.05, x ≥ 2) is said with the variable kept in front.
+COMPARED = {'<=': 'less than or equal to', '≤': 'less than or equal to',
+            '>=': 'greater than or equal to', '≥': 'greater than or equal to',
+            '<': 'less than', '>': 'greater than'}
+# A lone letter, Latin or Greek, as a variable before a comparison sign.
+_VARIABLE = r'(?<![\w.])([A-Za-z\u03b1-\u03c9\u0391-\u03a9])'
+_COMPARE = r'(<=|≤|>=|≥|<(?![-=<])|>(?![=>]))'
+
+def _compared(m):
+    return f'{m.group(1)} {COMPARED[m.group(2)]} {m.group(3)}'
+
+# (kind, pattern, replacement): comparison signs and the tilde before a number, then ranges. A
+# replacement is a template for the match, or a function of it.
 SIGN_RULES = [
+    ('sign', re.compile(_VARIABLE + r'\s*' + _COMPARE + r'\s*(' + _NUM + r')(?!\w|\.\d)'), _compared),
     ('sign', re.compile(r'(?:<=|≤)\s*(' + _NUM + r')(?=\s*(?:$|[),;:]|\.(?!\d)))'), r'\1 or less'),   # at the end: 34999 or less
     ('sign', re.compile(r'(?:>=|≥)\s*(' + _NUM + r')(?=\s*(?:$|[),;:]|\.(?!\d)))'), r'\1 or more'),
     ('sign', re.compile(r'(?:<=|≤)\s*(' + _NUM + r')(?![\w.])'), r'at most \1'),     # before a unit: at most 5 days
@@ -171,8 +184,21 @@ def signs_said(text, in_table, record, before=''):
     for kind, rx, rep_ in SIGN_RULES:
         def sub(m, rep_=rep_, kind=kind, s=full):
             if kind == 'sign' and in_sum(m, s): return m.group(0)
-            new = m.expand(rep_)
-            if rep_.startswith(' is about'):
+            if kind == 'sign' and (re.match(r'\s*[-−+×*/]\s*\d', s[m.end():])
+                                   or re.search(r'\d\s*[-−+×*/]\s*[\d.]+\s*$', s[:m.start()])):
+                # a comparison with a sum on either side (x < 5-2, 5-2 < 4) is arithmetic: kept as
+                # typed, and listed for checking
+                record('kept as typed, in a sum', m.group(0).strip(), m.group(0).strip())
+                return m.group(0)
+            beside = (re.match(r'\s*[=<>≤≥]', s[m.end():])
+                      or re.search(r'[=<>≤≥]\s*$', s[:m.start()]))
+            if kind == 'range' and beside:
+                # a hyphen between numbers right beside an equals or comparison sign (5-2 = 3,
+                # x = 5-2) is arithmetic, not a range: kept as typed, and listed for checking
+                record('kept as typed, in a sum', m.group(0).strip(), m.group(0).strip())
+                return m.group(0)
+            new = rep_(m) if callable(rep_) else m.expand(rep_)
+            if not callable(rep_) and rep_.startswith(' is about'):
                 # the sentence already has its verb ("the chance … is 1 − 0.95 to the power of 20
                 # ≈ 0.64"): ", about 0.64", not a second "is"
                 a = max(s.rfind(x, 0, m.start()) for x in ('. ', '? ', '! ', '; '))
@@ -187,6 +213,9 @@ def signs_said(text, in_table, record, before=''):
                 new = f'{a} {joiner} {b}'                 # between 16 and 35
             record(kind, m.group(0).strip(), new.strip()); return new
         full = apply(rx, sub)
+    def plus_minus(m):
+        record('sign', m.group(0).strip(), 'plus or minus'); return ' plus or minus '
+    full = apply(re.compile(r'\s*±\s*'), plus_minus)                 # 190 ± 6.5: plus or minus
     def arrow(m):
         new = ' to ' if m.group(0).strip() else 'to'
         record('arrow', m.group(0).strip(), 'to'); return new
@@ -312,12 +341,13 @@ def signs_pass(doc, code_id):
         ppr = e.find(qn('w:pPr')); ps = ppr.find(qn('w:pStyle')) if ppr is not None else None
         return ps.get(qn('w:val')) if ps is not None else ''
     def record(kind, before, after):
-        ctx.notes.changes.append((where[0], kind, before, after)); stats_inc('ranges and signs as words')
+        ctx.notes.changes.append((where[0], kind, before, after))
+        if before != after: stats_inc('ranges and signs as words')
     def fix_para(e, in_table):
         seen = ''                                  # the paragraph's text before this run
         for t in e.iter(qn('w:t')):
             old = t.text or ''
-            if re.search(r'[<>≤≥≠~∼≈→↑↓⬆⬇✓✔✗✘]|\d\s*[-–]\s*\$?\d', old):
+            if re.search(r'[<>≤≥≠~∼≈±→↑↓⬆⬇✓✔✗✘]|\d\s*[-–]\s*\$?\d', old):
                 new = signs_said(old, in_table, record, seen)
                 if new != old: t.text = new
             seen += t.text or ''

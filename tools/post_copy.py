@@ -11,10 +11,14 @@ reader reads an object's name aloud. This script makes the copy to post: it remo
 animation and transition, dissolves each group of text that has no description and isn't
 decorative (a callout box), listing each by slide, gives every object a short name, and removes
 comments. Screen readers read speaker notes too, but only the instructor knows which are meant for
-students, so the slides with notes are listed; --drop-notes removes them.
+students, so the slides with notes are listed; --drop-notes removes them, with everything their
+notes pages hold (a link's target too). A hidden slide is left out of the exported PDF but stays in
+a posted PowerPoint file, where a student can open it (an answer key, say), so a deck with hidden
+slides is copied only once the instructor has chosen: --hidden keep, or --hidden drop, which
+removes them. Without a choice, the script lists the hidden slides and writes nothing.
 
 Usage:
-    python3 post_copy.py deck.pptx [-o out.pptx] [--drop-notes]
+    python3 post_copy.py deck.pptx [-o out.pptx] [--drop-notes] [--hidden keep|drop]
 
 It writes a new file (-o, or <deck>_post.pptx), never over an existing one. Run it on the finished
 teaching copy, after `review_notes.py clear`, and check the reading order again afterwards
@@ -149,21 +153,96 @@ def short_name(slide):
 
 # ---------------------------------------------------------------- the deck
 def notes_slides(prs):
-    '''The slides with speaker notes that are more than spaces, counted from 1.'''
+    '''The slides with speaker notes that are more than spaces, counted from 1. A notes page
+    without a text box for notes has none.'''
     return [n for n, s in enumerate(prs.slides, 1)
-            if s.has_notes_slide and s.notes_slide.notes_text_frame.text.strip()]
+            if s.has_notes_slide and s.notes_slide.notes_text_frame is not None
+            and s.notes_slide.notes_text_frame.text.strip()]
 
 
-def post_copy(deck, out, drop_notes=False):
+def drop_notes_pages(prs):
+    '''Remove every slide's notes page, with all it holds (its text, and the target of any link in
+    it). Returns the slides that had one, counted from 1.'''
+    dropped = []
+    for n, slide in enumerate(prs.slides, 1):
+        rids = [rid for rid, rel in slide.part.rels.items() if rel.reltype.endswith('/notesSlide')]
+        for rid in rids: slide.part.drop_rel(rid)
+        if rids: dropped.append(n)
+    return dropped
+
+
+def hidden_slides(prs):
+    '''The hidden slides, counted from 1.'''
+    return [n for n, s in enumerate(prs.slides, 1) if ooxml.is_hidden(s._element)]
+
+
+P14 = '{http://schemas.microsoft.com/office/powerpoint/2010/main}'
+
+
+def drop_slides(prs, numbers):
+    '''Remove the slides numbered (from 1) in numbers, with the parts only they use, and every
+    pointer to them: a link on another slide or its notes (a button that jumps to an answer key),
+    an entry in a custom show, an entry in a section. Returns [(slide, object name)] for each link
+    taken off. Stops, before anything is written, if any other part of the file still points at a
+    removed slide.'''
+    slides = list(prs.slides)
+    gone = {slides[n - 1].part for n in numbers}
+    gone_ids = {str(slides[n - 1].slide_id) for n in numbers}
+    links = []
+    for k, s in enumerate(slides, 1):
+        if k in numbers: continue
+        parts = [s.part] + ([s.notes_slide.part] if s.has_notes_slide else [])
+        for part in parts:
+            to_gone = [r for r, rel in part.rels.items()
+                       if not rel.is_external and rel.target_part in gone]
+            for rid in to_gone:
+                for el in [e for e in part._element.iter() if e.get(R_ID) == rid]:
+                    kinds = ('sp', 'pic', 'grpSp', 'graphicFrame', 'cxnSp')
+                    owner = next((a for a in el.iterancestors() if local(a) in kinds), None)
+                    cnv = owner.find('.//' + P + 'cNvPr') if owner is not None else None
+                    links.append((k, cnv.get('name') if cnv is not None else 'an object'))
+                    el.getparent().remove(el)
+                part.drop_rel(rid)
+    pres = prs.part._element
+    rids = {r for r, rel in prs.part.rels.items()
+            if not rel.is_external and rel.target_part in gone}
+    for sld in list(pres.iter(P + 'sld')):               # custom shows list their slides
+        if sld.get(R_ID) in rids: sld.getparent().remove(sld)
+    for sid in list(pres.iter(P14 + 'sldId')):           # sections list their slides by id
+        if sid.get('id') in gone_ids: sid.getparent().remove(sid)
+    ids = prs.slides._sldIdLst
+    for n in sorted(numbers, reverse=True):
+        sld = ids[n - 1]
+        rid = sld.rId
+        ids.remove(sld)
+        prs.part.drop_rel(rid)
+    for part in prs.part.package.iter_parts():
+        for rel in part.rels.values():
+            if not rel.is_external and rel.target_part in gone:
+                sys.exit(f'{part.partname} still points at a hidden slide to remove; take the '
+                         'link off in PowerPoint, or keep the hidden slides (--hidden keep). '
+                         'Nothing was written.')
+    return links
+
+
+def post_copy(deck, out, drop_notes=False, hidden=None):
     '''
     Primary function: write the copy to post to out, and print what changed. On every slide,
     hidden ones too, since a posted file carries them: the animations and transition are removed
     (drop_animations()), the groups of text with no description are dissolved (dissolve()), and
     every object is given a short name (short_name()); then the comments are removed
-    (drop_comments()). Speaker notes are listed, or removed with drop_notes. Returns the counts
-    printed.
+    (drop_comments()). Speaker notes are listed, or their pages removed with drop_notes. Hidden
+    slides are kept (hidden='keep') or removed ('drop'); with hidden slides and no choice, the
+    script stops before writing anything. Slide numbers printed are the deck's own. Returns the
+    counts printed.
     '''
     prs = Presentation(deck)
+    hid = hidden_slides(prs)
+    if hid and hidden not in ('keep', 'drop'):
+        sys.exit(f'hidden slide(s) {", ".join(map(str, hid))}: left out of the exported PDF, but a '
+                 'posted PowerPoint file carries them, and a student can open them. Ask the '
+                 'instructor, then run again with --hidden keep or --hidden drop. Nothing was '
+                 'written.')
     totals = {'animations': 0, 'transitions': 0, 'groups': 0, 'named': 0}
     dissolved = []                     # (slide, [group ids])
     for n, slide in enumerate(prs.slides, 1):
@@ -178,7 +257,8 @@ def post_copy(deck, out, drop_notes=False):
     commented = drop_comments(prs)
     notes = notes_slides(prs)
     if drop_notes:
-        for n in notes: prs.slides[n - 1].notes_slide.notes_text_frame.text = ''
+        drop_notes_pages(prs)
+    links = drop_slides(prs, hid) if hid and hidden == 'drop' else []
     prs.save(out)
     on = lambda sl: ', '.join(map(str, sl))
     print(f'wrote {out}: animations removed on {totals["animations"]} slides, transitions '
@@ -190,12 +270,17 @@ def post_copy(deck, out, drop_notes=False):
     elif notes:
         print(f'speaker notes on slide(s) {on(notes)}: screen readers read them; check that '
               'they are meant for students (--drop-notes removes them)')
+    if hid:
+        print(f'hidden slide(s) {on(hid)} ' + ('removed' if hidden == 'drop' else
+              'kept: a student who opens the file can see them'))
+    for n, name in links:
+        print(f'slide {n}: the link on {name} to a removed slide was taken off')
     if dissolved:                      # a figure with text labels and no description looks the same
         print('groups dissolved, by slide; check that none was a figure missing its description:')
         for n, ids in dissolved: print(f'  slide {n}: {", ".join(ids)}')
     if totals['groups']:
         print(f'check the reading order again: python3 order.py check {out}')
-    return dict(totals, comments=commented, notes=notes)
+    return dict(totals, comments=commented, notes=notes, hidden=hid)
 
 
 def main():
@@ -204,11 +289,13 @@ def main():
     ap.add_argument('deck')
     ap.add_argument('-o', '--out', help='the copy to write (default: <deck>_post.pptx)')
     ap.add_argument('--drop-notes', action='store_true', help='remove the speaker notes too')
+    ap.add_argument('--hidden', choices=['keep', 'drop'],
+                    help='keep or remove hidden slides; needed when the deck has any')
     a = ap.parse_args()
     out = a.out or os.path.splitext(a.deck)[0] + '_post.pptx'
     if os.path.exists(out):
         sys.exit(f'{out} exists; refusing to overwrite')
-    post_copy(a.deck, out, a.drop_notes)
+    post_copy(a.deck, out, a.drop_notes, a.hidden)
 
 
 if __name__ == '__main__':

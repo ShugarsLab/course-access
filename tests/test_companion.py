@@ -16,7 +16,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
 EXAMPLE = os.path.join(os.path.dirname(HERE), 'guide', 'house-style-example.md')
 sys.path.insert(0, HERE)
-from decks import A, agenda_deck, basics_deck, case_deck, fill_in_deck, math_deck, repeats_deck
+from decks import (A, agenda_deck, basics_deck, case_deck, fill_in_deck, math_deck, meaning_deck,
+                   repeats_deck, slips_deck)
 
 def body(path):
     '''The document's paragraphs and tables in order: ('p', style, text) or ('table', rows).'''
@@ -787,6 +788,120 @@ class HouseStyle(unittest.TestCase):
         self.assertIn('Image: A bar chart of survey responses: most people chose the middle option.', texts)   # colons kept
         self.assertIn('The survey reached thirty-six thousand eight hundred three people.', texts)
         self.assertIn('Begin Python code block.', texts)
+class Meaning(unittest.TestCase):
+    '''What a listener is told stays what the slide says: a sum isn't read as a range, a comparison
+    keeps its variable, a link stays a link (or is listed), and a title taken from the file name is
+    flagged.'''
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp()
+        cls.deck = meaning_deck(os.path.join(cls.dir, 'lesson.pptx'))
+        cls.out = os.path.join(cls.dir, 'lesson.docx')
+        cls.done = subprocess.run([sys.executable, os.path.join(TOOLS, 'pptx2word.py'), cls.deck,
+                                   '-o', cls.out], capture_output=True, text=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def texts(self):
+        self.assertEqual(self.done.returncode, 0, self.done.stderr[-500:])
+        return [x[2] for x in body(self.out) if x[0] == 'p']
+
+    def test_a_sum_is_kept_and_listed(self):
+        self.assertIn('5-2 = 3', self.texts())
+        self.assertIn('kept as typed, in a sum: 5-2', self.done.stdout)
+
+    def test_a_comparison_keeps_its_variable(self):
+        self.assertIn('p less than 0.05 and p less than or equal to 0.05', self.texts())
+        self.assertIn('We need p less than or equal to 0.05.', self.texts())   # a full stop after it
+
+    def test_plus_or_minus_follows_the_house_style(self):
+        self.assertIn('Flippers of 190 plus or minus 6.5 mm', self.texts())
+        style = os.path.join(self.dir, 'signs-as-typed.md')
+        with open(style, 'w', encoding='utf-8') as fh:
+            fh.write("### Short math and signs in the companion's text\n"
+                     '- **My choice:** comparison signs, plus or minus, and ranges as on the slide.\n')
+        out = os.path.join(self.dir, 'as-typed.docx')
+        done = subprocess.run([sys.executable, os.path.join(TOOLS, 'pptx2word.py'), self.deck,
+                               '-o', out, '--house-style', style], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr[-500:])
+        self.assertIn('Flippers of 190 ± 6.5 mm', [x[2] for x in body(out) if x[0] == 'p'])
+
+    def test_a_comparison_with_a_sum_is_kept(self):
+        self.assertIn('Then x < 5-2', self.texts())
+        self.assertIn('And 5-2 < 4', self.texts())
+
+    def test_a_real_range_still_reads_to(self):
+        self.assertIn('Ages 18 to 44', self.texts())
+        self.assertIn('A spike of p=1 around value 4 to 5', self.texts())   # = elsewhere
+
+    def test_a_link_in_a_sentence_stays_a_link(self):
+        d = Document(self.out)
+        links = [h for p in d.paragraphs for h in p.hyperlinks]
+        self.assertEqual([(h.text, h.address) for h in links],
+                         [('Download the survey data', 'https://example.org/survey.csv')])
+
+    def test_a_repeated_address_on_another_slide_is_listed_too(self):
+        self.assertIn('the link "The survey data" (https://example.org/survey.csv) is not a link',
+                      self.done.stdout)
+
+    def test_a_link_not_kept_is_listed(self):
+        self.assertIn('the link "The codebook" (https://example.org/codebook.pdf) is not a link in '
+                      'the companion', self.done.stdout)
+
+    def test_a_title_from_the_file_name_is_flagged(self):
+        self.assertEqual(Document(self.out).core_properties.title, 'lesson')
+        self.assertIn('the document title is the file name, "lesson"', self.done.stdout)
+
+class Slips(unittest.TestCase):
+    '''Slips seen in the companion on the demo deck: a title's colon followed by a comma, a space
+    left before ?? where quote marks were removed, a capital kept after a colon became a comma,
+    letter tiles apart from their words, and a short equation laid on a figure.'''
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp()
+        cls.deck = slips_deck(os.path.join(cls.dir, 'slips.pptx'), cls.dir)
+        cls.out = os.path.join(cls.dir, 'slips.docx')
+        cls.done = subprocess.run([sys.executable, os.path.join(TOOLS, 'pptx2word.py'), cls.deck,
+                                   '-o', cls.out], capture_output=True, text=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def texts(self):
+        self.assertEqual(self.done.returncode, 0, self.done.stderr[-500:])
+        return [x[2] for x in body(self.out) if x[0] == 'p']
+
+    def test_a_title_over_two_lines_after_a_colon(self):
+        self.assertIn('Slide 1: Comm 432: Communication, Technology, and Society', self.texts())
+
+    def test_no_space_left_before_question_marks(self):
+        self.assertIn('What constitutes many??', self.texts())
+        self.assertIn('Knit .Rmd to a pdf', self.texts())          # a quoted word keeps its space
+
+    def test_a_common_word_after_a_colon_is_lowercased(self):
+        texts = self.texts()
+        self.assertIn('Note, you\u2019ll see n-1 later', texts)
+        self.assertIn('Credit, Shugars drew this', texts)            # a name keeps its capital
+        self.assertTrue(any(t.endswith('= 0. The model fits exactly') for t in texts), texts)
+
+    def test_letter_tiles_join_their_words(self):
+        texts = self.texts()
+        self.assertIn('G, Generative', texts)
+        self.assertIn('The model generates new, original text', texts)
+        self.assertIn('P, Pre-Trained. The model is trained before you use it', texts)
+        self.assertNotIn('G', texts); self.assertNotIn('P', texts)
+
+    def test_a_short_equation_on_a_figure(self):
+        texts = self.texts()
+        self.assertEqual(texts.count('mu equals 190'), 3)   # 190.1, greater than, or not said: kept
+        out = self.done.stdout
+        self.assertIn('the label "mu equals 190" on a figure is left out; its description already '
+                      'says it', out)
+        self.assertIn('the label "mu equals 190" on a figure is written as words', out)
+
 
 if __name__ == '__main__':
     unittest.main()

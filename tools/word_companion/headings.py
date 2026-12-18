@@ -136,6 +136,16 @@ def is_title_slide(s):
     if s.slide_layout.name.lower().strip() in ('title', 'title slide'): return True
     return any(ph.get('type') in ('ctrTitle', 'subTitle') for ph in s._element.iter(q('p', 'ph')))
 
+def join_lines(lines):
+    '''A text box's lines as one line: joined with commas, but a line ending in a colon runs on
+    into the next ("Comm 432:" and "Communication, Technology, and Society").'''
+    out = ''
+    for l in lines:
+        if not out: out = l
+        elif out.rstrip().endswith(':'): out = out.rstrip() + ' ' + l
+        else: out += ', ' + l
+    return out
+
 def title_slide_lines(s, skip=None):
     '''[[line, ...] per text shape] on the title slide, in reading order, decorative skipped.'''
     out = []
@@ -154,7 +164,7 @@ def front_matter(s, title, skip=None, keep_all=False):
     for lines in title_slide_lines(s, skip):
         keep = [clean_text(l, colons=False if keep_all else None) for l in lines if norm_title(l) and (keep_all or norm_title(l) not in nt)]
         if keep:
-            ctx.notes.doc.add_paragraph(', '.join(keep)); stats_inc('title page lines')
+            ctx.notes.doc.add_paragraph(join_lines(keep)); stats_inc('title page lines')
 
 # ------------------------------------------------------------------ slide headings
 def slide_heading(first, last, title):

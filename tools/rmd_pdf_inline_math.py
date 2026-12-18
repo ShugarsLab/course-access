@@ -84,6 +84,10 @@ def main():
     Primary function: on each page, give each symbol its own piece of marked content (splitting off
     the text before or after it) and its own /Span with the spoken text, then save.
     '''
+    if len(sys.argv) < 4 or {'-h', '--help'} & set(sys.argv[1:]):
+        sys.exit('usage: python3 rmd_pdf_inline_math.py in.pdf out.pdf config.json\n'
+                 'Usually run by rmd_pdf.py fix, which runs every pass in order: '
+                 'python3 rmd_pdf.py fix --help')
     src, dst, cfgp = sys.argv[1:4]
     with open(cfgp, encoding='utf-8') as fh: cfg = json.load(fh)
     read = dict(DEFAULT, **cfg.get('inline_math', {}))

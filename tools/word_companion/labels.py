@@ -6,8 +6,8 @@ import re
 from lxml import etree
 from docx.oxml.ns import qn
 from . import context as ctx
-from .common import EMU_PT, NARRATION_GEOMS, abs_box, clean_text, descr, is_decorative, is_mono, local, lower_first, ph_info, q, stats_inc, unwrap
-from .mathtext import math_words
+from .common import EMU_PT, NARRATION_GEOMS, RELATION_RE, abs_box, clean_text, descr, is_decorative, is_mono, local, lower_first, ph_info, q, stats_inc, unwrap
+from .mathtext import math_text, math_words
 from .text import autonum_of, bullet_info, para_key
 from .tables import add_cell_words, text_boxes
 from .equation_groups import has_omath, leaf_text, leaves
@@ -28,7 +28,7 @@ def collect_figures(slide):
         d = descr(el)
         if d and not is_decorative(el):
             b = abs_box(el)
-            if b is not None: ctx.notes.fig_boxes.append((b, word_stems(d)))
+            if b is not None: ctx.notes.fig_boxes.append((b, word_stems(d), d))
 
 def covered_label(el, paras, math_els, text_only):
     '''A short label inside a described figure whose words its description already says (two
@@ -39,10 +39,49 @@ def covered_label(el, paras, math_els, text_only):
     b = abs_box(el)
     if b is None: return False
     cx, cy = b[0] + b[2] / 2, b[1] + b[3] / 2
-    for fb, stems in ctx.notes.fig_boxes:
+    for fb, stems, _ in ctx.notes.fig_boxes:
         if fb[0] <= cx <= fb[0] + fb[2] and fb[1] <= cy <= fb[1] + fb[3] and word_stems(text_only) <= stems:
             return True
     return False
+
+# Words a short equation's reading uses between its symbols and numbers.
+MATH_JOINERS = {'equals', 'plus', 'minus', 'times', 'over', 'divided', 'by', 'sub', 'squared',
+                'cubed', 'to', 'the', 'power', 'of', 'is', 'less', 'greater', 'than', 'or', 'equal',
+                'not', 'about', 'approximately', 'hat', 'bar', 'and', 'capital', 'lowercase'}
+
+# A comparison a figure's description may make about a value (spatial words such as under or
+# above count only before a number).
+COMPARE_WORDS = (r'\b(?:greater|less|more|fewer|larger|smaller|higher|lower)\s+than\b'
+                 r'|\bat (?:least|most)\b|\bnot equal|\bexceeds?\b'
+                 r'|\b(?:approximately|about|roughly|nearly|around|almost)\s+\d'
+                 r'|\b(?:above|below|over|under)\s+\d')
+
+def figure_label_math(el, paras, math_els, text_only):
+    '''A short equation alone in a box on a described figure, or touching it ("mu = 190" just
+    above a normal curve's peak): a label of the figure, not a line of the slide. Returns (its
+    words, whether the figure's description already says it), or None. The description says it
+    only when the equation is an equality, each name and each whole number in it is in the
+    description (190 is not 190.1), and the description makes no comparison of its own (greater
+    than, at most), which could contradict it: when unsure, the label is kept.'''
+    if not math_els or text_only or len(paras) != 1: return None
+    sym = ''.join(math_text(m) for m in math_els).strip()
+    # Only a relation (mu = 190): a lone symbol, or one with a colon, is a symbol key waiting for
+    # its meaning, and a model formula (y ~ x) is part of the lesson.
+    if ':' in sym or '∼' in sym or '~' in sym or not RELATION_RE.search(sym): return None
+    b = abs_box(el)
+    if b is None: return None
+    for fb, stems, d in ctx.notes.fig_boxes:
+        if box_gap(b, fb) <= b[3]:                   # on it, or within a line's height of it
+            words = ' '.join(math_words(m, ctx.notes.where) for m in math_els).strip()
+            if not words or len(words.split()) > 6: return None
+            names = {w for w in re.findall(r'[a-z]+', words.lower()) if w not in MATH_JOINERS}
+            nums = re.findall(r'\d+(?:\.\d+)?', words)
+            in_d = lambda x: re.search(r'(?<![\d.])' + re.escape(x) + r'(?!\d|\.\d)', d)
+            equality = re.fullmatch(r'[^=<>≤≥≠≈]+=[^=<>≤≥≠≈]+', sym)
+            compares = re.search(COMPARE_WORDS, d, re.I) or re.search(r'[<>≤≥≠≈]', d)
+            said = bool(equality) and not compares and names <= stems and all(in_d(x) for x in nums)
+            return words, said
+    return None
 
 def is_lead_label(el):
     if local(el) != 'sp' or (ph_info(el) or ('', ''))[0] in ('title', 'ctrTitle'): return False
@@ -229,7 +268,7 @@ LABEL_LOWER = {'of', 'in', 'on', 'at', 'for', 'with', 'from', 'were', 'was', 'ar
                'that', 'which', 'did', 'do', 'does', 'not',
                'the', 'a', 'an', 'this', 'these', 'those', 'it', 'its', 'we', 'our', 'they', 'their'}
 
-def label_text(el, paras, math_els, text_only, info):
+def label_text(el, paras, math_els, text_only, info, quiet=False):
     '''A label: one short line (four words or fewer, no sentence end) alone in a box at the top
     level of the slide, not code, a list item or a placeholder's title. Its text, or None.'''
     if math_els or len(paras) != 1 or not text_only or len(text_only) > 32 or len(text_only.split()) > 4: return None
@@ -248,6 +287,7 @@ def label_text(el, paras, math_els, text_only, info):
             if iw > 0 and ih > 0 and iw * ih >= 0.25 * w * h:
                 # Which of that box's lines it sits beside isn't stored in the deck, so it is
                 # written where it is read and flagged for a join by hand.
+                if quiet: return None
                 ctx.review.append(f'{ctx.notes.where}: "{text_only}" is laid over another text box, beside one of its lines; '
                               'it is written after that box: join it to the line it belongs to')
                 return None

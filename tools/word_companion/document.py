@@ -45,6 +45,7 @@ class Notes:
             lang.set(qn('w:val'), ctx.S.LANGUAGE)
         self.changes = []        # (where, kind, before, after): every number and symbol rewritten
         self.slide = None        # the python-pptx slide being written, for inherited bullets
+        self.links_kept = set()  # (slide id, web address) for each link kept in the companion
         self.out_tables = set()  # Word tables made from program output: the number rule leaves them alone
         self.doc.add_heading(title, level=1)
         self.slide_of = {}       # body element -> 'slide 7': where each paragraph and table came from
@@ -177,6 +178,7 @@ class Notes:
             self.prefix = ''
             self.pending_symbol = None; self.pending_box = None
             self.pending_label = None   # (shape, box, info): a short label held for the text it introduces
+            self.label_tile = None      # a letter tile written before the held label (G, Generative)
         self.tables_filled = set()  # keys of the slide before's tables that a table here filled in
         self.filled_els = []        # those tables in the document, dropped if the slides share a heading
         self.pending_number = None  # a lone number box: it numbers the next paragraph
