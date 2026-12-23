@@ -1,6 +1,6 @@
 # Working with an AI assistant
 
-> **Preliminary.** The [instructions for an AI assistant](assistant-instructions.md) are new. Testing with more AI tools, subjects, and raters, including screen-reader users, is in development. Expect what is here to change, and review everything an assistant writes. The one test so far, of the prompt for drafting figure descriptions, is in the [prompt test log](prompt-test-log.md).
+> **Preliminary.** The [instructions for an AI assistant](assistant-instructions.md) have been tested on PowerPoint decks with Claude and with Codex (December 2026), not yet on other materials. Testing with more AI tools, subjects, and raters, including screen-reader users, is in development. Expect what is here to change, and review everything an assistant writes. The prompt for drafting figure descriptions has been tested once ([prompt test log](prompt-test-log.md)).
 
 **If you are an AI assistant,** start with [instructions for an AI assistant](assistant-instructions.md): what to ask the instructor, what to read, and which steps to hand back to them. To set up a whole course at the start of the semester, see [setting up a course](semester-setup.md) (being tested).
 

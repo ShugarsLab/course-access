@@ -88,8 +88,19 @@ def rgb(h): return [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
 def hexc(c): return '%02X%02X%02X' % tuple(round(min(max(v, 0), 1) * 255) for v in c)
 
 
+def to_linear(x):
+    '''One sRGB channel (0 to 1) as linear light.'''
+    return x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
+
+
+def from_linear(x):
+    '''One channel of linear light (0 to 1) as sRGB.'''
+    return x * 12.92 if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055
+
+
 def apply_mods(c, el):
-    '''lumMod, lumOff (in HSL lightness), tint (toward white), shade (toward black).'''
+    '''lumMod, lumOff (in HSL lightness), tint (toward white), shade (toward black). Tint and
+    shade are applied in linear light, as PowerPoint does: black with a 75% tint is 898989.'''
     h, l, s = colorsys.rgb_to_hls(*c)
     for m in el:
         t = m.tag.split('}')[1]; v = int(m.get('val', '100000')) / 100000
@@ -97,7 +108,7 @@ def apply_mods(c, el):
         elif t == 'lumOff': l += v
         elif t in ('tint', 'shade'):
             c = list(colorsys.hls_to_rgb(h, min(max(l, 0), 1), s))
-            c = [x + (1 - x) * (1 - v) for x in c] if t == 'tint' else [x * v for x in c]
+            c = [from_linear(to_linear(x) * v + (1 - v if t == 'tint' else 0)) for x in c]
             h, l, s = colorsys.rgb_to_hls(*c)
     return list(colorsys.hls_to_rgb(h, min(max(l, 0), 1), s))
 

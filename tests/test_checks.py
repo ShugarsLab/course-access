@@ -120,6 +120,33 @@ class ContrastTest(Decks):
         self.assertIn('no contrast failures found', out)
 
 
+class TintAndShadeTest(Decks):
+    def color(self, val, mod, amount):
+        el = parse_xml(f'<a:srgbClr xmlns:a="{A}" val="{val}">'
+                       f'<a:{mod} val="{amount}"/></a:srgbClr>')
+        return contrast.hexc(contrast.color_of(el, {}))
+
+    def test_colors(self):
+        '''Black with a 75% tint is the gray PowerPoint shows (898989); a shade works the same way;
+        a tint or shade of 100% changes nothing.'''
+        for val, mod, amount, want in (('000000', 'tint', 75000, '898989'),
+                                       ('FFFFFF', 'shade', 50000, 'BCBCBC'),
+                                       ('4472C4', 'tint', 100000, '4472C4'),
+                                       ('4472C4', 'shade', 100000, '4472C4')):
+            with self.subTest(val=val, mod=mod, amount=amount):
+                self.assertEqual(self.color(val, mod, amount), want)
+
+    def test_a_subtitle_with_the_layouts_tint_fails(self):
+        '''The classic Office theme's subtitle: the theme's black with a 75% tint, on white.'''
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[0])
+        s.shapes.title.text = 'Week 3: sampling'; s.placeholders[1].text = 'Why we sample'
+        prs.save(self.path('tint.pptx'))
+        out, fails = printed(contrast.check, self.path('tint.pptx'))
+        self.assertEqual(fails, 1)
+        self.assertIn('FAIL 3.50:1, text 898989 on FFFFFF', out)
+
+
 P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
 NAVY, WHITE = '1F3864', 'FFFFFF'
 

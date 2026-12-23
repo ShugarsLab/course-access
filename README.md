@@ -1,7 +1,5 @@
 # course-access: Accessible teaching materials
 
-**Draft. Shared for review.**
-
 This repository aims to help instructors make their content more accessible. We focus specifically on making quantitative content—including equations, figures, and code—accessible to students using a screen reader. The included guidance and tools are developed more broadly for instructors working to meet federal accessibility requirements (WCAG 2.1 Level A and AA, under the ADA Title II rule). Support for specific elements of WCAG is tracked in [WCAG coverage](guide/wcag-coverage.md).
 
 ## Quick start with an AI assistant
@@ -85,7 +83,7 @@ Whether done with an AI assistant, by scripts, or by hand, our remediation pipel
 | [`guide/`](guide/) | Principles, the pipeline, house style, rules for figures and equations, WCAG coverage, and chapters for slides, the Word companion, R Markdown, and readings; all doable by hand | Draft |
 | [`tools/`](tools/) | Python scripts: the Word companion converter, checks and fixes for decks and PDFs, and R Markdown and readings tools | Working |
 | [`tests/`](tests/) | Tests for the Word companion converter and most of the checks and fixes (alt text, contrast, equations, reading order, titles, decorative flags, covered cells, the review notes, the copy to post, PDF tags and alt text, the picture sheet), on small files the tests build themselves; GitHub runs them on every push | Started |
-| [`ai-assistant/`](ai-assistant/) | Working with an AI assistant: what to give it, prompts for any AI chat tool, a rubric | Very preliminary: one prompt, tested once |
+| [`ai-assistant/`](ai-assistant/) | Working with an AI assistant: what to give it, prompts for any AI chat tool, a rubric | The deck route tested with Claude and Codex (December 2026) |
 | [`students/`](students/) | Guides for students: working in R with a screen reader | Draft |
 | [`testing/`](testing/) | What we found when we tested our materials (the evidence the guide's rules cite), and test kits to run with a screen reader | Two screen readers so far; one kit, partly tested |
 
@@ -97,7 +95,7 @@ Also at the top level: the [roadmap](ROADMAP.md), how to [contribute](CONTRIBUTI
 
 **WCAG is the floor, not the goal.** A 2024 federal rule requires public institutions to meet WCAG 2.1 AA for course materials. The pipeline doesn't yet cover all of it, and the gaps are tracked in [WCAG coverage](guide/wcag-coverage.md). For students who use screen readers, though, it goes well beyond what WCAG asks. WCAG requires a text alternative for every figure, but not one that teaches. It requires headings and a meaningful reading order, but says nothing about a listener hearing the same chart six times across a build, or meeting a symbol before anyone has named it. Our conventions start from what a listening student needs in order to learn.
 
-These materials come from one course, one semester, and testing with two screen readers (NVDA on Windows, VoiceOver on a Mac); the results are in [test results](testing/README.md). Each rule in the guide says [where it comes from](guide/README.md#where-each-rule-comes-from): our practice, a pattern confirmed from our edits, a result found in testing (with the date and software), and so on. What has not been tested is listed as such. The readings pipeline rests on only a few articles, and our one prompt has been tested with one AI tool. Rule numbers (F1, E1, …) are provisional until the first formal release; from then on, changes are recorded in the [CHANGELOG](CHANGELOG.md). The scripts were written for decks exported from Keynote and PowerPoint and carry some of one course's habits; their README lists them.
+These materials come from one course, one semester, and testing with two screen readers (NVDA on Windows, VoiceOver on a Mac); the results are in [test results](testing/README.md). Each rule in the guide says [where it comes from](guide/README.md#where-each-rule-comes-from): our practice, a pattern confirmed from our edits, a result found in testing (with the date and software), and so on. What has not been tested is listed as such. The readings pipeline rests on only a few articles. The route with an AI assistant has been tested on PowerPoint decks with Claude and with Codex. Rule numbers (F1, E1, …) are provisional until the first formal release; from then on, changes are recorded in the [CHANGELOG](CHANGELOG.md). The scripts were written for decks exported from Keynote and PowerPoint and carry some of one course's habits; their README lists them.
 
 ## Feedback
 

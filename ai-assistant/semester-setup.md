@@ -34,7 +34,7 @@ Ask which deck to start with, or suggest one with figures and equations. Take it
 
 ## 5. Each week after
 
-Tell the instructor how to start each later deck: the quick-start prompt, with the course folder, so the assistant finds both files. At the end of each deck, the assistant proposes house-style changes from the instructor's edits and adds to the course record what the deck introduced.
+Tell the instructor how to start each later deck: the [quick-start prompt](../README.md#quick-start-with-an-ai-assistant), with the course folder, so the assistant finds both files. At the end of each deck, the assistant proposes house-style changes from the instructor's edits and adds to the course record what the deck introduced.
 
 ## 6. When you finish the setup
 
