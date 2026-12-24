@@ -98,7 +98,7 @@ class PdfAuditTest(unittest.TestCase):
         pdf = one_page_pdf(os.path.join(self.tmp.name, 'empty.pdf'))
         done = run('pdf_audit.py', '--check', pdf)
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
-        self.assertIn('the structure tree holds no tags', done.stdout)
+        self.assertIn('no tag holds any content', done.stdout)
 
     def test_no_tree_is_still_not_tagged(self):
         pdf = one_page_pdf(os.path.join(self.tmp.name, 'untagged.pdf'), tree=False)

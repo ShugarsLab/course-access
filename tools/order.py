@@ -8,7 +8,8 @@ what the order used to be, so a pass made by hand in the pane leaves no trace un
 down first. It never changes the deck.
 
 This script has three main functions:
-    check      list the slides that break the title-first or left-to-right rules (stage 4)
+    check      list the slides that break the title-first or left-to-right rules, or read text
+               before what sits above it (stage 4)
     snapshot   write every slide's reading order to a CSV (never over an existing one, unless --force)
     diff       say what moved, was added or was removed between a snapshot and the deck now
                (or between two snapshots)
@@ -26,6 +27,7 @@ stage 4 (a header before its body, the order the lecture tells it) need a person
 import argparse, csv, os, sys
 from pptx import Presentation
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ooxml
 
 # XML namespaces, written in full before a tag (P + 'cNvPr'). PresentationML (P): the slide's shape
@@ -37,6 +39,9 @@ FIELDS = ['slide', 'slide_id', 'pos', 'shape_id', 'kind', 'name', 'has_text', 'h
 
 # Side by side: tops and heights within this share of the slide's height.
 PANEL_TOLERANCE = 0.05
+
+# Same column: text boxes sharing at least this share of the narrower one's width.
+COLUMN_OVERLAP = 0.6
 
 
 # The shared answers (ooxml.py): an element's tag without its namespace; its cNvPr (id, name,
@@ -87,16 +92,25 @@ def rows(deck):
     return out
 
 
+def _is_above(b, a):
+    '''Whether box b ends above the top of box a, in the same column.'''
+    shared = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])
+    return b[1] + b[3] <= a[1] and shared >= COLUMN_OVERLAP * min(a[2], b[2]) > 0
+
+
 def check(deck):
     '''
-    Primary function for check: the slides that break two of stage 4's rules. Reports only; does
+    Primary function for check: the slides that break stage 4's rules. Reports only; does
     not change the file. Returns [(slide, problem)], slides counted from 1; a hidden slide is
     checked too, since a posted PowerPoint carries it, and its problems marked "(hidden slide)".
       title first     the title is not the first object read (decorative ones left out), or the
                       slide's title sits inside a group;
       left to right   two pictures, groups, tables or charts side by side (tops and heights within
                       PANEL_TOLERANCE of the slide's height of each other, not overlapping) are read
-                      right before left.
+                      right before left;
+      top to bottom   a text box is read before one that sits wholly above it in the same column
+                      (COLUMN_OVERLAP): answers before their question. One pair is named for each
+                      slide, as a place to look: a build can mean it on purpose.
     '''
     prs = Presentation(deck)
     height = prs.slide_height
@@ -127,6 +141,17 @@ def check(deck):
                 if side_by_side and ba[0] > bb[0]:        # a is read first but sits to the right
                     found.append((n, f'right before left: {_kind(a)} {_cnvpr(a).get("id")} is read before '
                                      f'{_kind(b)} {_cnvpr(b).get("id")}, to its left'))
+        texts = [(el, _box(el), ' '.join(''.join(t.text or '' for t in el.iter(A + 't')).split()))
+                 for el in objs if _local(el) == 'sp' and _kind(el) != 'title' and _box(el)]
+        texts = [t for t in texts if t[2]]
+        above = [(a, b) for i, a in enumerate(texts) for b in texts[i + 1:]
+                 if _is_above(b[1], a[1])]
+        if above:
+            (a, _, wa), (b, _, wb) = above[0]
+            more = f' ({len(above) - 1} more like it)' if len(above) > 1 else ''
+            named = lambda el, words: f'shape {_cnvpr(el).get("id")} {words[:30]!r}'
+            found.append((n, f'below before above: {named(a, wa)} is read before {named(b, wb)}, '
+                             f'above it in the same column{more}'))
         if ooxml.is_hidden(slide):
             found[start:] = [(m, f'{p} (hidden slide)') for m, p in found[start:]]
     return found

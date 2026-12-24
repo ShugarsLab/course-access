@@ -2,10 +2,10 @@
 instructor's replies (only bare OK and SKIP; a reply with words is passed on and its item's default
 withheld; a reply with no clear target holds the slide), replies typed among the items, the names
 the assistant may be addressed by, blocks in the earlier format, write's refusal of an OPEN item
-with no default, lines typed below the reply area, and clear's refusal while replies wait and its
-keeping the instructor's own notes; what OK approves when an item gives a proposal; and, with
-the copy sent, edits typed inside items, missing blocks, moved and deleted slides, a save with no
-edits, and a second hand-back.
+with no default, or whose OK is said only in its text, an unfinished reply, lines typed below the
+reply area, and clear's refusal while replies wait and its keeping the instructor's own notes; what
+OK approves when an item gives a proposal; and, with the copy sent, edits typed inside items,
+missing blocks, moved and deleted slides, a save with no edits, and a second hand-back.
 
 Run from the repository's top folder: python3 -m unittest discover tests
 They need only the packages in tools/requirements.txt. Set COMPANION_TOOLS to test another copy
@@ -34,7 +34,7 @@ def decisions(replies, requests=()):
     return {it['n']: it['decision'] for it in out}, slide_replies, unread
 
 
-# A block as push 1 wrote it, with its reply line under the marker.
+# A block in the earlier format, with its reply line under the marker.
 OLD_BLOCK = """=== A11Y NOTES (claude) ===
 single-stage review · 2026-12-08 · OPEN items need a reply; DONE items are already made, SKIP undoes one
 
@@ -57,6 +57,18 @@ def with_reply(block, after, text):
 
 
 class ReplyLineTest(unittest.TestCase):
+    def test_slide_1_with_next_steps_has_something_to_do(self):
+        cfg = dict(CFG, first='NEXT STEPS\n6 OPEN items, on slides 4 and 7.')
+        for spec in ({'done': SPEC['done']}, {}):
+            block = review_notes.render(1, spec, cfg)
+            self.assertIn('6 OPEN items', block)
+            self.assertNotIn('NO ACTION NEEDED', block)
+            self.assertEqual(block.split('\n')[2], review_notes.LEGEND_FIRST)
+        items, _ = review_notes.parse_block(review_notes.render(1, {'done': SPEC['done']}, cfg),
+                                            'CLAUDE')
+        self.assertEqual([it['section'] for it in items], ['DONE'])
+        self.assertIn('NO ACTION NEEDED', review_notes.render(2, {'done': SPEC['done']}, cfg))
+
     def test_every_slide_has_a_reply_line(self):
         for spec in (SPEC, {'done': SPEC['done']}):
             block = review_notes.render(2, spec, CFG)
@@ -240,6 +252,30 @@ class WordedRepliesTest(unittest.TestCase):
         self.assertTrue(d[1].startswith('held'))
         self.assertEqual(unread, ['SKIP #  (# with no item number)'])
 
+    def test_an_unfinished_reply_approves_nothing(self):
+        for reply in ('OK and', 'OK,', 'OK 1, #', 'OK 1 and', 'OK 1,', 'SKIP 1, #', 'OK 1, SKIP #'):
+            with self.subTest(reply):
+                d, slide_replies, unread = decisions([reply])
+                self.assertTrue(all(x.startswith('held') for x in d.values()), d)
+                self.assertEqual((slide_replies, len(unread)), ([], 1))
+                self.assertTrue(unread[0].startswith(reply))
+
+    def test_a_finished_list_in_any_form(self):
+        for reply in ('OK 1, 2', 'OK 1 and 2', 'OK 1, and 2', 'OK #1 #2', 'OK, 1 2.', 'ok 1,2'):
+            with self.subTest(reply):
+                d, _, unread = decisions([reply])
+                self.assertEqual(unread, [])
+                self.assertTrue(d[1].startswith('approved'), d)
+                self.assertFalse(d[2].startswith('held'), d)
+
+    def test_an_unfinished_reply_under_an_item_is_read(self):
+        block = review_notes.render(2, {'open': [CORRECTION, CORRECTION]}, CFG)
+        last = block.index('\n\n2. ')
+        block = block[:last] + '\nOK and' + block[last:]
+        items, replies = review_notes.parse_block(block, 'CLAUDE')
+        d, _, _ = review_notes.decide(items, replies, 'CLAUDE')
+        self.assertEqual(d[0]['decision'], 'reply to read: 1: OK and (default withheld)')
+
     def test_placeholder_is_listed_not_read(self):
         for reply in ('CLAUDE: your request', 'CLAUDE: Your request.'):
             d, slide_replies, unread = decisions([reply])
@@ -361,11 +397,41 @@ class DeckTest(unittest.TestCase):
         self.assertIn('move that into "default"', str(stop.exception.code))
         self.assertFalse(os.path.exists(out))
 
+    def test_write_refuses_an_ok_said_only_in_the_text(self):
+        '''read would take OK as approving the default, "add nothing".'''
+        item = {'tag': 'QUESTION',
+                'text': "What is n? If OK, I'll add a sentence to the Word version.",
+                'default': 'add nothing'}
+        for proposed in (None, 'add the sentence'):
+            with self.subTest(proposed=proposed):
+                it = dict(item, proposed=proposed) if proposed else item
+                items = os.path.join(self.tmp.name, 'ok.json')
+                with open(items, 'w') as fh:
+                    json.dump(dict(CFG, slides={'2': {'open': [it]}}), fh)
+                out = os.path.join(self.tmp.name, 'ok.pptx')
+                if proposed:
+                    self.run_quiet(review_notes.write, self.deck, items, out)
+                else:
+                    with self.assertRaises(SystemExit) as stop:
+                        review_notes.write(self.deck, items, out)
+                    self.assertIn('move it into "proposed" for slide 2, OPEN item 1 (QUESTION)',
+                                  str(stop.exception.code))
+                self.assertEqual(os.path.exists(out), bool(proposed))
+
     def test_clear_goes_ahead_with_bare_replies(self):
         self.reply('OK')
         out = os.path.join(self.tmp.name, 'cleared.pptx')
         self.run_quiet(review_notes.clear, self.notes, out)
         self.assertTrue(os.path.exists(out))
+
+    def test_clear_removes_two_letter_labels(self):
+        '''A slide with more than 26 objects runs on to [aa].'''
+        prs = Presentation(self.notes)
+        prs.slides[1].shapes.add_textbox(0, 0, 100, 100).name = '[aa] Q2'
+        prs.save(self.notes)
+        out = os.path.join(self.tmp.name, 'cleared.pptx')
+        self.run_quiet(review_notes.clear, self.notes, out)
+        self.assertEqual([s.name for s in Presentation(out).slides[1].shapes], ['Q2'])
 
 
 CORRECTION = {'tag': 'TYPO', 'text': 'the bullet says 50; the table says 51. Change 50 to 51?',

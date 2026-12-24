@@ -3,7 +3,7 @@
     flush_number   a held number written out (also flush_symbol and replay_skipped, for held
                    symbols and repeats)
     emit_figure    a figure, as its description'''
-import re
+import copy, hashlib, re
 from lxml import etree
 from docx import Document
 from docx.enum.style import WD_STYLE_TYPE
@@ -11,7 +11,7 @@ from docx.oxml.ns import qn
 from docx.shared import Pt
 from alt_audit import classify as classify_alt
 from . import context as ctx
-from .common import AUTONUM_FMT, clean_text, clip, stats_inc
+from .common import AUTONUM_FMT, SHAPE, clean_text, clip, q, shape_of, stats_inc
 from .mathtext import is_short_math, math_words
 
 # ------------------------------------------------------------------ document
@@ -52,6 +52,22 @@ class Notes:
         self.prev_slide = set(); self.this_slide = set()
         self.last_title = None; self.section_heading = None
         self.same_title = False     # this slide's title is the slide before's: a repeat on it is a build's
+        self.in_full = False        # this slide is being written again in full, since it isn't a build
+        self.number_now = 0         # this slide's number in the companion
+        self.first_on = {}          # a table's or figure's key -> the slide it was last written out on
+        self.filled_by = {}         # a table -> the next slide's table that filled it in
+        self.table_notes = {}       # a table -> the notes moved before it
+        self.fill_lines = {}        # a table -> the line standing in for its first step
+        self.step_lines = {}        # a table -> the line before it saying what it adds
+        self.axis_lines = {}        # a table -> the line before it naming its columns and rows
+        self.shown = {}             # a table -> (its data, its cells as written, whether headed)
+        self.looks = {}             # a table's key -> (header marked, cell fills) when last shown
+        self.table_rows = {}        # a table's key -> its data, to tell whether two are related
+        self.labels_on = {}         # a table's key -> (slide, its labels) when last said
+        self.label_lines = {}       # a table -> the line after it that says its labels
+        self.pointers = {}          # a line pointing back to a table -> (the table's key, its data)
+        self.table_at = {}          # a table's key -> the Word table last written for it
+        self.run_tables = set()     # keys of the tables written since the title last changed
         self.prev_title_norm = None
         self.code_fonts = set()     # the fonts read as code, listed in the report
         self.last_skipped = None; self.skip_chain = []
@@ -149,6 +165,9 @@ class Notes:
             self.this_slide.add(key)
         self.last_skipped = None; self.skip_chain = []
         p = self.doc.add_paragraph(style=style)
+        if (self.in_full and key in self.prev_slide and not self.prefix
+                and self.pending_symbol is None):
+            self.repeated.append((p._p, key))
         if self.pending_symbol is not None:
             ms = self.pending_symbol; self.pending_symbol = None; self.pending_box = None
             if all(is_short_math(m) for m in ms):
@@ -163,6 +182,25 @@ class Notes:
             self.prefixed.add(p._p)
         self.stats['paragraphs'] += 1
         return p
+
+    def mark(self):
+        '''Where the document stands before a slide's body is written, so back_to() can undo it.'''
+        held = {k: copy.copy(v) if isinstance(v, (set, list, dict)) else v
+                for k, v in vars(self).items()}
+        return list(self.doc.element.body), held, len(ctx.review)
+
+    def repeats_since(self, mark):
+        '''How many repeats were skipped since mark().'''
+        return self.stats['repeats skipped'] - mark[1]['stats']['repeats skipped']
+
+    def back_to(self, mark):
+        '''Take out what was written since mark(), and put back what these notes held then.'''
+        body, held, n_review = mark
+        before = set(body)
+        for el in list(self.doc.element.body):
+            if el not in before: self.doc.element.body.remove(el)
+        vars(self).update(held)
+        del ctx.review[n_review:]
 
     def new_slide(self, where=''):
         self.prev_slide = self.this_slide; self.this_slide = set()
@@ -195,6 +233,11 @@ class Notes:
         self.prefix_box = None; self.prefix_points = []
         self.slide_items = []       # (box, first Word paragraph or None for a table), in writing order
         self.prefixed = set()       # Word paragraphs that already took a narration lead-in
+        self.repeated = []          # (Word paragraph, key) of what is also on the slide before
+        self.box_of = {}            # those paragraphs' text boxes
+        self.axes = {}              # id of a table shape -> the labels of its columns and rows
+        self.axis_shapes = []       # those labels' shapes, written with the table
+        self.edge_labels = {}       # a slide table -> the labels grouped with it, with their cells
 
 def flush_number():
     '''A lone number box with nothing after it to number: written as it is, and flagged.'''
@@ -210,7 +253,7 @@ def replay_skipped():
     redo = ctx.notes.last_skipped; ctx.notes.last_skipped = None
     if len(chain) >= 2:
         k, lead = chain[-2]
-        text, math = (k.split('|', 1) + [''])[:2]
+        text, math = (k.split(SHAPE)[0].split('|', 1) + [''])[:2]
         if lead is not None and not math.strip() and text.rstrip().endswith((':', '…', '...')):
             lead(); stats_inc('lead-ins kept with a repeat')
     redo()
@@ -221,12 +264,53 @@ def flush_symbol():
         for m in ctx.notes.pending_symbol: p._p.append(m)
         ctx.notes.pending_symbol = None; ctx.notes.pending_box = None
 
-def emit_figure(text, where, force=False, kind='figure'):
+def same_as_before(key, kind, prefix=''):
+    '''A figure or table heard already gets a line saying where it was ("Figure. The same as on
+    slide 12.") rather than being heard again:
+        a figure or table on the slide before, where this slide shares its title but isn't a build
+          (Notes.in_full)
+        a table on the slide before, whatever its title, or earlier under the same title
+    Returns the line's Word paragraph, or None; if None, notes where the figure or table is now.'''
+    n = ctx.notes
+    again = n.in_full and key in n.prev_slide
+    if kind == 'Table' and ctx.S.SLIDE_HEADINGS:
+        again = again or key in n.prev_slide or key in n.run_tables
+    if again and key in n.first_on:
+        n.this_slide.add(key); n.last_skipped = None
+        p = n.doc.add_paragraph(f'{prefix or kind + ". "}The same as on slide {n.first_on[key]}.')
+        stats_inc('repeated figures and tables as one line')
+        return p._p
+    if key not in n.prev_slide or not n.same_title: n.first_on[key] = n.number_now
+    return None
+
+R_NS = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}'
+
+def figure_content(el):
+    '''A short code for what a figure shows, from its pictures (and how each is cropped), its chart
+    or diagram, and the text on it, so two figures with one description can be told apart. Empty
+    when it is only drawn shapes.'''
+    found, part = hashlib.sha256(), ctx.notes.slide.part
+    n = 0
+    text = ' '.join(''.join(t.text or '' for t in ap.iter(q('a', 't'), q('m', 't'))) + shape_of(ap)
+                    for ap in el.iter(q('a', 'p')))
+    if text.strip(): found.update(' '.join(text.split()).encode()); n = 1
+    for x in el.iter():
+        if not isinstance(x.tag, str): continue
+        if x.tag.endswith('}srcRect'): found.update(repr(sorted(x.items())).encode())
+        for name, rid in x.items():
+            if not name.startswith(R_NS) or x.tag.endswith(('}hlinkClick', '}hlinkHover')): continue
+            try: found.update(part.related_part(rid).blob)
+            except (KeyError, ValueError): found.update(rid.encode())     # a linked file
+            n += 1
+    return found.hexdigest()[:12] if n else ''
+
+def emit_figure(text, where, force=False, kind='figure', el=None):
     '''A figure (picture, described group, chart, SmartArt) as its alt text, in place, after
     FIGURE_PREFIX ("Figure. "). A figure with no description is written "[No description]" and
     flagged, with kind naming it in the flag ("chart with no description"). A description that is
     a file name or a placeholder, such as "image.png" or "Picture 3" (alt_audit.py's rules), is
-    written and flagged.'''
+    written and flagged. el: the figure's shape, so a different picture with the description of the
+    slide before's isn't skipped as a repeat (figure_content).'''
     flush_symbol()
     if not text:
         ctx.review.append(f'{where}: {kind} with no description')
@@ -237,12 +321,23 @@ def emit_figure(text, where, force=False, kind='figure'):
         pre = ctx.notes.prefix.rstrip(); ctx.notes.prefix = ''; ctx.notes.prefix_box = None
         ctx.notes.doc.add_paragraph(pre if re.search(r'[.!?:…]$', pre) else pre + '.')
         ctx.notes.stats['paragraphs'] += 1; stats_inc('narration before a figure')
-    p = ctx.notes.para(None, 'FIG|' + text, force=force, redo=lambda: emit_figure(text, where, force=True))
+    verdict = classify_alt(text, '')
+    named = verdict in ('FILENAME', 'GENERIC')     # not a description: two pictures can share it
+    content = figure_content(el) if el is not None else ''
+    key = f'FIG|{text}|{content}'
+    if named and not content: key = None           # nothing to tell it from another: never a repeat
+    prev = ctx.notes.prev_slide
+    changed = key not in prev and any(k.startswith(f'FIG|{text}|') for k in prev)
+    if not named and same_as_before(key, 'Figure', ctx.S.FIGURE_PREFIX) is not None: return
+    p = ctx.notes.para(None, key, force=force,
+                       redo=lambda: emit_figure(text, where, True, kind, el))
     if p is None: return
+    if changed and not named:
+        ctx.review.append(f'{where}: a different {kind} from the slide before, with the same '
+                          f'description; say what changed: "{clip(text, 60)}"')
     p.add_run(ctx.S.FIGURE_PREFIX + clean_text(text))
     ctx.notes.stats['figures'] += 1
-    verdict = classify_alt(text, '')
-    if verdict in ('FILENAME', 'GENERIC'):
+    if named:
         ctx.review.append(f'{where}: {kind} description is a {"file name" if verdict == "FILENAME" else "placeholder"}, '
                       f'not a description: "{text[:60]}"')
     marks = sorted(set(re.findall(r'[=%()]', text)))

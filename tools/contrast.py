@@ -191,10 +191,10 @@ def picture_pixels(pic, pbox, part, tbox):
         try:
             from PIL import Image
             blob = part.related_part(rid).blob
-            _picture_images[key] = Image.open(io.BytesIO(blob)).convert('RGBA')
+            _picture_images[key] = part, Image.open(io.BytesIO(blob)).convert('RGBA')
         except Exception:
-            _picture_images[key] = None
-    im = _picture_images[key]
+            _picture_images[key] = part, None
+    im = _picture_images[key][1]        # the part is kept too, so no other part can take its id
     if im is None: return None
     px, py, pw, ph = pbox
     tx, ty, tw, th = tbox
@@ -475,6 +475,18 @@ def size_bold(r, para, inherited, body, default_bold=None):
     return (int(sz) / 100 if sz else 18.0), bold
 
 
+def alignment(para, inherited, body):
+    '''A paragraph's alignment ('l', 'ctr', 'r', ...), looked for in the same places as its size.'''
+    ppr = para.find(A + 'pPr')
+    if ppr is not None and ppr.get('algn'): return ppr.get('algn')
+    lvl = int(ppr.get('lvl', '0')) if ppr is not None else 0
+    lst = body.find(A + 'lstStyle')
+    for st in ([lst] if lst is not None else []) + inherited:
+        d = st.find(A + f'lvl{lvl + 1}pPr') if st is not None else None
+        if d is not None and d.get('algn'): return d.get('algn')
+    return 'l'
+
+
 def styles_for(sp, slide):
     '''The inherited list styles for a shape: its placeholder's on the layout and master, then the
     master's text styles.'''
@@ -599,6 +611,24 @@ def covered(b, ub):
     return max(w, 0) * max(h, 0) / (b[2] * b[3]) if b[2] and b[3] else 1
 
 
+def text_box(b, body, el, inherited):
+    '''Roughly where a text box's words are drawn, when its box is wider than they are: b narrowed to
+    the longest line, on the side its paragraphs are aligned to. The width is a generous estimate
+    (0.6 of the font size a character), so it errs toward the whole box.'''
+    widest, aligned = 0, set()
+    for para in body.iter(A + 'p'):
+        width = 0
+        for r in para.iter(A + 'r', M + 'r'):
+            text = ''.join(t.text or '' for t in r.iter(A + 't', M + 't'))
+            width += 0.6 * 12700 * size_bold(r, para, inherited, body)[0] * len(text)
+        if width: aligned.add(alignment(para, inherited, body))
+        widest = max(widest, width)
+    if not widest or widest >= b[2] or len(aligned) != 1: return b
+    side = aligned.pop()
+    x = b[0] + (b[2] - widest) / 2 if side == 'ctr' else b[0] + b[2] - widest if side == 'r' else b[0]
+    return [x, b[1], widest, b[3]]
+
+
 def underlay(slide, scheme):
     '''What the master and layout draw under the slide's own shapes (unless the slide or layout hides them).'''
     layout = slide.slide_layout
@@ -624,7 +654,8 @@ def check(path, show_all=False, wcag_large=False):
         whole table, banded rows and columns, first and last row and column);
       * a fill taken from the group it sits in (grpFill);
       * otherwise the nearest filled shape underneath it: earlier in the drawing order, on the
-        slide or on its layout and master, covering the middle and at least half of the text box
+        slide or on its layout and master, covering the middle and at least half of the text box,
+        or nearly all of its words where the box is wider than they are (text_box())
         (for a freeform, inside its outline, not just its box);
       * or else the slide's background (its own, or its layout's or master's).
     A see-through fill is blended with what is under it, whether it is the text box's own or a
@@ -689,7 +720,9 @@ def check(path, show_all=False, wcag_large=False):
                         for under, ug, upart in reversed(items[:k]):
                             ub = box(under, slide)
                             if ub is None or not (ub[0] <= cx <= ub[0] + ub[2] and ub[1] <= cy <= ub[1] + ub[3]): continue
-                            if covered(b, ub) < 0.5: continue      # a small shape (an icon) the text only runs over
+                            if covered(b, ub) < 0.5:               # a small shape (an icon) the text only runs over,
+                                words = text_box(b, body, el, inherited)      # unless the words fit in it
+                                if covered(words, ub) < 0.9: continue
                             if not inside_outline(under, ub, cx, cy): continue   # a freeform's box is not its outline
                             if under.tag == P + 'pic':
                                 note, pic = 'a picture', (under, ub, upart); break
@@ -779,11 +812,17 @@ def check(path, show_all=False, wcag_large=False):
                         e = found.setdefault(key, {'head': head, 'need': need_s, 'tex': tex_note,
                                                    'slides': [], 'kinds': {}})
                         if n not in e['slides']: e['slides'].append(n)
-                        # kinds of text with this pair: where it's drawn, what it is, and (for a
-                        # pair that is measured) whether it counts as large
-                        kind_key = (where_drawn(epart, slide), role_of(el, cell), large_note)
+                        # kinds of text with this pair: where it's drawn, what it is, and whether
+                        # it counts as large; for text that isn't measured, its color instead, so
+                        # text that reads well can't stand for text that doesn't
+                        kind_key = (where_drawn(epart, slide), role_of(el, cell),
+                                    f', color {hexc(fg)}' if key[0] == 'note' else large_note)
+                        # a run can be one letter (a heading in small caps): show its line instead
+                        words = text.strip()
+                        if len(words) < 3:
+                            words = ''.join(t.text or '' for t in para.iter(A + 't', M + 't'))
                         g = e['kinds'].setdefault(kind_key, {'sizes': set(), 'slides': [],
-                                                             'text': text.strip()[:40]})
+                                                             'text': words.strip()[:40]})
                         g['sizes'].add((round(eff, 1), bold))
                         if n not in g['slides']: g['slides'].append(n)
     fails = 0
@@ -795,6 +834,7 @@ def check(path, show_all=False, wcag_large=False):
         if len(kinds) == 1:
             (where, role, large_note), g = kinds[0]
             size = f', {size_range(g["sizes"])}' if measured else ''
+            if not measured: large_note = ''                    # one color: nothing to tell apart
             drawn_from = ''
             if where != 'slide': drawn_from = f' [text on the {where}, shown on these slides]'
             notes = f'{e["need"]}{large_note}{e["tex"]}{drawn_from}'
@@ -804,7 +844,7 @@ def check(path, show_all=False, wcag_large=False):
         print(f'  {on(e["slides"])}: {e["head"]}{e["need"]}{e["tex"]}, '
               f'in {len(kinds)} kinds of text:')
         for (where, role, large_note), g in kinds:
-            what = f'{role}, {size_range(g["sizes"])}{large_note}' if measured else role
+            what = f'{role}, {size_range(g["sizes"])}{large_note}' if measured else role + large_note
             shown = f'{what}: {on(g["slides"])}'
             if where != 'slide': shown = f'{what}, on the {where}, shown on {on(g["slides"])}'
             print(f'      {shown}: {g["text"]!r}')

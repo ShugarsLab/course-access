@@ -41,11 +41,12 @@ Without -o, the deck is changed in place: not while it is open in PowerPoint, an
 in `_snapshots/` first (`guard.py`). Render the slide afterwards and compare it with the copy.
 '''
 
-import argparse, copy
+import argparse, copy, os, sys
 from lxml import etree
 from pptx import Presentation
 from pptx.oxml.ns import qn
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guard
 import ooxml
 

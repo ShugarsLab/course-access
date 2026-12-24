@@ -22,9 +22,10 @@ Usage:
 The expected count goes to pdf_audit.py --check --expect-formulas N. The drafted reading is
 mathspeech.py's, for comparison; nested equations are marked "check" (nested()).
 '''
-import argparse, re, sys, zipfile
+import argparse, os, re, sys, zipfile
 from collections import Counter
 from lxml import etree
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mathspeech
 import ooxml
 

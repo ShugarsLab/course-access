@@ -14,8 +14,7 @@ speak(math) -> str, where math is a list of m:oMath elements (ElementTree or lxm
 
 How it works: _node() turns each piece of the equation tree into Items (an operand, an
 operator, a bracket); _join() turns a list of Items into words, deciding where to say
-"times", "negative", "the quantity" and where a comma closes a group; speak() runs the
-two over each equation.
+"times", "negative", "all of" and "all squared"; speak() runs the two over each equation.
 
 Reading a linearized STRING of the math loses structure: a sub-and-superscript (d_i squared)
 comes out as "di2", a summation's limits run together ("j equals 1nx"), and a bar over a
@@ -26,7 +25,9 @@ equation-reading rules in the guide's equations chapter:
 - fractions by length: "a divided by b" when short, otherwise "a fraction where the numerator
   is ... and the denominator is ...";
 - "end of the square root" only when nothing else marks where the radical stops;
-- grouping parentheses kept literal; implied multiplication read as "times";
+- a group in parentheses marked only where the order of operations doesn't give it already:
+  "v sub i minus mu, all squared", "1 minus all of a plus b";
+- implied multiplication read as "times";
 - a bar changes the symbol: mu bar, mu bar sub i.
 
 '''
@@ -141,13 +142,75 @@ def _seq(e):
     return _join(_items(e))
 
 
+def _closing(items, i):
+    '''The index of the bracket that closes the one open at items[i], or the end of the list.'''
+    depth = 0
+    for k in range(i + 1, len(items)):
+        if items[k].kind == 'open':
+            depth += 1
+        elif items[k].kind == 'close':
+            if depth == 0:
+                return k
+            depth -= 1
+    return len(items)
+
+
+def _group(items, i, prev):
+    '''How the group in brackets that opens at items[i] is marked aloud: (the words before it,
+    whether a comma closes it). prev is the item before it.
+
+    - A power: "v sub i minus mu, all squared". After an operation, the start is said too: "1 minus
+      all of a plus b, squared". In a sum, "each" keeps the square on each term: "the sum of each
+      v sub i minus mu, all squared". The square of a whole sum is "the whole sum squared".
+    - A plus, a minus or an equals sign inside: "all of", where leaving it out would change the
+      meaning ("n times all of n minus 1", "all of a plus b, times c"). Nothing where it wouldn't.
+    - Anything else: nothing. The order of operations already groups it ("190 plus or minus 1
+      times 6.5"), or it is a single symbol ("beta sub 1 times age").'''
+    end = _closing(items, i)
+    after, then = (items[end + 1:end + 3] + [None, None])[:2]
+    inside = _join(items[i + 1:end])
+    adds = re.search(r'\b(?:plus|minus|equals)\s|\bis (?:less|greater|not equal)', inside)
+    starts = (prev is None or prev.kind in ('open', 'comma')
+              or prev.kind == 'op' and prev.text in RELATIONS)
+    if after is not None and after.kind == 'postfix':
+        in_sum = getattr(items[i], 'in_sum', False) or getattr(prev, 'in_sum', False)
+        one_sum = (inside.startswith('the sum ')
+                   and not re.search(r'\b(?:plus|minus) the sum\b', inside))
+        if one_sum and not in_sum:
+            after.said = f'the whole sum {after.text}' + (',' if then is not None else '')
+            return '', True
+        if not adds and not re.search(r'\s(?:times|divided)\s|^(?:negative|a|the)\s', inside):
+            return '', False
+        if starts or in_sum:
+            after.said = f'all {after.text}' + (',' if then is not None else '')
+            each = in_sum and adds and not re.match(r'(?:a|the)\s', inside)
+            return ('each' if each else ''), True
+        return 'all of', True
+    if not adds:
+        divides = prev is not None and prev.kind == 'op' and prev.text in '/÷'
+        return ('all of' if divides and re.search(r'\s(?:times|divided)\s', inside) else ''), False
+    multiplied = after is not None and (after.kind in ('operand', 'open', 'prefix')
+                                        or after.kind == 'op' and after.text in '×·⋅∗/÷')
+    if not multiplied and (starts or prev.kind == 'op' and prev.text == '+'):
+        return '', after is not None
+    return 'all of', True
+
+
 def _join(items):
     '''Items -> text: operators spelled out, unary minus as "negative", juxtaposed operands as "times".'''
     out, prev = [], None
+    commas = []       # for each group still open, whether a comma closes it
+    dist = 0          # after ~: 1, then 2 at the distribution's name, 3 inside its brackets
     fn_args = None                  # 'list' after "N of": the next operand's commas become "and"
     # Brackets typed as characters, N ( mu , sigma ): mark an opening bracket whose group holds a
     # comma, so it reads as a function's list like a built one.
     for i, it in enumerate(items):
+        if it.kind == 'open':
+            # a sum in the brackets makes them a group, not a distribution's parameters
+            inside = items[i + 1:]
+            ends = next((k for k, x in enumerate(inside) if x.kind == 'close'), len(inside))
+            it.has_sum = any(x.text in ('+', '×', '·', '*')
+                             or re.search(r' (?:plus|times) ', x.text) for x in inside[:ends])
         if it.kind == 'open' and not hasattr(it, 'nargs'):
             depth = 0
             for later in items[i + 1:]:
@@ -171,36 +234,40 @@ def _join(items):
                 continue
             if it.text == '+' and (prev is None or prev.kind in ('op', 'open', 'comma')):
                 continue
-            out.append(OPS[it.text])
+            out.append(OPS[it.text]); dist = 1 if it.text in '~∼' else 0
         elif it.kind == 'open':
-            # Grouping is spoken, not punctuated (parentheses read badly aloud). "the quantity ... ,"
-            # follows spoken-math practice; the comma is the
-            # end marker, since pauses alone do not carry scope (ETS 2016).
+            # Grouping is spoken, not punctuated (parentheses read badly aloud): _group() says how
             if prev is not None and prev.kind == 'operand' and prev.text in FUNCS and out and out[-1] == prev.text:
                 # exp(b0) typed as letters, not built as a function: read as one, "e to the power of"
-                out[-1] = FUNCS[prev.text]; prev = it; fn_args = 'one'
+                out[-1] = FUNCS[prev.text]; prev = it; fn_args = 'one'; commas.append(True)
+                continue
+            if dist == 2 and not it.has_sum:
+                # X ~ N(0,1): a distribution and its parameters, "N of 0, 1"
+                out.append('of'); prev = it; dist = 3; fn_args = None; commas.append(True)
                 continue
             if prev is not None and prev.kind == 'operand' and getattr(it, 'nargs', 1) > 1 and out and out[-1] == prev.text:
                 # N(mu, sigma): a letter with a list in brackets is a function of it, "N of mu and sigma"
-                out.append('of'); prev = it
+                out.append('of'); prev = it; commas.append(True)
                 fn_args = 'chars' if not hasattr(it, 'args') else 'list'   # typed brackets: commas are items
                 continue
+            lead, comma = _group(items, items.index(it), prev)
             if prev is not None and prev.kind in ('operand', 'close', 'postfix'):
                 out.append('times')
-            out.append('the quantity')
+            out.append(lead); commas.append(comma)
         elif it.kind == 'close':
             if fn_args == 'chars': fn_args = None
-            out.append(',')
+            if not commas or commas.pop(): out.append(',')
+            dist = 0
         elif it.kind == 'comma':
             out.append('and' if fn_args == 'chars' else ',')
         elif it.kind == 'prefix':
             if prev is not None and prev.kind in ('operand', 'close', 'postfix'):
                 out.append(', times' if prev.kind == 'postfix' else 'times')
             out.append(it.text)
-            prev = Item('', 'op')
+            prev = Item('', 'op'); prev.in_sum = True
             continue
         elif it.kind == 'postfix':
-            out.append(it.text)
+            out.append(getattr(it, 'said', it.text))
         else:
             if prev is not None and prev.kind == 'operand' and prev.text == 'S' and \
                     (it.text in ('E', 'D') or it.text.startswith(('E ', 'D '))):
@@ -218,14 +285,15 @@ def _join(items):
                 txt = txt.replace(', ', ' and ')
             if fn_args != 'chars': fn_args = None
             out.append(txt)
+            dist = 2 if dist == 1 and re.search(r'[^\W\d_]', txt) else dist if dist == 3 else 0
         prev = it
     s = ' '.join(x for x in out if x)
     s = re.sub(r'([(\[{]) ', r'\1', s)
     s = re.sub(r' ([)\]}])', r'\1', s)
     s = re.sub(r' ,', ',', s)
     s = re.sub(r',(\s*,)+', ',', s)
-    # a group that already opens with its own scope word needs no "the quantity"
-    s = re.sub(r'the quantity (the |a fraction)', r'\1', s)
+    # a group that already opens with its own scope word needs no "all of"
+    s = re.sub(r'\ball of (the |a fraction)', r'\1', s)
     return s.strip().rstrip(',').strip()
 
 
@@ -264,7 +332,9 @@ def _node(e):
         if _is_simple(num) and _is_simple(den):
             it = Item(f'{num} divided by {den}', simple=False)
         else:
-            it = Item(f'a fraction where the numerator is {num} and the denominator is {den}', simple=False)
+            pause = ',' if ',' in num else ''       # the last comma in it needs a partner
+            it = Item(f'a fraction where the numerator is {num}{pause} '
+                      f'and the denominator is {den}', simple=False)
         it.frac = True
         return [it]
     if tag == 'rad':                                 # a root
@@ -317,7 +387,10 @@ def _node(e):
         sub = _children(e, 'sub'); sup = _children(e, 'sup')
         st = _seq(sub) if sub is not None else ''
         su = _seq(sup) if sup is not None else ''
-        body = _seq(_children(e, 'e'))
+        inside = _items(_children(e, 'e'))
+        if inside and inside[0].kind == 'open':
+            inside[0].in_sum = True
+        body = _join(inside)
         lead = _sum_lead(word, _lim(st), su)
         return [Item(f'{lead} {body}', simple=False)]
     if tag == 'd':                                   # brackets; |x| as "the absolute value of"

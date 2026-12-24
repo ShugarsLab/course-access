@@ -13,20 +13,24 @@ A slide or a pass that fails is undone (snapshot, restore), skipped, and flagged
 import copy, csv, os, re, shutil, traceback, zipfile
 from pptx import Presentation
 from pptx.exc import PackageNotFoundError
+from docx.oxml.ns import qn
 from docx.shared import Pt
 import ooxml
 from guard import lock_files
 from . import context as ctx
 from .settings import Settings, find_house_style, read_house_style
-from .common import clean_text, clean_title, is_decorative, q, stats_inc
-from .passes import add_code_markers, letter_case_pass, number_pass, signs_pass, symbol_key_pass, tidy_spacing
+from .common import SKIP_PH, clean_text, clean_title, clip, descr, is_decorative, local, ph_info
+from .common import SHAPE, q, stats_inc, unwrap
+from .passes import add_code_markers, equation_pass, keep_spaces, letter_case_pass, list_pass
+from .passes import number_pass, paren_pass, signs_pass, symbol_key_pass, tidy_spacing
 from .output_tables import output_tables
-from .document import Notes, flush_number, flush_symbol
-from .text import flush_label
+from .document import Notes, figure_content, flush_number, flush_symbol
+from .text import flush_label, key_text, para_key
 from .headings import agenda_items, agenda_plan, close_titles, front_matter, is_title_slide, join_lines, norm_title, slide_heading, title_slide_lines
-from .tables import drop_filled_tables, grid_table, looks_like_grid
-from .labels import collect_figures, place_trailing_narration
-from .walk import walk
+from .tables import carry_notes, drop_filled_tables, drop_step_lines, grid_table, looks_like_grid
+from .tables import point_to_filled_tables, related, table_axes, table_data, table_notes
+from .labels import collect_figures, place_trailing_narration, touched
+from .walk import drop_named_symbol, walk
 
 SKIPPED_LINE = 'This slide could not be converted; check it in the slides or the PDF.'
 
@@ -82,7 +86,7 @@ def convert(deck, out=None, changes=None, settings=None, house_style='auto'):
 
     # 5. Passes over the whole document: output as tables, code markers, spacing, numbers.
     document_passes(writer.failures)
-    links_lost(slides)
+    links_lost(slides); slide_links(slides)
 
     # 6. Save: the generated copy in _snapshots/, and <deck>.docx unless an edited one exists.
     # 7. Report: what was read, counted, flagged and changed; printed, and saved beside the copy.
@@ -186,6 +190,62 @@ def document_title(prs, ts, base):
                           '(File › Properties)')
     return title
 
+def slide_text(slide):
+    '''What a slide says outside its title, its slide-number, date and footer boxes and its
+    described figures, as two dicts of {paragraph key: its text}: what is read, and what is marked
+    decorative.'''
+    shown, decorative = {}, {}
+    title = slide.shapes.title._element if slide.shapes.title is not None else None
+    def collect(container, hidden):
+        for child in container:
+            el = unwrap(child)
+            if el is None or el is title: continue
+            deco = hidden or is_decorative(el)
+            if local(el) == 'grpSp':
+                if not descr(el): collect(el, deco)
+            elif local(el) == 'sp' and (ph_info(el) or ('', ''))[0] not in SKIP_PH:
+                for ap in el.iter(q('a', 'p')):
+                    key = para_key(ap)
+                    if re.search(r'\w', key):
+                        said = decorative if deco else shown
+                        said[key] = ' '.join(key_text(key).split())
+    collect(slide.shapes._spTree, False)
+    return shown, decorative
+
+def slide_pictures(slide):
+    '''The pictures, charts, diagrams and tables on a slide, as two sets of codes for what each
+    shows (figure_content): those that are read, and those marked decorative.'''
+    shown, decorative = set(), set()
+    def collect(container, hidden):
+        for child in container:
+            el = unwrap(child)
+            if el is None: continue
+            deco = hidden or is_decorative(el)
+            if local(el) == 'grpSp': collect(el, deco)
+            elif local(el) in ('pic', 'graphicFrame'):
+                tbl = el.find('.//' + q('a', 'tbl'))
+                (decorative if deco else shown).add(
+                    figure_content(el) if tbl is None else repr(table_data(tbl)))
+    collect(slide.shapes._spTree, False)
+    return shown, decorative
+
+def slide_links(slides):
+    '''Step 5: each link or button that goes to another slide, as a line for the review list. The
+    companion keeps its text only, and a button's text can read as a stray line.'''
+    number = {s.part: i for i, s in enumerate(slides)}
+    from .text import R_ID
+    for i, s in enumerate(slides):
+        for h in s._element.iter(q('a', 'hlinkClick')):
+            if 'hlinksldjump' not in (h.get('action') or ''): continue
+            try: to = number.get(s.part.rels[h.get(R_ID)].target_part) if h.get(R_ID) else None
+            except KeyError: to = None
+            holder = h.getparent().getparent()          # the run, or the shape's nvSpPr
+            if h.getparent().tag != q('a', 'rPr'): holder = holder.getparent()
+            text = ' '.join(''.join(t.text or '' for t in holder.iter(q('a', 't'))).split())
+            goes = f'to {ctx.slide_label(to)}' if to is not None else 'to a slide the companion leaves out'
+            ctx.review.append(f'{ctx.slide_label(i)}: "{text[:50] or "a shape"}" is a link {goes}; the '
+                              'companion keeps only its text, so say where to go, or take the line out')
+
 def links_lost(slides):
     '''Step 5: each web link in the slides' text that the companion didn't keep (a link in a table,
     say), as a line for the review list. A link counts as kept when the same address is a link
@@ -247,6 +307,7 @@ class SlideWriter:
         self.title_level = 3 if has_sections or parts else 2   # slide titles sit under the section headings
         self.in_section = False                     # slides before the first section sit at level 2
         self.lists = []                             # (slide number, items) for agendas written in full
+        self.on_slide = ({}, {}, set(), set())      # the last slide's text and pictures
         self.run = None                             # the heading the last slide wrote: a build can join it
 
     def write_slide(self, i, s):
@@ -288,6 +349,8 @@ class SlideWriter:
         n = i + 1                               # the slide's page in the exported PDF
         where = ctx.slide_label(i)              # PowerPoint's number, for the review list
         ctx.notes.new_slide(where); ctx.notes.slide = s
+        ctx.notes.in_full = False; ctx.notes.number_now = n
+        before, self.on_slide = self.on_slide, slide_text(s) + slide_pictures(s)
         if self.early and self.early[0] == i:
             h = clean_title(self.early[1])
             ctx.notes.doc.add_heading(h, level=2); ctx.notes.section_heading = h; self.in_section = True
@@ -298,6 +361,7 @@ class SlideWriter:
         # (an equation, or a symbol's meaning, repeated on a new slide).
         ctx.notes.same_title = norm_title(tt) == ctx.notes.prev_title_norm
         ctx.notes.prev_title_norm = norm_title(tt)
+        if not ctx.notes.same_title: ctx.notes.run_tables = set()
         agenda, sec_name = self.plan.get(i, (None, None))   # 'first', 'section', 'intro', 'closing'
         if agenda == 'section' and not sec_name:
             ctx.review.append(f'{where}: agenda slide with no matching section name')
@@ -313,8 +377,52 @@ class SlideWriter:
             hp = self.numbered_heading(i, n, where, s, tt, agenda, sec_name)
             if hp is None:
                 self.run = None; return         # a repeated agenda, written as one line
+        undo = ctx.notes.mark()
         self.slide_body(s, where, t_el)
+        if ctx.S.SLIDE_HEADINGS and ctx.notes.repeats_since(undo):
+            if not self.adds_only():
+                # The slide has its own heading, so what it shares with the slide before is written
+                # again: a formula its new labels explain, a question its new answers belong to. A
+                # figure or table on both gets a line saying where it was (same_as_before).
+                ctx.notes.back_to(undo)
+                ctx.notes.same_title = False; ctx.notes.in_full = True
+                self.slide_body(s, where, t_el)
+                if not ctx.S.REPEATED_SENTENCES: leave_out_repeats(where, hp)
+                stats_inc('slides with a repeated title written in full')
+                if ctx.S.BUILD_RANGES:
+                    ctx.review.append(f'{where}: same title as the slide before, but not a build '
+                                      '(some of that slide isn\'t on this one), so it has its own '
+                                      'heading and is written in full; if it is a build, join the '
+                                      'headings')
+            elif (hp._p.getnext().tag == qn('w:sectPr')
+                  and not (ctx.S.BUILD_RANGES and self.is_build(n, tt, agenda))):
+                ctx.notes.doc.add_paragraph(ctx.S.NOTHING_NEW); stats_inc('slides with nothing new')
+        self.repeats_left_out(where, before, hp)
         if ctx.S.SLIDE_HEADINGS: self.join_build(n, where, tt, agenda, hp)
+
+    def repeats_left_out(self, where, before, hp):
+        '''What is marked decorative on this slide and was on the one before is left out, like
+        anything decorative. In a build that is right. On any other slide what is new may need its
+        text or equations (a question its answers belong to), so the slide goes on the review list.
+        A heading left with nothing under it gets the line that says so, whether the repeats are
+        text or pictures.'''
+        shown, decorative, _, pictures = self.on_slide
+        prev = {**before[0], **before[1]}
+        if (hp is not None and hp._p.getnext().tag == qn('w:sectPr') and ctx.notes.same_title
+                and (decorative or pictures) and all(k in prev for k in decorative)
+                and pictures <= before[2] | before[3]):
+            ctx.notes.doc.add_paragraph(ctx.S.NOTHING_NEW); stats_inc('slides with nothing new')
+        gone = [t for k, t in decorative.items() if k in prev]
+        if not gone: return
+        if not ctx.notes.same_title or set(prev) - set(shown) - set(decorative):
+            # one wording for every slide, so the list joins them into one line
+            ctx.review.append(f'{where}: text marked decorative as a repeat of the slide before '
+                              'is left out (listed below); if something new on the slide needs it, '
+                              'such as a question its answers belong to, clear the decorative flag '
+                              'in the deck')
+            some = '; '.join(clip(t, 40) for t in gone[:3])
+            if len(gone) > 3: some += f'; and {len(gone) - 3} more'
+            ctx.notes.changes.append((where, 'repeats marked decorative', some, 'left out'))
 
     def title_slide(self, s, where, t_el):
         '''The title slide: with slide headings, "Slide 1: " and its title, then its other lines;
@@ -390,36 +498,147 @@ class SlideWriter:
         if g is not None: ctx.notes.grid = (g[0], {id(e) for e in g[1]})
         if g is None and ctx.S.GRID_FLAG and looks_like_grid(s, t_el):
             ctx.review.append(f'{where}: text laid out in rows and columns; it may read better as a table in the companion (make it one by hand, or ask your assistant)')
+        table_axes(s)                           # text boxes heading a table's columns and rows
         collect_figures(s)                      # described figures, for labels laid over them
         walk(s.shapes._spTree, where, t_el)     # write the slide's shapes in reading order
         flush_label(); flush_symbol(); flush_number()
+        if ctx.notes.prefix: drop_named_symbol()
         if ctx.notes.prefix and place_trailing_narration(where): pass
         elif ctx.notes.prefix:
             ctx.review.append(f'{where}: narration "{ctx.notes.prefix}" had nothing after it on the slide')
             ctx.notes.doc.add_paragraph(ctx.notes.prefix); ctx.notes.prefix = ''
+        table_notes(where)
+
+    def adds_only(self):
+        '''Whether everything on the slide before is on this one. A table this slide filled in counts
+        (so a slide whose only content was that table is a build, not an empty heading).'''
+        if ctx.S.BUILD_JOIN == 'same title': return True
+        prev, this, filled = ctx.notes.prev_slide, ctx.notes.this_slide, ctx.notes.tables_filled
+        return bool((this | filled) & prev) and not (prev - this - filled)
+
+    def is_build(self, n, tt, agenda):
+        '''Whether this slide is a build of the slide before: the same title, and adds_only().'''
+        run = self.run
+        return bool(agenda is None and run is not None and tt and run['last'] == n - 1
+                    and norm_title(tt) == norm_title(run['title']) and self.adds_only())
 
     def join_build(self, n, where, tt, agenda, hp):
-        '''A build (everything on the slide before is on this one) under the slide before's title
-        shares its heading, "Slides 37 to 40"; otherwise this slide's heading starts a new run.'''
+        '''A build (is_build) shares the heading of the slide before, "Slides 37 to 40"; otherwise
+        this slide's heading starts a new run.'''
         run = self.run
-        same_title = (agenda is None and run is not None and tt and run['last'] == n - 1
-                      and norm_title(tt) == norm_title(run['title']))
-        # A build: everything on the slide before is on this one, where a table it filled in counts
-        # (so a slide whose only content was that table joins, rather than keeping an empty heading).
-        # The "not a build" flag still needs something unchanged on both slides.
-        shared = ctx.notes.this_slide & ctx.notes.prev_slide
-        carried = shared | (ctx.notes.tables_filled & ctx.notes.prev_slide)
-        build = carried and not (ctx.notes.prev_slide - ctx.notes.this_slide - ctx.notes.tables_filled)
-        if ctx.S.BUILD_JOIN == 'same title': build = True
-        if same_title and shared and not build:
-            ctx.review.append(f'{where}: same title as the slide before, but not a build (some of that slide isn\'t on this one), so it has its own heading; if it is a build, join the headings')
-        if ctx.S.BUILD_RANGES and same_title and build:
+        carry_notes(ctx.notes.filled_els)
+        if ctx.S.BUILD_RANGES and self.is_build(n, tt, agenda):
+            drop_step_lines()                         # one heading: no line for each step
             drop_filled_tables()                      # the table appears once, complete
             hp._p.getparent().remove(hp._p)           # a build: its additions go under one heading
             run['last'] = n; run['p'].text = slide_heading(run['first'], n, run['title'])
             stats_inc('slide headings', -1); stats_inc('build slides joined to the heading before')
         else:
+            point_to_filled_tables(n)
             self.run = {'p': hp, 'first': n, 'last': n, 'title': tt} if agenda is None else None
+
+SENTENCE_WORDS = 8                      # a repeated line this long is a sentence, not a label
+# A line that starts by pointing back to the one before it.
+BACK_RE = re.compile(r'(?:this|that|these|those|it|they|which|so|but|and|or|because|therefore|thus'
+                     r'|then|here)\b', re.I)
+NAMED_RE = re.compile(r'(?:[^\s:]+\s+){0,2}[^\s:]+:\s')      # "V sub 2: ...", "Definition: ..."
+ON_ITS_OWN_RE = re.compile(r'[\u0370-\u03ff]|_{3,}|\([A-Z][A-Za-z]{0,5}\)')    # σ; a blank; (SD)
+# A line that stops mid-sentence ("The probability that they move is"): what follows finishes it.
+UNFINISHED_RE = re.compile(r'(?:=|\b(?:is|are|was|were|be|of|to|the|a|an|that|for|with|by|than|and'
+                           r'|or|in|on|as|at|from|equals|about|approximately|if|when))$', re.I)
+# A line that is only a value ("42%", "about $900", "< 0.001", "12 points"): what comes before it
+# says what it is.
+VALUE_RE = re.compile(r'(?:(?:about|approximately)\s+)?[~≈=<>≤≥±]*\s*[-−–]?\s*[$€£]?\d[\d.,]*'
+                      r'\s*(?:%|[A-Za-z]+)?[.!]?', re.I)
+QUESTION_LINE_RE = re.compile(r'(?:Q|Question)\s*\d*(?:$|[.:,]\s)')
+
+def leave_out_repeats(where, hp):
+    '''On a slide that shares the title of the one before but isn't a build, take out the sentences
+    that are on both; each goes on the list of changes. What something else may need is kept:
+        everything, where the slide has a question (its answers belong to it)
+        labels, terms and short items (under SENTENCE_WORDS words), code and numbered steps
+        a line with a formula, a symbol, or an abbreviation it introduces ("standard deviation
+          (SD)")
+        a line that names what it explains ("V sub 2: ..."), or that a line ending in a colon leads
+          to
+        a list item, unless every item of its list goes and no label heads the list
+        a line that leads into a list, an equation or a figure, or that the next one points back to
+        a line that stops mid-sentence, or that a bare value after it completes
+        a line that ends in a colon or an ellipsis, unless a table comes after it that carries on
+          from one on the slide before (the same one, a later step, or one with the same header row
+          or first column): that table says what is new
+        a line worded like a new one ("if our sample has a mean in this region"): they are a set
+        a line that a drawn line or arrow touches: what it points out is new'''
+    n = ctx.notes
+    after = [e for e in hp._p.itersiblings() if e.tag in (qn('w:p'), qn('w:tbl'))]
+    is_p = lambda e: e is not None and e.tag == qn('w:p')
+    said = {id(e): ''.join(x.text or '' for x in e.iter(qn('w:t'))).strip() for e in after}
+    if any(QUESTION_LINE_RE.match(said[id(e)]) or said[id(e)].endswith('?')
+           for e in after if is_p(e)):
+        return
+    def style(e):
+        styled = is_p(e) and e.pPr is not None and e.pPr.pStyle is not None
+        return e.pPr.pStyle.val if styled else ''
+    bullet = lambda e: style(e).startswith('ListBullet')
+    equation = lambda e: e.find('.//' + q('m', 'oMath')) is not None
+    again = {id(p): k for p, k in n.repeated}
+    runs = lambda e: {tuple(w[i:i + 5]) for w in [re.findall(r'\w+', said[id(e)].lower())]
+                      for i in range(len(w) - 4)}
+    fresh = set().union(*(runs(e) for e in after if is_p(e) and id(e) not in again))
+    def sentence(e):
+        text, key = said[id(e)], again.get(id(e))
+        if key is None or equation(e) or style(e) and not bullet(e): return False
+        typed = key_text(key)
+        words = len(typed.split())
+        return (words >= SENTENCE_WORDS and len(text.split()) <= words + 2
+                and not key.split(SHAPE)[0].split('|', 1)[-1].strip()       # its equations
+                and not ON_ITS_OWN_RE.search(typed) and not NAMED_RE.match(text)
+                and not runs(e) & fresh and not touched(n.box_of.get(e)))
+    goes = {id(e) for e in after if sentence(e)}
+    def keep_lists_whole():                     # a list goes whole, or not at all
+        k = 0
+        while k < len(after):
+            j = k
+            while j < len(after) and bullet(after[j]): j += 1
+            parent = after[k - 1] if k and j > k else None      # "Data", with its items under it
+            headed = (is_p(parent) and id(parent) not in goes
+                      and len(said[id(parent)].split()) < SENTENCE_WORDS)
+            if headed or not all(id(e) in goes for e in after[k:j]):
+                goes.difference_update({id(e) for e in after[k:j]})
+            k = j + 1
+    keep_lists_whole()
+    # The lines that stand in for a table or say what it adds, and the tables of the slide before.
+    lines = {id(x) for x in (*n.pointers, *n.step_lines.values())}
+    earlier = [n.table_rows[k] for k in n.prev_slide if k in n.table_rows]
+    def carries_on(e):
+        return id(e) in lines or e in n.shown and any(related(n.shown[e][0], a) for a in earlier)
+    def table_after(k): return any(carries_on(x) for x in after[k + 1:])
+    for k in range(len(after) - 1, -1, -1):     # from the end, so what a kept line needs is known
+        e = after[k]
+        if id(e) not in goes: continue
+        left = [x for x in after[k + 1:] if id(x) not in goes]
+        nxt, before = left[0] if left else None, after[k - 1] if k else None
+        leads = re.search(r'(?::|…|\.\.\.)$', said[id(e)]) is not None
+        if is_p(nxt) and (BACK_RE.match(said[id(nxt)])
+                          or said[id(nxt)].startswith(ctx.S.FIGURE_PREFIX)
+                          or leads and (bullet(nxt) or equation(nxt) or not table_after(k))):
+            goes.discard(id(e))
+        elif nxt is not None and (UNFINISHED_RE.search(said[id(e)])
+                                  or is_p(nxt) and VALUE_RE.fullmatch(said[id(nxt)])):
+            goes.discard(id(e))
+        elif (is_p(before) and not bullet(e) and id(before) not in goes
+                and re.search(r'[:…]$', said[id(before)])):
+            goes.discard(id(e))
+    keep_lists_whole()                          # a list may have just kept one of its items
+    for e in after:
+        if id(e) not in goes: continue
+        e.getparent().remove(e); n.stats['paragraphs'] -= 1
+        n.changes.append((where, 'a sentence also on the slide before', clip(said[id(e)], 60),
+                          'left out'))
+    if not goes: return
+    stats_inc('repeated sentences left out', len(goes))
+    if hp._p.getnext().tag == qn('w:sectPr'):
+        n.doc.add_paragraph(ctx.S.NOTHING_NEW); stats_inc('slides with nothing new')
 
 def snapshot():
     '''What a step may change, saved so restore() can undo it: a copy of the document's body with each
@@ -447,8 +666,9 @@ def label_new(saved, label):
 
 def document_passes(failures):
     '''Step 5: the passes over the whole document, in order: output as tables, code markers,
-    spacing, signs, symbol keys, letter case, numbers. A pass that fails is undone and skipped, and
-    flagged; the others still run.'''
+    spacing, signs, symbol keys, letter case, numbers, spaces in parentheses, nested lists,
+    equations, spaces kept. A pass that fails is undone and skipped, and flagged; the others still
+    run.'''
     doc, code = ctx.notes.doc, ctx.notes.code_style_id
     def output():
         ctx.notes.stats['output tables'] = output_tables(doc, code)
@@ -458,10 +678,14 @@ def document_passes(failures):
     def spacing():
         ctx.notes.stats['empty paragraphs removed'] = tidy_spacing(doc, code)
     passes = [('program output as tables', output, ctx.S.OUTPUT_TABLES), ('code markers', markers, True),
-              ('spacing', spacing, True), ('ranges and signs', lambda: signs_pass(doc, code), ctx.S.SIGNS_AS_WORDS),
+              ('spacing', spacing, True),
+              ('ranges and signs', lambda: signs_pass(doc, code), ctx.S.SIGNS_AS_WORDS or ctx.S.NEGATIVES_AS_WORD),
               ('symbol keys', lambda: symbol_key_pass(doc, code), True),
               ('letter case', lambda: letter_case_pass(doc, code), True),
-              ('large numbers', lambda: number_pass(doc, code), ctx.S.NUMBER_RULE != 'off')]
+              ('large numbers', lambda: number_pass(doc, code), ctx.S.NUMBER_RULE != 'off'),
+              ('spaces in parentheses', lambda: paren_pass(doc, code), True),
+              ('nested lists', lambda: list_pass(doc), ctx.S.REAL_BULLETS),
+              ('equations', lambda: equation_pass(doc), True), ('spaces', lambda: keep_spaces(doc), True)]
     for name, run, wanted in passes:
         if not wanted: continue
         saved = snapshot()

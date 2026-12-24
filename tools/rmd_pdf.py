@@ -35,10 +35,12 @@ config.json (all texts approved by the instructor before they are written):
 
 Not done here: a whole page Autotag tagged as one paragraph (split it in Acrobat, or by a script
 written for that page). Never run Autotag on a corrected file: it discards the corrections. Every knit needs Autotag and
-`fix` again, so the config file is kept beside the .Rmd. Then run qpdf --check on the output.
+`fix` again, so the config file is kept beside the .Rmd. qpdf --check, a separate program, is an optional
+second look at the output.
 '''
 import argparse, contextlib, filecmp, io, json, logging, os, re, runpy, shutil, subprocess, sys, tempfile
 import pikepdf
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from remediate_rmd_pdf import Fixer, norm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -187,7 +189,7 @@ def links(src, dst, described):
             if a.get('/Subtype') == '/Link' and uri and not GOOD_URI.match(uri):
                 sp = a.get('/StructParent')
                 for node in (_nums_nodes(p.Root.StructTreeRoot.ParentTree) if sp is not None else []):
-                    arr = node.Nums
+                    arr = list(node.Nums)
                     for i in range(0, len(arr), 2):
                         if int(arr[i]) == int(sp):
                             el = arr[i + 1]
@@ -195,7 +197,7 @@ def links(src, dst, described):
                             el.K = pikepdf.Array([x for x in k if not (isinstance(x, pikepdf.Dictionary) and x.get('/Type') == '/OBJR')])
                             el.S = pikepdf.Name.Span
                             if str(el.P.S) == '/Reference': el.P.S = pikepdf.Name.Span
-                            node.Nums = pikepdf.Array(list(arr[:i]) + list(arr[i + 2:]))
+                            node.Nums = pikepdf.Array(arr[:i] + arr[i + 2:])
                             break
                 bogus += 1; changed = True
                 continue
@@ -230,13 +232,20 @@ def rmd_headings(s):
 FIG_ALT_RE = re.compile(r'''fig[.-]alt\s*[=:]\s*(?:(["'])(.*?)(?<!\\)\1|([^"'\s,}][^\n]*?))\s*(?:,|\}|$)''', re.M)
 
 
+# A chunk option line's value runs to the end of the line, commas included.
+FIG_ALT_LINE_RE = re.compile(r'^#\|[ \t]*fig[.-]alt[ \t]*:[ \t]*([^"\'\s|>!][^\n]*?)[ \t]*$', re.M)
+
+
 def rmd_fig_alts(s):
     '''Each chunk's fig.alt text, in document order (header option or #| option line). A fig.alt
     given by a variable, not text, is listed as written, for the instructor to replace.'''
     out = []
     for chunk in re.finditer(r'^```\{r[^\n]*\}[ \t]*\n.*?^```', s, flags=re.S | re.M):
+        line = FIG_ALT_LINE_RE.search(chunk.group(0))
         m = FIG_ALT_RE.search(chunk.group(0))
-        if m:
+        if line:
+            out.append(line.group(1))
+        elif m:
             out.append(m.group(2) if m.group(1) else m.group(3).strip())
     return out
 
@@ -245,7 +254,7 @@ def draft_config(rmd, not_headings):
     '''Primary function for config: a config drafted from the .Rmd: headings by level, the first item of each list (to keep
     real lists as lists), and the fig.alt texts in order. formula_alts starts empty: each display
     equation's reading is drafted and approved, then added in order.'''
-    s = open(rmd, encoding='utf-8').read()
+    with open(rmd, encoding='utf-8') as fh: s = fh.read()
     strip = lambda t: re.sub(r'[`*_]', '', t).strip()
     body = rmd_body(s)
     heads = {}
@@ -371,7 +380,8 @@ def check(path, cfg_path, rmd=None, against=None):
            f'{len(charts)} found, {len(cfg.get("chart_alts", []))} approved')
     if rmd:
         hs = [(str(e.S), norm(f.text(e))) for e, _ in f.elems() if re.match(r'/H\d', str(e.S))]
-        exp = [('/H%d' % level, norm(text)) for level, text in rmd_headings(open(rmd, encoding='utf-8').read())]
+        with open(rmd, encoding='utf-8') as fh: source = fh.read()
+        exp = [('/H%d' % level, norm(text)) for level, text in rmd_headings(source)]
         missing = [t for t in exp if t not in hs]; extra = [t for t in hs if t not in exp]
         report(hs == exp, 'headings match the .Rmd', f'{len(hs)} tagged, {len(exp)} in the .Rmd'
                + (f'; missing {missing[:2]}' if missing else '') + (f'; extra {extra[:2]}' if extra else ''))
@@ -396,7 +406,7 @@ def check(path, cfg_path, rmd=None, against=None):
             pngs = sorted(x for x in os.listdir(t) if x.startswith('a'))
             same = all(filecmp.cmp(f'{t}/{x}', f'{t}/b{x[1:]}', shallow=False) for x in pngs)
         report(same, 'every page renders as the Autotagged file did', f'{len(pngs)} pages')
-    print('  then: qpdf --check, and Acrobat\'s accessibility checker (fonts reported as not embedded, the plots\' labels, are expected)')
+    print('  then: Acrobat\'s accessibility checker (fonts reported as not embedded, the plots\' labels, are expected)')
     return len(fails)
 
 

@@ -22,7 +22,7 @@ This is a working list, not legal advice. Instructors should check their institu
 | Images of text | 1.4.5 Images of text (AA) | Screenshots of text and code become real text | Covered (stage 2) |
 | Text spacing, hover content | 1.4.12, 1.4.13 (AA) | Mostly web pages, such as knitted HTML worksheets | Not yet checked |
 | Keyboard | 2.1.1, 2.1.2 (A) | Interactive content (HTML worksheets, embedded widgets, explorable plots) works without a mouse | Partly: maidr's explorable plots tried by ear from the R console; not yet in posted HTML, since in knitted documents maidr removed alt text and captions |
-| Timing and motion | 2.2.1, 2.2.2 (A); 2.3.1 (A) | No auto-advancing content without control; animated GIFs and moving content can be paused; nothing flashes more than three times a second | Being added for slides: stage 2 flags animated GIFs. Video not yet |
+| Timing and motion | 2.2.1, 2.2.2 (A); 2.3.1 (A) | No auto-advancing content without control; moving content can be paused, and animated GIFs are still pictures in what is posted; nothing flashes more than three times a second | Being added for slides: stage 2 flags animated GIFs. Video not yet |
 | Titles | 2.4.2 Page titled (A) | Every file has a document title, not a file name, as its title | Covered at ship for slides and PDFs; set by the converter for the Word companion; set in the source and checked for knitted HTML ([R Markdown, stages 2 and 3](rmarkdown.md#2-repair-the-source)) |
 | Link text | 2.4.4 Link purpose (A) | Link text says where it goes; no bare URLs or click here | Being added: a stage 2 check |
 | Headings | 2.4.6 Headings and labels (AA) | Headings describe their sections | Partly: slide titles become headings in the Word companion |

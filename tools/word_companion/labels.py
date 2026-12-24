@@ -6,10 +6,12 @@ import re
 from lxml import etree
 from docx.oxml.ns import qn
 from . import context as ctx
-from .common import EMU_PT, NARRATION_GEOMS, RELATION_RE, abs_box, clean_text, descr, is_decorative, is_mono, local, lower_first, ph_info, q, stats_inc, unwrap
+from .common import EMU_PT, NARRATION_GEOMS, RELATION_RE, SHAPE
+from .common import abs_box, clean_text, descr, is_decorative, is_mono, local
+from .common import lower_first, ph_info, q, stats_inc, unwrap
 from .mathtext import math_text, math_words
 from .text import autonum_of, bullet_info, para_key
-from .tables import add_cell_words, text_boxes
+from .tables import add_cell_words, add_to_pointer, text_boxes
 from .equation_groups import has_omath, leaf_text, leaves
 
 # ------------------------------------------------------------------ labels, narration, annotations
@@ -80,6 +82,9 @@ def figure_label_math(el, paras, math_els, text_only):
             equality = re.fullmatch(r'[^=<>≤≥≠≈]+=[^=<>≤≥≠≈]+', sym)
             compares = re.search(COMPARE_WORDS, d, re.I) or re.search(r'[<>≤≥≠≈]', d)
             said = bool(equality) and not compares and names <= stems and all(in_d(x) for x in nums)
+            # The description has these very words ("where mu equals 190"): said, whatever else it
+            # compares
+            said = said or bool(re.search(r'\b' + re.escape(words) + r'(?![\w]|\.\d)', d, re.I))
             return words, said
     return None
 
@@ -159,9 +164,23 @@ def point_gap(pt, b):
     dx = max(b[0] - pt[0], 0, pt[0] - (b[0] + b[2])); dy = max(b[1] - pt[1], 0, pt[1] - (b[1] + b[3]))
     return (dx * dx + dy * dy) ** 0.5
 
+def touched(box):
+    '''Whether a line or arrow drawn on the slide, described or not, ends at a text box or runs
+    under its text.'''
+    if box is None or ctx.notes.slide is None: return False
+    near = 0.015 * ctx.notes.slide.part.package.presentation_part.presentation.slide_width
+    for el in ctx.notes.slide.shapes._spTree.iter(q('p', 'sp'), q('p', 'cxnSp')):
+        shape = el.find('.//' + q('a', 'prstGeom'))
+        drawn = local(el) == 'cxnSp' or shape is not None and re.search(
+            r'line|arrow|connector', shape.get('prst'), re.I)
+        if (drawn and not leaf_text(el).strip()
+                and any(point_gap(e, box) <= near for e in line_ends(el))): return True
+    return False
+
 def place_trailing_narration(where):
     '''Narration with nothing after it on the slide goes before the item nearest its arrow (The
-    comparison and decision is / (This is where p-values come in)).'''
+    comparison and decision is / (This is where p-values come in)). Returns whether it did; if not,
+    the caller writes it on a line of its own.'''
     if not ctx.notes.prefix or ctx.notes.prefix_box is None or not ctx.notes.slide_items: return False
     ends = ctx.notes.prefix_points
     if ends:
@@ -175,6 +194,7 @@ def place_trailing_narration(where):
         if not ctx.notes.slide_shapes: return False
         gap, p = min(((box_gap(ctx.notes.prefix_box, b), p) for b, p in ctx.notes.slide_shapes), key=lambda x: x[0])
         if gap > 60 * EMU_PT or p in ctx.notes.prefixed: return False
+    if p.getparent() is None: return False      # a label since joined to its question
     runs = p.findall(qn('w:r'))
     first_t = next((t for r in runs for t in r.iter(qn('w:t')) if t.text), None)
     if first_t is not None:
@@ -228,7 +248,9 @@ def table_edge_math(el, math_els):
         if row is None: continue
         words = ' and '.join(math_words(m, ctx.notes.where) for m in math_els)
         written = [t_ for bx, _, t_ in ctx.notes.slide_tables if bx == tb]
-        if written: add_cell_words(written[-1], row, col, words)
+        if written and written[-1] in ctx.notes.pointers:
+            add_to_pointer(written[-1], words, ctx.notes.pointers[written[-1]][0])
+        elif written: add_cell_words(written[-1], row, col, words)
         elif col == -1: continue                    # beside a row of a table not yet written
         else:
             nv = gf.find('.//' + q('p', 'cNvPr'))
@@ -248,6 +270,15 @@ def annotate_table_row(el, text_only):
         if not (right - 10 * EMU_PT <= b[0] <= right + 80 * EMU_PT): continue
         y = tb[1]
         for k, h in enumerate(heights):
+            if y <= cy < y + h and tbl in ctx.notes.pointers:
+                key, data = ctx.notes.pointers[tbl]
+                if k == 0 or k >= len(data): return False
+                row = data[k][0].split(SHAPE)[0]
+                note = clean_text(text_only)
+                if not ctx.S.REMOVE_QUOTES: note = f'"{note}"'
+                where = f'the row for {row}' if row else f'row {k}'
+                add_to_pointer(tbl, f'{note} beside {where}', key)
+                return True
             if y <= cy < y + h:
                 trs = tbl.findall(qn('w:tr'))
                 if k >= len(trs) or k == 0: return False
@@ -308,6 +339,8 @@ def label_joins(lab_box, el, paras, tb):
     below = -0.3 * lh <= gap_below <= max(1.2 * lh, 457200) and h_overlap >= 0.5 * min(lw, w)
     right = -0.3 * lw <= gap_right <= 1828800 and v_overlap >= 0.5 * min(lh, h)
     if not (below or right): return None
+    if right and abs(y - ly) <= 0.1 * lh and abs(h - lh) <= 0.1 * lh and abs(w - lw) <= 0.1 * lw:
+        return None                   # two boxes of one size side by side: a row of headings
     if below and ctx.notes.slide is not None:
         # A line under a whole row of like boxes (choices side by side) belongs to none of them.
         if ctx.notes.label_boxes is None: ctx.notes.label_boxes = list(text_boxes(ctx.notes.slide.shapes._spTree, None))

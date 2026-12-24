@@ -148,7 +148,8 @@ def stats_inc(k, n=1):
     if ctx.notes is not None: ctx.notes.stats[k] = ctx.notes.stats.get(k, 0) + n
 
 def lower_first(t):
-    if len(t) > 1 and t[0].isupper() and t[1].islower(): return t[0].lower() + t[1:]
+    if len(t) > 1 and t[0].isupper() and t[1].islower() or re.match(r'A [a-z]', t):
+        return t[0].lower() + t[1:]
     return t
 
 is_decorative = ooxml.is_decorative      # PowerPoint's decorative flag on the shape's cNvPr
@@ -161,6 +162,47 @@ def ph_info(sp):
     ph = sp.find('.//' + q('p', 'ph'))
     if ph is None: return None
     return ph.get('type', 'body'), ph.get('idx', '0')
+
+SHAPE = '\x1f'                          # in a repeat's key, comes before its shape (shape_of)
+
+def math_shape(el):
+    '''An equation's characters with how they are built: x squared and x sub 2 differ here, and so
+    do a fraction and its parts in a row. Formatting is left out, and so is how the text is cut into
+    runs.'''
+    tag = local(el)
+    if tag == 't': return ''.join((el.text or '').split())
+    if tag in ('rPr', 'ctrlPr'): return ''
+    if tag.endswith('Pr'):                      # an accent's or a bracket's character, a bar's side
+        return ''.join(f'[{local(c)} {c.get(q("m", "val"))}]' for c in el
+                       if local(c) in ('chr', 'begChr', 'endChr', 'sepChr', 'pos', 'type'))
+    inside = ''.join(math_shape(c) for c in el if isinstance(c.tag, str))
+    return inside if tag in ('r', 'oMath', 'oMathPara') else f'{tag}({inside})'
+
+def shape_of(el):
+    '''What the characters of a slide's paragraph, table cell or figure don't show, for telling a
+    changed formula from a repeat: its superscripts and subscripts, and how its equations are built.
+    Empty where it has none.'''
+    out, plain = [], True
+    def walk_(e):
+        nonlocal plain
+        for c in e:
+            if not isinstance(c.tag, str): continue
+            if c.tag == q('mc', 'AlternateContent'):
+                c = unwrap(c)
+                if c is None: continue
+            if c.tag in (q('a', 'r'), q('a', 'fld')):
+                text = ''.join(''.join(x.text or '' for x in c.iter(q('a', 't'))).split())
+                rpr = c.find(q('a', 'rPr'))
+                up = int(rpr.get('baseline', '0')) if rpr is not None else 0
+                if text and up: plain = False
+                level = '^' if up > 0 else '_' if up < 0 else ''
+                if text and out and out[-1][0] == level: out[-1][1] += text
+                elif text: out.append([level, text])
+            elif c.tag == q('a14', 'm'):
+                plain = False; out.append(['=', math_shape(c)])
+            else: walk_(c)
+    walk_(el)
+    return '' if plain else SHAPE + ''.join(f'{level}{{{text}}}' for level, text in out)
 
 def unwrap(child):
     '''mc:AlternateContent -> the element inside mc:Choice.'''

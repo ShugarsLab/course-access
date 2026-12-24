@@ -230,12 +230,12 @@ def slips_deck(path, image_dir):
     prs = Presentation()
     s = prs.slides.add_slide(prs.slide_layouts[0])                   # 1. the title slide
     tf = s.shapes.title.text_frame
-    tf.text = 'Comm 432:'
-    tf.add_paragraph().text = 'Communication, Technology, and Society'
+    tf.text = 'Stat 101:'
+    tf.add_paragraph().text = 'Data, Models, and Society'
     s.placeholders[1].text = 'Week 2.1'
     text_slide(prs, 'Sayings', ['What constitutes \u201cmany\u201d ??',
                                 'Knit \u201c.Rmd\u201d to a pdf',
-                                'Note: You\u2019ll see n-1 later', 'Credit: Shugars drew this',
+                                'Note: You\u2019ll see n-1 later', 'Credit: Okafor drew this',
                                 'Three items: 6 - 6 = 0. The model fits exactly'])
     s = prs.slides.add_slide(prs.slide_layouts[5])                   # 3. letter tiles
     s.shapes.title.text = 'The GPT in ChatGPT'

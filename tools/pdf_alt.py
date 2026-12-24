@@ -18,7 +18,8 @@ sets the document language if it is missing. The output goes to -o, or beside th
 <name>_alt.pdf; an existing file is never overwritten. Each run checks its own work: the alt text 
 read back, the tag inventory and page count unchanged, every page rendering pixel-identically 
 (needs poppler's pdftoppm) and the same extracted text (needs pdfplumber); a check that can't 
-run says so, and a failed one ends with exit status 1. Then run qpdf --check on the output.
+run says so, and a failed one ends with exit status 1. pikepdf checks the file's structure too;
+qpdf --check, a separate program, is an optional second look.
 '''
 import argparse, json, os, re, shutil, subprocess, sys, tempfile, filecmp
 from collections import Counter
@@ -26,6 +27,7 @@ try:
     import pikepdf
 except ImportError:
     sys.exit('pdf_alt.py needs pikepdf: python3 -m pip install -r tools/requirements.txt')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pdf_audit import walk
 
 # Shape types PowerPoint appends to alt text on export (seen October to December 2026), and
@@ -123,6 +125,11 @@ def check(src, dst, changes):
                 os.path.exists(f'{t}/b{x[1:]}') and filecmp.cmp(f'{t}/{x}', f'{t}/b{x[1:]}', shallow=False) for x in pngs)
     else:
         print('page render check skipped: pdftoppm (poppler) is not installed')
+    def syntax(path):
+        '''How many problems pikepdf (which reads PDFs with qpdf's own code) finds in the file.'''
+        with pikepdf.open(path) as f:
+            return len(f.check_pdf_syntax() if hasattr(f, 'check_pdf_syntax') else f.check())
+    results['file structure sound'] = syntax(dst) <= syntax(src)
     try:
         import pdfplumber
         pa, pb = pdfplumber.open(src), pdfplumber.open(dst)
@@ -161,7 +168,6 @@ def main():
     pdf.save(out)
     print(f'wrote {out}')
     ok = check(args.pdf, out, changes)
-    print('now run: qpdf --check', out)
     if not ok:
         sys.exit('a check failed: compare the output with the input before using it')
 

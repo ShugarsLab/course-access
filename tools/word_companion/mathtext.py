@@ -31,7 +31,7 @@ def math_words(om, where):
     t = math_text(om).strip()
     if len(t) > 2 and t[0] == '(' and t[-1] == ')' and t[1:-1].count('(') == t[1:-1].count(')'):
         # A symbol in parentheses inside a sentence, "observed (P sub o)": the parentheses are the
-        # sentence's, not a group, so they aren't read as "the quantity".
+        # sentence's, not a group, so they aren't read as a group.
         inner = copy.deepcopy(om)
         ts = [x for x in inner.iter(q('m', 't')) if x.text]
         ts[0].text = ts[0].text.lstrip()[1:]; ts[-1].text = ts[-1].text.rstrip()[:-1]
@@ -73,6 +73,13 @@ def superscript_words(sup, before):
         return '-squared' if re.search(r'(?:^|\W)R$', before) else ' squared'
     if not neg and n == '3': return ' cubed'
     return ' to the power of ' + ('negative ' if neg else '') + n
+
+def not_a_power(before, after):
+    '''Whether a superscript number isn't a power: a charge (Ca2+, its sign superscript too), or a
+    number written before its word, as a mass number (14C) or a note mark. Read as a power, either
+    would say something else.'''
+    if re.match('[⁺⁻]', after): return True
+    return bool(re.search(r'(?:^|[\s(])$', before) and re.match(r'[^\W\d_]', after))
 
 SUB_RUN_RE = re.compile(r'\s*\(?([\w,]{1,4})\)?\s*')    # a subscript run: i, j1, (i)
 

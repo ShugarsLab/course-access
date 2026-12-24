@@ -97,8 +97,8 @@ Items marked **(course preference)** are this course's preferences, often set at
 
 ### Reading structure aloud
 
-- **My choice:** short fractions and roots as divisions, long or nested ones as "a fraction where the numerator is … and the denominator is …". Groups open with "the quantity" and close with a comma, without "the quantity" when the group has its own lead-in ("the sum of", "a fraction where"). "End of the square root" only where nothing else shows where the root stops; closing every fraction and root this way was too wordy. Subscripts as sub, powers as squared, cubed, or to the power of k.
-- **Evidence:** our practice; the group style adopted after reviewing a full week's readings written this way.
+- **My choice:** short fractions and roots as divisions, long or nested ones as "a fraction where the numerator is … and the denominator is …". A group raised to a power ends with "all squared" ("v sub i minus mu, all squared"). A group that something multiplies, divides or subtracts opens with "all of" and closes with a comma ("all of a plus b, times c"). Nothing is added where the order of operations already gives the grouping. "End of the square root" only where nothing else shows where the root stops; closing every fraction and root this way was too wordy. Subscripts as sub, powers as squared, cubed, or to the power of k.
+- **Evidence:** our practice; the fraction style adopted after reviewing a full week's readings written this way. The wording for groups is the instructor's preference, not yet tested with a listener.
 
 ### Abbreviations and units
 
@@ -147,7 +147,7 @@ These are the companion Word document's formatting choices. All are **(course pr
 
 ### Short math and signs in the companion's text
 
-- **My choice:** a symbol or two stored as an equation is written as words (mu, beta sub 1, alpha, y hat, alpha = 0.05); full equations stay live math. Subscripted symbols and the times sign are words in prose (beta sub 3, x sub k, a times b, not a × b), matching how equations are read. A Greek letter typed as ordinary text, with no subscript, stays a symbol. In sentences and tables alike, ranges are written with to (0.89 to 1.18, ages 18 to 44), and comparison signs, the tilde, arrows, and check marks as words ($34999 or less, fewer than 5, about 13%, safety up, H1 supported). Otherwise tables keep their symbols, and slide text and code are unchanged.
+- **My choice:** a symbol or two stored as an equation is written as words (mu, beta sub 1, alpha, y hat, alpha = 0.05); full equations stay live math. Subscripted symbols and the times sign are words in prose (beta sub 3, x sub k, a times b, not a × b), matching how equations are read. A Greek letter typed as ordinary text, with no subscript, stays a symbol. In sentences and tables alike, ranges are written with to (0.89 to 1.18, ages 18 to 44), negative numbers with the word (negative 0.32), and comparison signs, the tilde, arrows, and check marks as words ($34999 or less, fewer than 5, about 13%, safety up, H1 supported). Otherwise tables keep their symbols, and slide text and code are unchanged.
 - **Evidence:** from a listener's feedback, after listening to a companion document together.
 
 ### Lists and bullets
@@ -165,7 +165,7 @@ These are the companion Word document's formatting choices. All are **(course pr
 
 ### Table palette
 
-- **My choice:** all text centered, with this palette:
+- **My choice:** on slides, all text centered (the Word companion is aligned left), with this palette:
 
   | Element | Fill | Text |
   |---|---|---|

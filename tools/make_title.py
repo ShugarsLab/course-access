@@ -30,6 +30,7 @@ cases. Not checked: a fill from the theme's style (fillRef) is listed for a chec
 import argparse, copy, os, sys
 from lxml import etree
 from pptx import Presentation
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ooxml
 from ooxml import A, P, local
 

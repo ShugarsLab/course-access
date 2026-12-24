@@ -23,8 +23,8 @@ config.json (the texts approved by the instructor before they are written):
                 first row becomes column headers and first column row headers (optional)
   merge_fragments  [[fragment, target], ...]  the start of a sentence Autotag split off (optional)
 
---dry-run prints what would change without writing. Afterwards, check the output with qpdf --check
-and the printed counts of tags before and after.
+--dry-run prints what would change without writing. Afterwards, compare the printed counts of tags
+before and after; qpdf --check, a separate program, is optional.
 '''
 import json, os, re, sys, collections, tempfile
 import pikepdf

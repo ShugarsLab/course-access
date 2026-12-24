@@ -138,7 +138,7 @@ def is_title_slide(s):
 
 def join_lines(lines):
     '''A text box's lines as one line: joined with commas, but a line ending in a colon runs on
-    into the next ("Comm 432:" and "Communication, Technology, and Society").'''
+    into the next ("Stat 101:" and "Data, Models, and Society").'''
     out = ''
     for l in lines:
         if not out: out = l

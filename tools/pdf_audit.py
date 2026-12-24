@@ -15,13 +15,19 @@ publisher's PDF of a reading. It reports; it changes nothing.
     python3 pdf_audit.py --formulas lecture.pdf         # each Formula tag's reading in full: /Alt, ActualText, MathML
     python3 pdf_audit.py --check lecture.pdf [--expect-formulas 15]   # problems only; exit status 1 if any
 
---check flags: not tagged, or a structure tree with no tags; no language; no title, or a title the
+--check flags: not tagged, or a structure tree with no tags or only empty containers; text on a
+page outside every tag; no language; no title, or a title the
 viewer doesn't show; a figure or formula with no alt text, or a placeholder for one (a file name, "Image", "Line Line": alt_audit.py's
 rules; a formula PowerPoint read as just "equation,", which a one-symbol equation gets); alt text
 ending in a shape type PowerPoint added (" (Grouped Object)": pdf_alt.py strip removes these);
-a heading level skipped (H1 then H3); and, with --expect-formulas, a formula count
-that doesn't match (the deck's equation count). The judgment calls stay with a person: whether a
-reading is right, whether an undescribed figure is an artifact, the reading order.
+a heading level skipped (H1 then H3); no text on any page (a scan or pictures of pages); and, with
+--expect-formulas, a formula count
+that doesn't match (the deck's equation count). It also notes, without counting them as problems,
+pages with a picture and no text, and links to one place sitting side by side, which a screen reader
+may announce twice (PowerPoint makes one for a bullet and another for its text). It ends by saying
+what it doesn't check: contrast, clipped text, reading order, and whether text inside an embedded
+drawing (a form XObject) is tagged. The judgment calls stay with a
+person: whether a reading is right, whether an undescribed figure is an artifact.
 
 Custom tags are counted as the standard tag the PDF's RoleMap maps them to. The summary also gives
 the PDF version and any PDF/UA claim in its metadata.
@@ -31,11 +37,13 @@ first child of each node and reported a fully tagged paper as nearly empty -- if
 implausibly low, suspect the walker before the file.
 '''
 from collections import Counter, defaultdict
-import re, sys
+import os, re, sys
 try:
     import pikepdf
 except ImportError:
     sys.exit('pdf_audit.py needs pikepdf: python3 -m pip install -r tools/requirements.txt')
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 
 def walk(node, pages, visit, pg=None, seen=None):
@@ -141,19 +149,112 @@ def formulas(path):
         if mathml: print('       MathML attached')
 
 
+def page_text(path):
+    '''[(page, has text, has a picture)] for each page, or None if pdfplumber isn't installed.'''
+    try: import pdfplumber
+    except ImportError: return None
+    with pdfplumber.open(path) as pl:
+        return [(i, any(c['text'].strip() for c in p.chars), bool(p.images))
+                for i, p in enumerate(pl.pages, 1)]
+
+
+def twin_links(pdf):
+    '''[(page, how many)] for links to the same place whose areas sit side by side on one line.'''
+    out = []
+    for n, page in enumerate(pdf.pages, 1):
+        areas = []
+        for a in page.get('/Annots') or []:
+            if a.get('/Subtype') != '/Link' or a.get('/Rect') is None: continue
+            act = a.get('/A')
+            to = (act.get('/URI') or act.get('/D')) if act is not None else a.get('/Dest')
+            if to is None: continue
+            if isinstance(to, pikepdf.Array):          # a page (by its object) and a place on it
+                to = [x.objgen if getattr(x, 'is_indirect', False) else str(x) for x in to]
+            to = str(to)
+            x0, y0, x1, y1 = [float(v) for v in a['/Rect']]
+            areas.append((to, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)))
+        pairs = 0
+        for i, (to, ax0, ay0, ax1, ay1) in enumerate(areas):
+            for t, bx0, by0, bx1, by1 in areas[i + 1:]:
+                high = min(ay1 - ay0, by1 - by0)
+                same_line = min(ay1, by1) - max(ay0, by0) > 0.5 * high
+                gap = max(ax0, bx0) - min(ax1, bx1)
+                if t == to and same_line and gap <= 2 * high: pairs += 1
+        if pairs: out.append((n, pairs))
+    return out
+
+
+def tagged_content(pdf):
+    '''{page: the ids (MCIDs) of the marked content on it that some tag holds}.'''
+    pages = {p.objgen: i for i, p in enumerate(pdf.pages, 1)}
+    held, seen = defaultdict(set), set()
+    def go(node, page):
+        if isinstance(node, pikepdf.Array):
+            for child in node: go(child, page)
+        elif isinstance(node, pikepdf.Dictionary):
+            if node.is_indirect:
+                if node.objgen in seen: return
+                seen.add(node.objgen)
+            if node.get('/Pg') is not None: page = pages.get(node.Pg.objgen, page)
+            if node.get('/MCID') is not None: held[page].add(int(node.MCID))
+            elif node.get('/K') is not None: go(node.K, page)
+        elif isinstance(node, int): held[page].add(node)
+    root = pdf.Root.get('/StructTreeRoot')
+    if root is not None: go(root.get('/K'), None)
+    return held
+
+
+def loose_text(pdf):
+    '''The pages with text that no tag holds and that isn't marked as decoration (an artifact). Text
+    can sit in marked content and still belong to no tag. Text inside a form XObject (a drawing the
+    page embeds) isn't looked at.'''
+    held, out = tagged_content(pdf), []
+    for n, page in enumerate(pdf.pages, 1):
+        named = (page.get('/Resources') or {}).get('/Properties') or {}
+        inside = []        # for each marked content we are in, whether it accounts for its text
+        for operands, op in pikepdf.parse_content_stream(page):
+            op = str(op)
+            if op in ('BDC', 'BMC'):
+                fine = str(operands[0]) == '/Artifact'
+                if op == 'BDC' and not fine:
+                    props = operands[1]
+                    if isinstance(props, pikepdf.Name): props = named.get(str(props)) or {}
+                    mcid = props.get('/MCID')
+                    fine = mcid is not None and int(mcid) in held[n]
+                inside.append(fine)
+            elif op == 'EMC':
+                if inside: inside.pop()
+            elif op in ('Tj', 'TJ', "'", '"') and not any(inside):
+                shown = operands[-1] if operands else ''
+                pieces = shown if isinstance(shown, pikepdf.Array) else [shown]
+                if any(isinstance(x, pikepdf.String) and str(x).strip() for x in pieces):
+                    out.append(n); break
+    return out
+
+
+# Tags that only group other tags: a tree of nothing else holds no content.
+CONTAINERS = {'/Document', '/Part', '/Art', '/Sect', '/Div', '/NonStruct'}
+
+NOT_CHECKED = ('not checked here: contrast, clipped text and reading order (page through the PDF for '
+               'those), and whether text inside an embedded drawing (a form XObject) is tagged')
+
+
 def check(path, expect_formulas=None):
     '''Print only what is mechanically wrong. Returns the number of problems.'''
     from alt_audit import classify            # the same rules as for a deck's alt text
     from pdf_alt import SUFFIX_RE
     pdf = pikepdf.open(path)
     tagged, counts, items, heads = inventory(pdf)
-    probs = []
+    probs, loose = [], loose_text(pdf)
     if not tagged:
         probs.append('not tagged: no structure tree (a screen reader gets no headings, figures or reading order)')
-    elif not sum(counts.values()):
-        probs.append('tagged, but the structure tree holds no tags (a screen reader gets no '
+    elif not any(n for tag, n in counts.items() if tag not in CONTAINERS):
+        probs.append('tagged, but no tag holds any content (a screen reader gets no '
                      'headings, figures or reading order): export the PDF again with the '
                      'accessibility option')
+    elif loose:
+        probs.append('text outside every tag, which a screen reader skips: '
+                     + ', '.join(f'p{n}' for n in loose))
     if not str(pdf.Root.get('/Lang', '')).strip():
         probs.append('no document language (/Lang): a screen reader may use the wrong voice')
     title = pdf.docinfo.get('/Title') if pdf.trailer.get('/Info') is not None else None
@@ -175,6 +276,21 @@ def check(path, expect_formulas=None):
             probs.append(f'p{pg}: a {kind} whose alt text is a placeholder ({verdict.lower()}): "{text[:50]}"')
         if SUFFIX_RE.search(text):
             probs.append(f'p{pg}: alt text ends in a shape type PowerPoint added: "...{text[-40:]}" (pdf_alt.py strip)')
+    notes = []
+    pages = page_text(path)
+    if pages is None:
+        notes.append('whether the pages have text was not checked (it needs pdfplumber)')
+    elif not any(text for _, text, _ in pages):
+        probs.append('no text on any page: a scan or pictures of pages, so there is nothing for a '
+                     'screen reader to read (find the original, or run text recognition first)')
+    else:
+        bare = [str(n) for n, text, picture in pages if picture and not text]
+        if bare: notes.append(f'pages with a picture and no text: {", ".join(bare)} (a scan, or a slide '
+                              'that is one picture; everything on it has to be in its description)')
+    twins = twin_links(pdf)
+    if twins:
+        notes.append('links to the same place side by side, which may be announced twice: '
+                     + ', '.join(f'p{n} ({k})' for n, k in twins))
     prev = None
     for pg, lvl in heads:
         if prev is not None and lvl > prev + 1:
@@ -188,7 +304,29 @@ def check(path, expect_formulas=None):
         for x in probs: print('  - ' + x)
     else:
         print('  nothing flagged' + (f' ({nf} formulas, as expected)' if expect_formulas is not None else ''))
+    for x in notes: print('  note: ' + x)
+    print('  ' + NOT_CHECKED)
     return len(probs)
+
+
+WORD_GAP = 0.15                         # a gap this wide, as a share of the type size, is a space
+
+
+def spaced(chars):
+    '''The text of a run of pdfplumber characters. Many PDFs, publishers' above all, store no spaces
+    and only move the next word along, so a gap between two letters, or a new line, counts as one.
+    A line that ends in a hyphen runs on into the next.'''
+    out, last = '', None
+    for ch in chars:
+        if last is not None and out[-1:].strip() and ch['text'].strip() and ch.get('upright', True):
+            size = max(ch['size'], last['size'])
+            middle = lambda c: (c['top'] + c['bottom']) / 2
+            new_line = (ch['page_number'] != last['page_number']
+                        or abs(middle(ch) - middle(last)) > size / 2)
+            if (out[-1] not in '-\u2010') if new_line else ch['x0'] - last['x1'] > WORD_GAP * size:
+                out += ' '
+        out += ch['text']; last = ch
+    return out.strip()
 
 
 def headings(path):
@@ -199,12 +337,12 @@ def headings(path):
     pdf = pikepdf.open(path); pl = pdfplumber.open(path)
     pages = {p.objgen: i for i, p in enumerate(pdf.pages)}
     cache = {}
-    def mcid_text(pi):
+    def mcid_chars(pi):
         if pi not in cache:
-            d = defaultdict(str)
+            d = defaultdict(list)
             for ch in pl.pages[pi].chars:
                 if ch.get('mcid') is not None:
-                    d[ch['mcid']] += ch['text']
+                    d[ch['mcid']].append(ch)
             cache[pi] = d
         return cache[pi]
     def mcids(node, pg):
@@ -230,7 +368,7 @@ def headings(path):
         s = str(node.get('/S'))
         if s in wanted:
             refs = mcids(node.get('/K'), pages.get(node.Pg.objgen) if node.get('/Pg') is not None else None)
-            text = ''.join(mcid_text(a)[b] for a, b in refs if a is not None).strip()
+            text = spaced([ch for a, b in refs if a is not None for ch in mcid_chars(a)[b]])
             first = refs[0][0] + 1 if refs and refs[0][0] is not None else '?'
             print(f'  {s[1:]:6} p{first:<3} {text[:90]}')
     print(f'===== {path}')

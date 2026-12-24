@@ -16,22 +16,25 @@ Three checks (see the functions named for how each decides):
           build into slides. Found by geometry: an opaque shape that arrives later in the build,
           and is drawn on top, covers most of an earlier shape that carries content (text, a
           picture, a group, a table, an equation), or several such shapes together cover part of
-          it (a reveal made of covers). A table revealed under covers is listed too; there,
-          `cells.py` empties the covered cells instead of splitting. (occlusions())
+          it (a reveal made of covers). An opaque shape that animates away counts even when it
+          is small, since it was put there to hide something, and the PDF still draws it. A table
+          revealed under covers is listed too; there, `cells.py` empties the covered cells instead
+          of splitting. (occlusions())
   GROUP   Four or more loose pictures (not grouped, not decorative): likely the pieces of a
           figure, to be grouped so the figure gets one description (`group.py`). (loose_pictures())
-  TITLE   No title, an empty one, or a title inside a group: the slide gets no heading in the PDF
-          or the Word companion until its title is a real title placeholder of its own.
-          (title_problem())
+  TITLE   No title, an empty one, a title inside a group, or one marked decorative (often a flag
+          carried over from an earlier deck): the slide gets no heading in the PDF until its title
+          is a real title placeholder of its own, and readable. (title_problem())
 
 Hidden slides are checked too, since a posted PowerPoint carries them, and marked "(hidden)".
 Each finding is a place to look, not a verdict: a later shape that covers an earlier one on
 purpose (a callout over a picture) is listed too.
 '''
-import argparse, csv, re, zipfile
+import argparse, csv, os, re, sys, zipfile
 from lxml import etree
 
-from contrast import inside_outline
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from contrast import inside_outline, slide_ranges
 import ooxml
 
 # XML namespaces. PresentationML (p): the slide's shape tree, placeholders, shape names and ids
@@ -47,10 +50,17 @@ OCCLUSION = 0.55
 # Two or more separate covers: a reveal sequence, flagged at a much smaller share (a table's cells
 # are a fraction of its box, so covering three cells can be a third of the frame).
 PARTIAL = 0.20
-# Covers smaller than this share of the slide (arrows, dots) are ignored.
+# Covers smaller than this share of the slide (arrows, dots) are ignored, unless they animate away.
 MIN_COVER = 0.01
+# A cover that animates away was made to hide something: it is listed from this share of the
+# earlier shape, enough to leave out one that only touches its edge.
+EXIT_COVER = 0.05
+# How the report marks such a cover.
+LEAVES = ' (animated away, but drawn in the PDF)'
 # GROUP: this many loose pictures on a slide.
 LOOSE_PICTURES = 4
+# TITLE: the reason given for a title with the decorative flag.
+DECORATIVE_TITLE = 'title marked decorative'
 
 # The shared answers (ooxml.py): an element's tag without its namespace; its cNvPr (id, name,
 # description); the decorative flag; its box from its own transform, and that box placed on the
@@ -104,6 +114,20 @@ def build_order(slide):
     return order
 
 
+def exiting(slide):
+    '''Ids of the shapes that animate away and don't come back: those whose last entrance or exit
+    is an exit. An effect on part of a shape's text (txEl) says nothing about the shape.'''
+    last = {}
+    timing = slide.find('p:timing', NS)
+    if timing is not None:
+        for effect in timing.iter(P + 'cTn'):
+            if effect.get('presetClass') in ('entr', 'exit'):
+                for t in effect.iter(P + 'spTgt'):
+                    if t.find('p:txEl', NS) is None:
+                        last[t.get('spid')] = effect.get('presetClass')
+    return {sid for sid, what in last.items() if what == 'exit'}
+
+
 def covered_share(target, covers, grid=24):
     '''Share of the target box under the covers ((box, element) pairs), by sampling a grid.'''
     x0, y0, x1, y1 = target
@@ -141,7 +165,9 @@ def occlusions(slide, slide_area):
 
     An earlier shape that carries content is hidden when shapes that come on later in the build,
     are drawn on top of it and are opaque cover at least OCCLUSION of it, or two or more of them
-    together cover at least PARTIAL of it. Shapes too small to hide anything are left out.'''
+    together cover at least PARTIAL of it. It is hidden too when those that animate away cover at
+    least EXIT_COVER of it, whenever they came on and however small they are. Other shapes too
+    small to hide anything are left out.'''
     tree = slide.find('p:cSld/p:spTree', NS)
     shapes = [el for el in tree if _local(el) not in ('nvGrpSpPr', 'grpSpPr') and _cnvpr(el) is not None]
     order = build_order(slide)
@@ -149,6 +175,7 @@ def occlusions(slide, slide_area):
         return []
     rank = {sid: i for i, sid in enumerate(order)}
     z = {id(el): i for i, el in enumerate(shapes)}         # drawing order: later is on top
+    leaving = exiting(slide)
     out = []
     # For each earlier shape that carries content, collect what later, opaque shapes on top of it
     # cover, then measure how much of it they cover together.
@@ -159,24 +186,32 @@ def occlusions(slide, slide_area):
             continue
         er = rank.get(ec.get('id'), -1)
         covers, names = [], []
+        gone, gone_names = [], []              # those that animate away
         for late in shapes:
             lb = box(late)
             lc = _cnvpr(late)
             if late is early or lb is None or z[id(late)] < z[id(early)]:
                 continue
-            if rank.get(lc.get('id'), -1) <= er:
+            leaves = lc.get('id') in leaving
+            if rank.get(lc.get('id'), -1) <= er and not leaves:
                 continue                       # on screen no later than the earlier shape
-            hides = [(c, el) for c, el in cover_boxes(late)
+            hides = cover_boxes(late)
+            large = [(c, el) for c, el in hides
                      if (c[2] - c[0]) * (c[3] - c[1]) / slide_area >= MIN_COVER]
-            if not hides:
-                continue
-            covers += hides
-            names.append(_label(late))
-        if not covers:
-            continue
-        share = covered_share(b, covers)
+            if large and rank.get(lc.get('id'), -1) > er:
+                covers += large
+                names.append(_label(late))
+            if leaves and hides:
+                gone += hides
+                gone_names.append(_label(late))
+        share = covered_share(b, covers) if covers else 0
         if share >= OCCLUSION or (len(names) >= 2 and share >= PARTIAL):
             out.append((_label(early), names[0] if len(names) == 1 else f'{len(names)} shapes', share))
+            continue
+        share = covered_share(b, gone) if gone else 0
+        if share >= EXIT_COVER:
+            by = gone_names[0] if len(gone_names) == 1 else f'{len(gone_names)} shapes'
+            out.append((_label(early), by + LEAVES, share))
     return out
 
 
@@ -192,14 +227,16 @@ def title_problem(slide):
     titles = [ph for ph in tree.iter(P + 'ph') if ph.get('type') in ('title', 'ctrTitle')]
     if not titles:
         return 'no title placeholder'
+    decorative = False
     for ph in titles:
         sp = ph.getparent().getparent().getparent()          # p:ph < p:nvPr < p:nvSpPr < p:sp
         text = ''.join(t.text or '' for t in sp.iter(A + 't')).strip()
         if sp.getparent() is not tree:
             return 'title inside a group'
-        if text:
+        if text and not _decorative(_cnvpr(sp)):
             return None
-    return 'empty title'
+        decorative = decorative or bool(text)
+    return DECORATIVE_TITLE if decorative else 'empty title'
 
 
 def triage(path):
@@ -252,7 +289,8 @@ def report(path, rows):
             print(f'  slide {r["slide"]:>3}{mark(r)}  ({r["animated"]} animated)')
             for covered, by, share in r['split'][:4]:
                 hint = '  (a table: cells.py instead?)' if covered.startswith('table') else ''
-                print(f'      {by} cover {share * 100:.0f}% of {covered}{hint}')
+                verb = 'cover' if re.match(r'\d+ shapes', by) else 'covers'
+                print(f'      {by} {verb} {share * 100:.0f}% of {covered}{hint}')
             if len(r['split']) > 4:
                 print(f'      and {len(r["split"]) - 4} more')
     if group:
@@ -262,7 +300,12 @@ def report(path, rows):
     if title:
         print('\nTITLE: no heading for this slide')
         for r in title:
-            print(f'  slide {r["slide"]:>3}{mark(r)}  {r["title"]}')
+            if r['title'] != DECORATIVE_TITLE:
+                print(f'  slide {r["slide"]:>3}{mark(r)}  {r["title"]}')
+        flagged = [r['slide'] for r in title if r['title'] == DECORATIVE_TITLE]
+        if flagged:                                    # often many, so on one line
+            print(f'  {DECORATIVE_TITLE}, so no heading in the PDF (decorate.py unmark): slide'
+                  f'{"s" if len(flagged) > 1 else ""} {slide_ranges(flagged, hidden)}')
     if hidden:
         print(f'\nhidden (left out of the exported PDF, but in a posted PowerPoint): '
               f'{", ".join(map(str, hidden))}')

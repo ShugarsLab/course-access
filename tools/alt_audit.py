@@ -15,7 +15,11 @@ It also lists any description, on a picture, shape or group, that still starts
 with a review label ("[a] "), which a screen reader would read aloud (see
 labels_left()), and the other objects Check Accessibility will list as missing
 alt text, sorted by what to do about each, with the number it should list in all
-(see undescribed()). It reports; it doesn't change the deck.
+(see undescribed()), and real tables that have alt text (described_tables()). And it lists
+descriptions of lines, arrows and circles that name the drawing rather than its meaning
+(describe_the_drawing()), and decorative boxes that single out part of a table or of code
+(highlight_boxes()), and animated GIFs, which a picture sheet or a PDF shows as one still frame
+(animated_gifs()). It reports; it doesn't change the deck.
 
 How it decides (see audit() below):
   1. Each picture gets a verdict from its alt text (classify()), unless it is
@@ -45,13 +49,16 @@ Usage:
     python3 alt_audit.py --csv findings.csv deck.pptx
 '''
 
-import argparse, csv, hashlib, os, re, sys, collections
+import argparse, csv, hashlib, io, os, re, sys, collections
 
 try:
     from pptx import Presentation
+    from pptx.oxml.ns import qn
+    from PIL import Image
 except ImportError:
     sys.exit('python-pptx required:  pip3 install python-pptx')
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ooxml
 
 FILE_EXT   = re.compile(r'\.(png|jpe?g|gif|tiff?|pdf|mov|svg|heic|emf|wmf)$', re.I)
@@ -224,6 +231,97 @@ def labels_left(path):
     return out
 
 
+# ---------------------------------------------------------------- lines, arrows and circles
+# Words for the drawing itself, or for text by where it is, rather than for what the mark means.
+DRAWING_RE = re.compile(r'\b(?:arrows?|circle[sd]?|underlin\w+|lines?(?!\s+(?:\d|of\s+code))'
+                        r'|(?:next|previous|following|this|that)\s+label)\b', re.I)
+MARK_RE = re.compile(r'arrow|line|connector|brace|bracket|ellipse|donut', re.I)      # shape types
+
+
+def is_mark(el):
+    '''Whether an object is a drawn mark with no text: a line, arrow, circle or bracket, or a group
+    of only these.'''
+    if ooxml.local(el) == 'grpSp':
+        parts = [c for c in el if ooxml.local(c) in ('sp', 'cxnSp', 'grpSp', 'pic', 'graphicFrame')]
+        return bool(parts) and all(is_mark(c) for c in parts)
+    if ooxml.local(el) not in ('sp', 'cxnSp') or has_text(el):
+        return False
+    shape = el.find('.//' + ooxml.A + 'prstGeom')
+    if ooxml.local(el) == 'cxnSp':
+        return True
+    return shape is not None and MARK_RE.search(shape.get('prst')) is not None
+
+
+def describe_the_drawing(path):
+    '''Descriptions on lines, arrows and circles that name the drawing ("An arrow points from the
+    symbol to the next label") rather than what it means ("v sub i means"): [(slide, hidden, shape
+    id, description)]. Listed to look at, not as errors: a path diagram's arrow may be right.'''
+    out = []
+    for n, slide in enumerate(Presentation(path).slides, 1):
+        for shape in walk(slide.shapes):
+            el, alt = shape._element, (alt_of(shape) or '').strip()
+            if (DRAWING_RE.search(alt) and is_mark(el) and not marked_decorative(shape)
+                    and covering_group(shape) is None):
+                out.append((n, ooxml.is_hidden(slide), str(shape.shape_id), alt))
+    return out
+
+
+MONO_RE = re.compile(r'mono|code|courier|consol|menlo|monaco', re.I)
+
+
+def box_of(shape):
+    '''(left, top, right, bottom) of an object directly on a slide, or None.'''
+    if None in (shape.left, shape.top, shape.width, shape.height):
+        return None
+    return shape.left, shape.top, shape.left + shape.width, shape.top + shape.height
+
+
+def outline_only(el):
+    '''Whether a shape is a drawn outline with nothing inside: a line around it, and no fill of its
+    own or from its style.'''
+    props = el.find(ooxml.P + 'spPr')
+    line = props.find(ooxml.A + 'ln') if props is not None else None
+    if line is None or line.find(ooxml.A + 'noFill') is not None:
+        return False
+    if props.find(ooxml.A + 'noFill') is not None:
+        return True
+    fills = [props.find(ooxml.A + f) for f in ('solidFill', 'gradFill', 'blipFill', 'pattFill')]
+    ref = el.find(ooxml.P + 'style/' + ooxml.A + 'fillRef')
+    return all(f is None for f in fills) and (ref is None or ref.get('idx') == '0')
+
+
+def highlight_boxes(path):
+    '''Decorative outlines (a box or circle with no fill) drawn over part of a table or of code:
+    [(slide, hidden, shape id, 'a table' or 'code')]. What one singles out is often the point of the
+    slide, and decorative means a listener never hears of it. A box with a fill hides cells
+    instead (cells.py).'''
+    out = []
+    for n, slide in enumerate(Presentation(path).slides, 1):
+        targets = []
+        for shape in slide.shapes:
+            if box_of(shape) is None:           # a repeated table may itself be decorative
+                continue
+            fonts = [f.get('typeface', '') for f in shape._element.iter(ooxml.A + 'latin')]
+            if getattr(shape, 'has_table', False) and shape.has_table:
+                targets.append((box_of(shape), 'a table'))
+            elif shape.has_text_frame and fonts and all(MONO_RE.search(f) for f in fonts):
+                targets.append((box_of(shape), 'code'))
+        for shape in slide.shapes:
+            el = shape._element
+            kind = el.find(ooxml.P + 'spPr/' + ooxml.A + 'prstGeom')
+            if (not marked_decorative(shape) or has_text(el) or kind is None or not outline_only(el)
+                    or not re.search(r'rect|ellipse', kind.get('prst'), re.I) or not box_of(shape)):
+                continue
+            a = box_of(shape)
+            for b, what in targets:
+                wide = min(a[2], b[2]) - max(a[0], b[0])
+                high = min(a[3], b[3]) - max(a[1], b[1])
+                if wide > 0 and high > 0 and high < 0.9 * (b[3] - b[1]):
+                    out.append((n, ooxml.is_hidden(slide), str(shape.shape_id), what))
+                    break
+    return out
+
+
 # ---------------------------------------------------------------- other objects
 # What to do about each kind of object undescribed() lists, as the report says it.
 KINDS = {
@@ -284,6 +382,19 @@ def undescribed(path):
     return out
 
 
+def described_tables(path):
+    '''Real tables with alt text: [(slide, hidden, shape id, alt text)]. PowerPoint can export such a
+    table to PDF as a picture, with no rows or cells for a screen reader.'''
+    out = []
+    for n, slide in enumerate(Presentation(path).slides, 1):
+        for el in slide._element.iter(qn('p:graphicFrame')):
+            c = ooxml.cnvpr(el)
+            alt = (c.get('descr') or '').strip() if c is not None else ''
+            if alt and any(True for _ in el.iter(qn('a:tbl'))):
+                out.append((n, ooxml.is_hidden(slide), c.get('id'), alt))
+    return out
+
+
 def report_undescribed(records, found):
     '''Print the other objects by kind and by slide, and the number Check Accessibility should
     list as missing alt text: these, and the pictures directly on a slide with no description
@@ -304,6 +415,29 @@ def report_undescribed(records, found):
             by_slide[(slide, hidden)].append(sid)
         for (slide, hidden), ids in sorted(by_slide.items()):
             print(f"      slide {slide:>3}{' (hidden)' if hidden else ''}  ids {', '.join(ids)}")
+
+
+def animated_gifs(prs):
+    '''The animated GIFs shown on the slides, as (slide counted from 1, object name, object id): a
+    picture, or a shape filled with one. A GIF with one frame is a still picture already; one that
+    can't be read is listed, to be looked at.'''
+    found = []
+    for n, slide in enumerate(prs.slides, 1):
+        for el in slide.shapes._spTree.iter(qn('p:pic'), qn('p:sp')):
+            blip = el.find('.//' + qn('a:blip'))
+            rel = slide.part.rels.get(blip.get(qn('r:embed'))) if blip is not None else None
+            if rel is None or rel.is_external: continue
+            blob = rel.target_part.blob
+            if blob[:4] != b'GIF8': continue
+            try:
+                with Image.open(io.BytesIO(blob)) as image:
+                    moves = getattr(image, 'n_frames', 1) > 1
+            except (OSError, EOFError, SyntaxError, ValueError):
+                moves = True
+            if moves:
+                c = ooxml.cnvpr(el)
+                found.append((n, c.get('name') or 'a picture', c.get('id')))
+    return found
 
 
 def report(path, records):
@@ -354,11 +488,37 @@ def main():
             record['deck'] = os.path.basename(deck)
         report(deck, records)          # print the summary and worklist
         report_undescribed(records, undescribed(deck))   # the other objects, and the total
+        tables = described_tables(deck)     # real tables PowerPoint may export as pictures
+        if tables:
+            print(f'\n  REAL TABLES WITH ALT TEXT ({len(tables)}): empty it, or the PDF may hold a '
+                  'picture instead of a table (keep it only where the table just shows an idea)')
+            for slide, hidden, sid, alt in tables:
+                print(f"    slide {slide:>3}{' (hidden)' if hidden else ''}  id {sid}  {alt[:50]!r}")
         left = labels_left(deck)       # review labels still at the start of a description
         if left:
             print(f'\n  REVIEW LABELS LEFT IN DESCRIPTIONS ({len(left)}): remove each label')
             for slide, name, alt in left:
                 print(f'    slide {slide:>3}  {name[:30]!r}  {alt[:50]!r}')
+        drawn = describe_the_drawing(deck)     # what an arrow looks like, not what it means
+        if drawn:
+            print(f'\n  LINES, ARROWS AND CIRCLES DESCRIBED AS DRAWINGS ({len(drawn)}): check '
+                  'each; say what it means ("v sub i means") rather than how it looks')
+            for slide, hidden, sid, alt in drawn:
+                where = f"slide {slide:>3}{' (hidden)' if hidden else ''}"
+                print(f'    {where}  id {sid}  {alt[:80]!r}')
+        boxes = highlight_boxes(deck)         # a row singled out, for the eye only
+        if boxes:
+            print(f'\n  HIGHLIGHT BOXES MARKED DECORATIVE ({len(boxes)}): each singles out part of '
+                  'a table or of code; if that is the point of the slide, describe the box '
+                  '("The row for Northridge: standard error 0.0255")')
+            for slide, hidden, sid, what in boxes:
+                print(f"    slide {slide:>3}{' (hidden)' if hidden else ''}  id {sid}  over {what}")
+        gifs = animated_gifs(Presentation(deck))
+        if gifs:
+            print(f'\n  ANIMATED GIFS ({len(gifs)}): the PDF shows one frame, likely the first, '
+                  'and so does the picture sheet; open each and check that frame shows its point')
+            for slide, name, sid in gifs:
+                print(f'    slide {slide:>3}  id {sid}  {name[:30]!r}')
         everything.extend(records)
 
     # Optionally, every picture's record from every deck, for sorting in a spreadsheet.

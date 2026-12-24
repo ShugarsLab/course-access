@@ -1,6 +1,7 @@
 '''Tests for post_copy.py: the copy of a deck to post as a PowerPoint file, with its animations and
 transition removed, its groups of text with no description dissolved (a figure's group kept), its
-objects given short names, its comments removed in both formats, its speaker notes listed, or
+objects given short names, its comments removed in both formats, its animated GIFs listed (not a
+GIF with one frame, or one on a slide that is dropped), its speaker notes listed, or
 removed when asked with their pages, and its hidden slides kept or removed only when asked.
 
 Run from the repository's top folder: python3 -m unittest discover tests
@@ -8,6 +9,7 @@ They need only the packages in tools/requirements.txt. Set COMPANION_TOOLS to te
 of tools/.'''
 import os, subprocess, sys, tempfile, unittest, zipfile
 from lxml import etree
+from PIL import Image
 from pptx import Presentation
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.opc.package import Part
@@ -198,6 +200,45 @@ class PostCopyTest(unittest.TestCase):
                 with zipfile.ZipFile(out) as z:
                     self.assertFalse([n for n in z.namelist() if 'comment' in n.lower()])
                 self.assertNotIn('commentRel', etree.tostring(s._element).decode())
+
+    def test_animated_gifs_listed(self):
+        frames = [Image.new('RGB', (8, 8), color) for color in ('red', 'blue', 'green')]
+        frames[0].save(self.path('moving.gif'), save_all=True, append_images=frames[1:])
+        frames[0].save(self.path('still.gif'))
+        for hidden, slides in (('keep', '1, 2'), ('drop', '1')):
+            with self.subTest(hidden):
+                prs = Presentation(self.deck(hidden=True))
+                for slide in prs.slides:
+                    slide.shapes.add_picture(self.path('still.gif'), Inches(1), Inches(5))
+                    slide.shapes.add_picture(self.path('moving.gif'), Inches(3), Inches(5))
+                prs.save(self.path('gifs.pptx'))
+                out = self.path(f'{hidden}.pptx')
+                done = run(self.path('gifs.pptx'), '-o', out, '--hidden', hidden)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertIn(f'animated GIFs on slide(s) {slides}:', done.stdout)
+                self.assertIn('  slide 1: Picture 2\n', done.stdout)
+        self.assertNotIn('animated GIF', self.post()[0].stdout)
+
+    def test_a_slide_moved_by_a_removed_one_has_both_numbers(self):
+        frames = [Image.new('RGB', (8, 8), color) for color in ('red', 'blue')]
+        frames[0].save(self.path('moving.gif'), save_all=True, append_images=frames[1:])
+        prs = Presentation()
+        for k in range(2):
+            s = prs.slides.add_slide(prs.slide_layouts[5])
+            s.notes_slide.notes_text_frame.text = 'A note'
+            s.shapes.add_picture(self.path('moving.gif'), Inches(3), Inches(3))
+            if k == 0:
+                s._element.set('show', '0')
+        prs.save(self.path('first.pptx'))
+        for hidden, gif, notes in (
+                ('drop', '  slide 2 (slide 1 in this copy): ', '2 (1 in this copy)'),
+                ('keep', '  slide 2: ', '1, 2')):
+            with self.subTest(hidden):
+                out = self.path(hidden + '.pptx')
+                done = run(self.path('first.pptx'), '-o', out, '--hidden', hidden)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertIn(gif, done.stdout)
+                self.assertIn(f'speaker notes on slide(s) {notes}:', done.stdout)
 
     def test_refuses_to_overwrite(self):
         deck = self.deck()

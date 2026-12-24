@@ -31,6 +31,7 @@ strip used to show faintly.
 import argparse, math, os, sys
 from lxml import etree
 from pptx import Presentation
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import contrast, ooxml
 from ooxml import A, P, local
 

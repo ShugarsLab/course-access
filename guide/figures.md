@@ -104,7 +104,7 @@ A sighted student gets the interpretation from the instructor's voice while look
 
 **Details:**
 
-- **When the slide or worksheet sets the point up for students to find.** Some slides ask students what they notice, or what they predict, and worksheet questions often ask students to interpret a plot they have just made. Stating the interpretation there hands a listener the answer the class is working toward. But withholding it is hard to do well, and many questions on slides are ones the lecture asks of itself and answers a moment later. So we state the point by default and **flag any description that reveals a conclusion the slide sets up**; the instructor decides whether to keep it, soften it, or cut it. An AI assistant can mark these as it drafts.
+- **When the slide or worksheet sets the point up for students to find.** Some slides ask students what they notice, or what they predict, and worksheet questions often ask students to interpret a plot they have just made. Stating the interpretation there hands a listener the answer the class is working toward. But withholding it is hard to do well, and many questions on slides are ones the lecture asks of itself and answers a moment later. So we draft the description that states the point and **flag any that reveals a conclusion the slide sets up**; the instructor decides whether to keep it, soften it, or cut it. An AI assistant marks these as it drafts, and gives both versions in the review: a yes keeps the point, and with no reply the version that doesn't give it away is used.
 
 **Evidence:** our practice; the flag adopted after a prompt test, where withholding the answer by rule was stricter than the instructor's own judgment.
 
@@ -178,16 +178,17 @@ Descriptions written this way depend on each other: rewriting one can leave the 
 
 ### F9. Mark repeats on consecutive slides decorative
 
-**When a slide repeats something from the slide just before it (an unchanged chart, callout, bullet, or table), mark that copy decorative so a screen reader skips it, and keep the first copy readable.** There will be exceptions. **Identical content on slides that are not consecutive should almost always be repeated**: by then the listener can't be expected to hold it in mind.
+**When a slide repeats something from the slide just before it (an unchanged chart, callout, bullet, or table), mark that copy decorative so a screen reader skips it, and keep the first copy readable.** There will be exceptions; the main one is a repeat that something new on the slide needs, such as a formula its new labels explain, a question its answers belong to, or a sentence that introduces a symbol or abbreviation the new content uses. Keep that one readable. **Identical content on slides that are not consecutive should almost always be repeated**: by then the listener can't be expected to hold it in mind.
 
 The reasoning: many repeated elements are there mainly as visual decoration, or so sighted students can glance back at them. A listener can't glance; they have to hold the relevant information in mind, and hearing it again adds noise that makes that harder.
 
 **Details:**
 
 - **Group every copy of a figure first, then decide** ([slides, stage 1](slides.md#1-structure)). Making the description-or-decorative decision once per figure keeps neighboring slides consistent.
-- **Repeated slide titles can be marked decorative:** in our testing the screen reader still announced the slide number. How the Word companion handles repeated titles is a house-style choice ([slide numbers and headings](house-style-template.md#slide-numbers-and-headings); see also [P7](principles.md#p7)).
+- **Before marking a repeat decorative, read what is left on the slide.** A banner that says what the slide is about ("Question order is very important") may be the subject of a new line under it ("Can impact responses"). If so, keep it readable.
+- **Keep every slide's title readable, repeated or not.** It is the slide's heading in the PDF, and headings are how a listener moves through it: in our exports, a slide whose title was marked decorative had no heading. How the Word companion handles repeated titles is a house-style choice ([slide numbers and headings](house-style-template.md#slide-numbers-and-headings); see also [P7](principles.md#p7)).
 
-**Evidence:** our practice; slide titles found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026).
+**Evidence:** our practice; the missing headings found by inspecting files (exported PDFs, December 2026); repeated tables marked decorative left out of the PDF's tags, found by inspecting files (one deck, PowerPoint for Mac, December 2026).
 
 ---
 
@@ -213,19 +214,20 @@ Look at the stored image only when the slide is too small to read a dense plot. 
 
 **Replace a picture of text with real text, and a picture of a table with a real table.** A screenshot of a pull quote, an article, an encyclopedia entry, a definition, or a block of code is carrying *text*. A verbatim transcript in a real text box reflows, scales, can be selected and searched, is exported to PDF as text, and needs no alt text at all. Write the transcript plainly: no "Screenshot of…" framing, no summary.
 
-A real table, in PowerPoint, Word, or HTML, is exposed to a screen reader as a table, read cell by cell, so describing its contents in alt text duplicates what is already there. What a table needs is its **header row (and header column, if it has one) marked as headers**. Without them, landing on a cell announces "Type II error" with no hint of which row and column it belongs to. If a table gets alt text at all, it says what the table is *for*, never what is in it. How to mark headers in PowerPoint, and how to handle two-way tables with a spanning label, are in [slides, stage 2](slides.md#2-plan).
+A real table, in PowerPoint, Word, or HTML, is exposed to a screen reader as a table, read cell by cell, so describing its contents in alt text duplicates what is already there. What a table needs is its **header row (and header column, if it has one) marked as headers**. Without them, landing on a cell announces "Type II error" with no hint of which row and column it belongs to. Leave a real table's alt text empty: when we gave one a description, PowerPoint exported the table as a picture, with no rows or cells in the PDF. Check Accessibility may then list the table as missing alt text; that is expected. The exception is a table that is there to illustrate an idea rather than to be read cell by cell, such as a grid showing that five groups make ten tests. Describe it as a figure, and the PDF will hold the description in place of the cells. How to mark headers in PowerPoint, and how to handle two-way tables with a spanning label, are in [slides, stage 2](slides.md#2-plan).
 
 **Details:**
 
 - **Code is always text.** On slides, screenshots of code and output become monospace text boxes, and the change is made in the source deck so it doesn't have to be redone next year.
 - **A screenshot can stay a picture when it highlights a snippet and shows it in context** (a highlighted region of program output). This is the instructor's call. Its alt text then says what is highlighted. A clue: the same screenshot on several consecutive slides usually means a different part is highlighted on each.
 - **Two kinds of table picture stay pictures:** the same table repeated across slides with selected cells highlighted, and a table that is illustrative rather than there to convey its data. The description then says what is highlighted, or what the table is for, not its values ("a dense grid of 200 values, 20 rows by 10 columns, standing in for a typical dataset").
-- **Tables revealed over a build:** keep a real table and empty the cells not yet revealed (F8). The Word companion shows the finished table once, as a real table.
+- **Tables revealed over a build:** keep a real table and empty the cells not yet revealed (F8). The Word companion says what each slide adds to the table, and shows the finished one as a real table.
+- **A table with no headers, where each row is a set of its own** (seven sets of survey answers, say), can be hard to follow cell by cell. Offer it as a list in the Word companion, one line for each set.
 - **An annotated figure** keeps its picture and is described as a figure.
 - **Header flags help a listener who navigates to a particular cell.** They do nothing for one reading straight through. In our decks they survived into the exported PDF as header cells.
 - **Color is never the only signal in a table** (F14): every colored header is also a marked header cell.
 
-**Evidence:** inferred from edits, then confirmed; code as text and header flags are our practice; header cells in the PDF found by inspecting files (the exported PDF's tags), not by ear.
+**Evidence:** inferred from edits, then confirmed; code as text and header flags are our practice; header cells in the PDF found by inspecting files (the exported PDF's tags), not by ear; the table exported as a picture found by inspecting files (one table, PowerPoint for Mac, December 2026), and so was the illustrative table exported as one described figure (one lecture, October 2026; its description was on the group that held it, and the Word companion used it too. A description on a table with no group reaches the PDF, but not the companion, which lists it).
 
 <a id="f12"></a>
 
@@ -235,6 +237,8 @@ A real table, in PowerPoint, Word, or HTML, is exposed to a screen reader as a t
 
 **Details:**
 
+- **Text inside a drawn control belongs in its description:** "An empty answer box with the prompt Type your answer here." Group the text with the drawing, so it isn't read twice.
+- **Where a sentence is shown in pieces, give it whole once,** after the last piece: "Together, this line reads: Large Language Models can predict what you are going to."
 - **In R Markdown, one chunk, one plot.** Where a chunk draws two plots, split it into two chunks, each with its own description ([R Markdown, step 1](rmarkdown.md#1-describe-figures-in-the-source)). A single image with several panels (facets, say) is one figure with one description.
 
 **Evidence:** inferred from edits, then confirmed (the instructor's blind review of drafts).
@@ -281,6 +285,7 @@ A sighted student connects the label to its meaning at a glance, using the slide
 
 **Details:**
 
+- **Say a figure's labels in its description, short equations included** ("the mean, where mu equals 190"). A label the description leaves out is heard as a stray line in the Word companion. Labels that a plot shows only by default are still left out ([F3](#f3)).
 - **Terms need the same care as symbols.** A box labeled mediator or moderator means little to a student meeting the idea for the first time; say what each does ("a mediator, which carries part of the effect of x on y").
 - **Never refer to something the listener hasn't been told:** "a diagram of the two roles" assumes they know which two.
 
@@ -339,6 +344,10 @@ A description written in the voice of a journal article is a different lecture f
 
 - **Symbols in narration are named exactly as the equation readings name them** ("beta sub 0", not "beta not", if the equations say "beta sub 0"). A listener hears both, and two names for one symbol teach two notations.
 - An arrow carrying narration is a deliberate choice, not a missed decorative flag.
+- **An arrow or a circle that ties a symbol or a term to its explanation is a key.** Give its meaning as a lead-in, with no period, just before the explanation: "v sub i means", followed by "a single observed value". Don't describe the drawing ("The first arrow links v sub i to the next label"), since the Word companion has no arrow to look for. The slide already shows the pairing, so it needs no decision of its own.
+- **Say what text is about when only its place on the slide shows it.** A label beside a table, a note next to some output, "this box": a sighted student connects them at a glance. Where an arrow, box or circle makes the connection, put it in that object's description, so the PDF gets it too ("the box where the null is false and we reject the null"). Where nothing does, propose a sentence for the Word companion.
+- **A box that singles out a row of a table or a line of code carries meaning,** so it isn't decorative. Say the row and what matters in it: "The row for Northridge: standard error 0.0255."
+- **End any other description of a line, arrow or circle with a period,** and say what it marks, not how it's drawn: "The lower bound is 183.5." In the Word companion, a description with a period is a line of its own, and one without runs into the text after it.
 - In our testing the screen reader did **not** read alt text on arrows in PowerPoint's Slide Show mode, but narration reaches a listener reliably in the Word companion, where it is joined to the sentence it leads into.
 
 **Evidence:** our practice; arrows not read found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026).
@@ -360,11 +369,9 @@ Our rules are based in part on limited [testing](../testing/README.md). We summa
 
 - **The slide PDF has been heard only with VoiceOver in Preview.** How NVDA and JAWS read it is inferred from its tags.
 - **Only NVDA (with PowerPoint and Word) and VoiceOver (with Preview) were tested.** JAWS and other combinations may behave differently.
-- **Whether a screen reader honors the decorative flag on a PowerPoint table** is untested. Several ways of reducing the cost of a repeated table depend on it (F9, F11).
+- **A table marked decorative** is left out of the PDF's tags. Whether a screen reader skips it in PowerPoint itself is untested (F9, F11).
 - **Header cells in the PDF** were confirmed in the file's tags, not by ear (F11).
-- **Repeated titles marked decorative** rest on a single test (F9).
 - **Prompt slides:** how much to describe when the class is being asked what it notices remains a judgment call (F4).
-- **Repeated tables in slides and PDF:** whether a repeated table can be skipped, and how, is open.
 - **LaTeX sources (.tex, Beamer):** descriptions belong in the source there too (`\includegraphics[alt={…}]`), but we haven't built or tested that route; see [Beamer](beamer.md).
 - **Alt text length:** we were advised that some screen readers and formats cut off alt text beyond about 250 characters; we have not observed it (F1).
 

@@ -6,7 +6,7 @@
 import re
 from lxml import etree
 from . import context as ctx
-from .common import EMU_PT, GENERIC_NAME_RE, GROUP_TOKEN_RE, M, RELATION_RE, abs_box, clean_math, descr, is_decorative, local, mrun, q, stats_inc, unwrap
+from .common import EMU_PT, GENERIC_NAME_RE, GROUP_TOKEN_RE, M, RELATION_RE, abs_box, clean_math, descr, is_decorative, local, math_shape, mrun, q, stats_inc, unwrap
 from .mathtext import math_text
 from .document import flush_symbol
 
@@ -89,7 +89,7 @@ def emit_equation_group(g, where, d):
     '''Write a group of equation pieces (is_equation_group) as one live equation, flagged.'''
     flush_symbol()
     om = build_group_math(g)
-    p = ctx.notes.para(None, 'EQG|' + math_text(om))
+    p = ctx.notes.para(None, 'EQG|' + math_shape(om))
     if p is None: return
     mp = M('oMathPara'); mp.append(om); p._p.append(mp)
     ctx.notes.stats['equations'] += 1; stats_inc('equation groups as live equations')
@@ -246,11 +246,11 @@ def emit_equation_figure(g, where, d):
     parts = hand_fraction(g)
     oms = build_fraction(parts) if parts else equation_rows(g)
     if not oms: return False
-    if d and ctx.notes.same_title and all('EQF|' + math_text(om) in ctx.notes.prev_slide for om in oms):
+    if d and ctx.notes.same_title and all('EQF|' + math_shape(om) in ctx.notes.prev_slide for om in oms):
         return False      # a repeat whose description says what changed (66: the denominator boxed in red)
     flush_symbol()
     for om in oms:
-        p = ctx.notes.para(None, 'EQF|' + math_text(om))
+        p = ctx.notes.para(None, 'EQF|' + math_shape(om))
         if p is None: continue
         mp = M('oMathPara'); mp.append(om); p._p.append(mp)
         ctx.notes.stats['equations'] += 1

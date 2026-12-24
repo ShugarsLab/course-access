@@ -38,10 +38,11 @@ groups' scaling; a group's own fill (grpFill) counts for the shapes that use it.
 Slides count from 1; rows and columns from 0, as detect prints them.
 '''
 
-import argparse
+import argparse, os, sys
 from lxml import etree
 from pptx import Presentation
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guard
 import ooxml
 

@@ -36,9 +36,10 @@ write takes items.json:
                     "done": [{"tag": "ALTTEXT", "text": "[a] The paper's Figure 1 ..."}]}}}
 Slide numbers count from 1. Every OPEN item needs a "default", the action taken if there is no
 reply; write refuses an items.json without one. An item whose default isn't the change it
-recommends (a correction, whose default keeps the original) also gives "proposed", the action OK
-approves; without it, OK approves the default. Each main function's rules are in its docstring
-below.
+recommends (a correction, whose default keeps the original; a sentence for the Word companion only,
+whose default adds nothing) also gives "proposed", the action OK approves; without it, OK approves
+the default, so write refuses an item whose text says "If OK ... will" and gives none. Each main
+function's rules are in its docstring below.
 '''
 import argparse, copy, json, os, re, sys
 from lxml import etree
@@ -52,11 +53,13 @@ REPLY_NONE = '--- reply below with any request for this slide ---'
 MARKERS = ('--- reply below', '--- your replies below this line')
 LEGEND = 'OPEN: your decision; no reply means the default. DONE: already made; SKIP # undoes it.'
 LEGEND_DONE = 'NO ACTION NEEDED. DONE: already made; SKIP # undoes it.'
+# On slide 1 when it has no OPEN item of its own: the next steps under it are something to do.
+LEGEND_FIRST = 'DONE: already made; SKIP # undoes it.'
 # Names a reply or request may address the assistant by, besides the block's own: the instructor
 # may know the assistant by another name (a block signed CHATGPT, a reply typed to Codex).
 NAMES = ('ASSISTANT', 'CLAUDE', 'CHATGPT', 'CODEX', 'GEMINI', 'COPILOT')
 INSTRUCTOR = '***'
-LABEL_RE = re.compile(r'^\[[a-z]\d*\]\s*')
+LABEL_RE = re.compile(r'^\[[a-z]{1,2}\d*\]\s*')
 # XML namespaces. PresentationML (P): shape names (cNvPr) and the notes master's entry in
 # presentation.xml. Relationships (R): how presentation.xml points at the notes master's part.
 P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
@@ -96,7 +99,8 @@ def render(n, spec, cfg):
         return f'{header}\nNO ACTION NEEDED\n\n{REPLY_NONE}\n\n---'
     mode, date = cfg.get('mode', 'review'), cfg.get('date', '')
     label = 'review' if mode in ('review', 'single-stage review') else mode
-    top = [header, f'{label} · {date}' if date else label, LEGEND if op else LEGEND_DONE]
+    legend = LEGEND if op else LEGEND_FIRST if first else LEGEND_DONE
+    top = [header, f'{label} · {date}' if date else label, legend]
     parts = ['\n'.join(top)]
     if first: parts.append(first.strip())
     one_line = lambda t: re.sub(r'\s*\n\s*', ' ', t.strip())
@@ -192,7 +196,14 @@ def among(line, n, who):
     return Placed(f'{n}: {line}', n)
 
 
-BARE_RE = re.compile(r'^(OK|SKIP)\s*((?:[#\d\s,]|\band\b)*)\.?$', re.I)
+# A bare reply: OK or SKIP, alone or with a finished list of item numbers ("OK 1, 2, and #3").
+BARE_RE = re.compile(r'^(OK|SKIP)\s*((?:,?\s*#?\s*\d+(?:(?:\s*,\s*and\b|\s*,|\s*\band\b|\s)\s*'
+                     r'#?\s*\d+)*)?)\s*\.?$', re.I)
+# The same signs, finished or not ("OK and", "OK 1, #", "OK 1,"): one that isn't a bare reply was
+# left unfinished, and is never acted on.
+STARTED_RE = re.compile(r'^(?:OK|SKIP)\s*(?:[#\d\s,&]|\band\b)*\.?$', re.I)
+# An item's text that says what OK will do ("If OK, I'll add ..."), which belongs in "proposed".
+OK_IN_TEXT_RE = re.compile(r'\bif OK\b.*(?:\bwill\b|[\'\u2019]ll\b)', re.I)
 PLACEHOLDER_RE = re.compile(r'^(?:#\s*:?\s*)?(?:your (?:comment or )?request'
                             r'|any request for this slide)\W*$', re.I)
 
@@ -220,11 +231,11 @@ def decide(items, replies, who, requests_=()):
     items it names, and their default is withheld: the assistant reads it and acts on it, or asks.
     A reply with words that names no item is for the slide's only item, or, with several, for the
     whole slide, whose items are then all held. So is a reply naming an item the slide doesn't have,
-    a number left as "#", and a request the instructor wrote outside the block (requests_). The
-    reply line's request placeholder copied as it is ("CLAUDE: your request") is listed, not read
-    as a request. The assistant may be named by the block's name or any of NAMES ("CODEX 1: ..." in
-    a block signed CHATGPT). An item given both OK and SKIP is decided as "conflicting replies:
-    ask".'''
+    an unfinished one ("OK and", "OK 1, #"), and a request the instructor wrote outside the block
+    (requests_). The reply line's request placeholder copied as it is ("CLAUDE: your request") is
+    listed, not read as a request. The assistant may be named by the block's name or any of NAMES
+    ("CODEX 1: ..." in a block signed CHATGPT). An item given both OK and SKIP is decided as
+    "conflicting replies: ask".'''
     numbers = {it['n'] for it in items}
     ok, skip, to_read, slide_replies, unread = set(), set(), {}, [], []
     said = {}                                  # item -> the bare reply lines that named it
@@ -238,10 +249,12 @@ def decide(items, replies, who, requests_=()):
         parts = [x.strip() for x in parts if x.strip()]
         if outside: parts = [r]
         bare = [BARE_RE.match(x) for x in parts]
+        if not outside and not all(bare) and all(STARTED_RE.match(x) for x in parts):
+            why = ('unfinished: it may name another item' if re.search(r'\d', r)
+                   else '# with no item number' if '#' in r else 'unfinished: which items?')
+            unread.append(f'{r}  ({why})'); hold = True; continue
         if all(bare) and not outside:
             for x, m in zip(parts, bare):
-                if '#' in m.group(2) and not re.search(r'\d', m.group(2)):
-                    unread.append(f'{x}  (# with no item number)'); hold = True; continue
                 named = {int(n) for n in re.findall(r'\d+', m.group(2))}
                 if named - numbers:
                     missing = ', '.join(map(str, sorted(named - numbers)))
@@ -452,7 +465,8 @@ def write(deck, items_path, out, handled=False, sent=None):
     sent compared too), it refuses, writing nothing, unless handled: carry the replies out first.
     It refuses, writing nothing, if an OPEN item has no default (the action taken if there is no
     reply), naming each one, so no item reaches the instructor with nothing to fall back on; a
-    default written into the item's text instead is pointed out.
+    default written into the item's text instead is pointed out. It refuses too if an item's text
+    says what OK will do but "proposed" doesn't, since read() would take OK as the default.
     '''
     with open(items_path, encoding='utf-8') as fh: cfg = json.load(fh)
     prs = Presentation(deck)
@@ -468,6 +482,14 @@ def write(deck, items_path, out, handled=False, sent=None):
                 missing.append(f'slide {k}, OPEN item {j} ({it.get("tag", "?")})'
                                + (': its text says "If no reply ... will"; move that into "default"'
                                   if moved else ''))
+    unsaid = [f'slide {k}, OPEN item {j} ({it.get("tag", "?")})' for k, v in sorted(slides.items())
+              for j, it in enumerate(v.get('open', []), 1)
+              if not str(it.get('proposed') or '').strip()
+              and OK_IN_TEXT_RE.search(str(it.get('text', '')))]
+    if unsaid:
+        sys.exit(f'{items_path}: the text says "If OK ... will", but there is no "proposed", so an '
+                 'OK would be read as approving the default; move it into "proposed" for '
+                 + '; '.join(unsaid) + '. Nothing written')
     if missing:
         sys.exit(f'{items_path}: every OPEN item needs a "default", the action taken if there '
                  'is no reply; missing for ' + '; '.join(missing) + '. Nothing written')

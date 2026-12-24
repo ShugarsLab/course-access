@@ -92,10 +92,10 @@ These entries describe the course rather than record a choice, so each has **My 
 ## Punctuation and symbols
 
 ### Quote marks and colons
-- **Question:** how should quote marks appear in descriptions, slide text, and the companion's prose? In the companion's sentences, are colons kept? (Note: code keeps straight quotes so it runs when pasted, [slides, stage 2](slides.md#2-plan).)
-- **Options:** for quote marks, avoid when possible; curly; straight; match the surrounding document. For colons in the companion's sentences, keep them; turn them into commas or drop them (colons in names, code, and headings stay).
+- **Question:** how should quote marks appear in descriptions, slide text, and the companion's prose? In the companion's sentences, are quote marks and colons kept? (Note: code keeps straight quotes so it runs when pasted, [slides, stage 2](slides.md#2-plan).)
+- **Options:** for quote marks, keep them as typed; keep to a minimum (removed from the companion, and avoided in new text); curly; straight; match the surrounding document. For colons in the companion's sentences, keep them; turn them into commas or drop them (colons in names, code, and headings stay).
 - **Where it matters:** screen readers may announce quote marks and colons aloud, depending on settings.
-- **Default:** keep quote marks to a minimum, using a plain phrase where one works (a red distribution labeled Before, not the red "Before" distribution). In the companion's sentences, colons become commas or are dropped.
+- **Default:** in the companion, quote marks and colons stay as typed, so it says what the slides say. In new descriptions, use a plain phrase where one works (a red distribution labeled Before, not the red "Before" distribution).
 - **My choice:** ______
 - **Evidence:** ______
 
@@ -109,9 +109,9 @@ These entries describe the course rather than record a choice, so each has **My 
 
 ### Large numbers
 - **Question:** how are numbers of 1,000 or more written in text meant for listening?
-- **Options:** digits with commas; digits without commas; a word for the magnitude for round numbers (140 thousand); exact whole numbers in words; leave visible slide text as it is and convert only the companion document and alt text.
+- **Options:** leave numbers as typed, with their commas; digits without commas; a word for the magnitude for round numbers (140 thousand); exact whole numbers in words; leave visible slide text as it is and convert only the companion document and alt text.
 - **Where it matters:** depending on its punctuation setting, a screen reader may read 140,000 as 140 comma 000, and some voices read a four-digit number like a year. Code, program output, and equations should keep their digits.
-- **Default:** round or approximate numbers take a word for the magnitude (about 140 thousand); exact numbers are digits without thousands commas; visible slide text keeps its commas. If a student uses a screen reader, confirm this with them.
+- **Default:** in the companion, keep numbers as typed, commas included. In new descriptions, round or approximate numbers take a word for the magnitude (about 140 thousand), and exact numbers drop the thousands comma. If a student uses a screen reader, ask whether the commas get in the way.
 - **My choice:** ______
 - **Evidence:** ______
 
@@ -137,9 +137,9 @@ These entries describe the course rather than record a choice, so each has **My 
 
 ### Reading structure aloud
 - **Question:** in a written reading of an equation, how are fractions, roots, groups, subscripts, powers, and accents said?
-- **Options:** ClearSpeak, a published style for speaking math, which MathCAT also offers (Frankel, L., Brownstein, B., Soiffer, N., & Hansen, E. G. (2016). *Development and initial evaluation of the ClearSpeak style for automated speaking of algebra* (ETS Research Report No. RR-16-23). [doi:10.1002/ets2.12103](https://doi.org/10.1002/ets2.12103)); a student's own preferred style; or your own conventions, such as short fractions and roots as divisions ("sigma divided by the square root of n"), long or nested ones as "a fraction where the numerator is … and the denominator is …"; groups opened with "the quantity" and closed with a comma, or read as "open paren … close paren"; "end of the square root" every time, or only where nothing else shows where the root stops; subscripts as "sub" ("beta sub 1").
+- **Options:** ClearSpeak, a published style for speaking math, which MathCAT also offers and which says grouping parentheses aloud, "open paren … close paren" (Frankel, L., Brownstein, B., Soiffer, N., & Hansen, E. G. (2016). *Development and initial evaluation of the ClearSpeak style for automated speaking of algebra* (ETS Research Report No. RR-16-23). [doi:10.1002/ets2.12103](https://doi.org/10.1002/ets2.12103)); a student's own preferred style; or your own conventions, such as short fractions and roots as divisions ("sigma divided by the square root of n"), long or nested ones as "a fraction where the numerator is … and the denominator is …"; groups marked in words ("v sub i minus mu, all squared"; "all of a plus b, times c") only where the order of operations doesn't already give the grouping; "end of the square root" every time, or only where nothing else shows where the root stops; subscripts as "sub" ("beta sub 1").
 - **Where it matters:** a listener hears a reading once, so it has to show where each part starts and stops ([E9](equations.md#e9)). Keeping to one style lets students learn its cues, and matching the style of the student's math add-on makes written readings sound like the live math they hear.
-- **Default:** ClearSpeak. If a student uses a screen reader, their preferred style, which may be the one their math add-on uses.
+- **Default:** the conventions in the options' last example: short fractions as divisions, long ones as "a fraction where …", and groups marked with "all squared" and "all of". If a student uses a screen reader, their preferred style, which may be the one their math add-on uses.
 - **My choice:** ______
 - **Evidence:** ______
 
@@ -194,9 +194,9 @@ These entries apply only if a student uses a screen reader (see *Students who us
 
 ### Slide numbers and headings
 - **Question:** does each slide get a heading in the companion document, does it carry the slide number, and which slides with the same title share one heading?
-- **Options:** a heading for every slide, with its number and title (Slide 37: …); headings only where the title changes; headings only at section breaks. Slides with the same title share one heading (Slides 37 to 40) only when each keeps everything on the slide before (a build), or whenever the title repeats.
+- **Options:** a heading for every slide, with its number and title (Slide 37: …); headings only where the title changes; headings only at section breaks. A build (slides with the same title, each keeping everything on the slide before) can have a heading for each slide, or share one (Slides 37 to 40); slides can also share one whenever the title repeats.
 - **Where it matters:** headings are how a screen-reader user moves through a long document. Slide numbers let a listener talk about the same slide as classmates ([P7](principles.md#p7)), but if the deck taught from has slides the posted files don't, the numbers drift from what is on screen. Sharing a heading whenever the title repeats makes a shorter document to listen to straight through, but a listener can no longer name each of those slides by its number. This is a question for the student.
-- **Default:** every slide gets a numbered heading matching the PDF's page numbers (Slide 37: …), so a listener can find and refer to the same slide as classmates; only a build shares one heading.
+- **Default:** every slide gets a numbered heading matching the PDF's page numbers (Slide 37: …), builds included, so a listener can find and refer to the same slide as classmates. Under each heading in a build is what that slide adds, or a line saying there is nothing new.
 - **My choice:** ______
 - **Evidence:** ______
 
@@ -217,10 +217,10 @@ These entries apply only if a student uses a screen reader (see *Students who us
 - **Evidence:** ______
 
 ### Short math and signs in the companion's text
-- **Question:** in the companion's sentences, which short math becomes words, and how are subscripts, superscripts, and signs such as × written? In its sentences and tables, how are comparison signs, plus or minus (±), the tilde, arrows, check marks, and ranges written?
-- **Options:** a symbol or two stored as an equation becomes words, as [E17](equations.md#e17) recommends (mu, beta sub 1, alpha = 0.05), or only single symbols do; Greek letters typed as ordinary text stay symbols, or become words too; subscripts, superscripts, and × as words (beta sub 3, R squared, a times b), or as on the slide; in sentences and tables, comparison signs, plus or minus, the tilde, arrows, and check marks as words (fewer than 5, 190 plus or minus 6.5, about 13%, H1 supported) and ranges with to (0.89 to 1.18, ages 18 to 44), or as on the slide.
-- **Where it matters:** Word announces the start of each equation, which helps for a full equation and interrupts the sentence for a single character ([E17](equations.md#e17)). A subscript or superscript typed as text may not be announced, so beta sub 3 can be heard as beta 3, and R² as R 2. Depending on the punctuation setting, a screen reader may skip or misname a sign such as <, ~, or →, and may read the dash in a range (18–44) as dash or minus. Code is unaffected.
-- **Default:** in sentences, a symbol or two stored as an equation becomes words, and subscripts, superscripts, and × are written as words (beta sub 3, a times b); in sentences and tables, comparison signs, plus or minus, the tilde, arrows, and check marks are written as words, and ranges with to.
+- **Question:** in the companion's sentences, which short math becomes words, and how are subscripts, superscripts, and signs such as × written? In its sentences and tables, how are negative numbers, comparison signs, plus or minus (±), the tilde, arrows, check marks, and ranges written?
+- **Options:** a symbol or two stored as an equation becomes words, as [E17](equations.md#e17) recommends (mu, beta sub 1, alpha = 0.05), or only single symbols do; Greek letters typed as ordinary text stay symbols, or become words too; subscripts, superscripts, and × as words (beta sub 3, R squared, a times b), or as on the slide; in sentences and tables, comparison signs, plus or minus, the tilde, arrows, and check marks as words (fewer than 5, 190 plus or minus 6.5, about 13%, H1 supported) and ranges with to (0.89 to 1.18, ages 18 to 44), or as on the slide; negative numbers with the word (negative 0.32), or as typed.
+- **Where it matters:** Word announces the start of each equation, which helps for a full equation and interrupts the sentence for a single character ([E17](equations.md#e17)). A subscript or superscript typed as text may not be announced, so beta sub 3 can be heard as beta 3, and R² as R 2. Depending on the punctuation setting, a screen reader may skip or misname a sign such as <, ~, or →, and may read the dash in a range (18–44) as dash or minus. A hyphen before a number may be read as dash, and a minus sign may be skipped, so −0.32 can be heard as 0.32. Code is unaffected.
+- **Default:** in sentences, a symbol or two stored as an equation becomes words, and subscripts, superscripts, and × are written as words (beta sub 3, a times b); in sentences and tables, comparison signs, plus or minus, the tilde, arrows, and check marks are written as words, ranges with to, and negative numbers with the word (negative 0.32).
 - **My choice:** ______
 - **Evidence:** ______
 

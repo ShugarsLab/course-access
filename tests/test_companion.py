@@ -69,13 +69,21 @@ class Basics(unittest.TestCase):
     def test_bullets_keep_order_and_level(self):
         d = self.doc(); i = d.index(('p', 'Heading 2', 'Slide 2: Three ideas'))
         self.assertEqual(d[i + 1:i + 5], [
-            ('p', 'List Bullet', 'The first idea'), ('p', 'List Bullet 2', 'A detail of the first idea'),
+            ('p', 'List Bullet', 'The first idea'),
+            ('p', 'List Bullet', 'A detail of the first idea'),
             ('p', 'List Bullet', 'The second idea'), ('p', 'List Bullet', 'The third idea')])
+        # one Word list with levels, so a screen reader can say the detail is under the idea
+        from docx import Document
+        from docx.oxml.ns import qn
+        ps = [p for p in Document(self.runs['none'][1]).paragraphs if p.style.name == 'List Bullet']
+        nums = [p._p.pPr.numPr for p in ps[:4]]
+        self.assertEqual([n.ilvl.val for n in nums], [0, 1, 0, 0])
+        self.assertEqual(len({n.numId.val for n in nums}), 1)
 
     def test_figures(self):
         figs = [t for t in self.texts() if t.startswith('Figure.')]
-        self.assertEqual(figs, [   # the decorative picture is left out; the colon becomes a comma
-            'Figure. A bar chart of survey responses, most people chose the middle option.',
+        self.assertEqual(figs, [   # the decorative picture is left out
+            'Figure. A bar chart of survey responses: most people chose the middle option.',
             'Figure. block.png', 'Figure. [No description]'])
         out = self.runs['none'][0].stdout
         self.assertIn('slide 3: figure description is a file name, not a description: "block.png"', out)
@@ -95,7 +103,7 @@ class Basics(unittest.TestCase):
         self.assertIn(('p', 'Code', 'Begin R code block.'), self.doc('example'))
 
     def test_numbers_and_ranges_follow_the_house_style(self):
-        self.assertIn('The survey reached 36803 people.', self.texts('none'))
+        self.assertIn('The survey reached 36,803 people.', self.texts('none'))
         self.assertIn('The survey reached thirty six thousand eight hundred three people.', self.texts('example'))
         for name in ('none', 'example'):
             self.assertIn('Ages ranged from 18 to 44.', self.texts(name))
@@ -106,8 +114,7 @@ class Basics(unittest.TestCase):
         with open(stem + '_changes.csv', encoding='utf-8') as fh: lines = fh.read().splitlines()
         # slide 4 is hidden: the list names PowerPoint's number, and the companion's beside it
         where = 'slide 7 (slide 6 in the companion and PDF)'
-        self.assertEqual(lines, ['where,kind,before,after', f'{where},range,18–44,18 to 44',
-                                 f'{where},number,"36,803",36803'])
+        self.assertEqual(lines, ['where,kind,before,after', f'{where},range,18–44,18 to 44'])
 
     def test_settings_from_a_script_and_two_conversions(self):
         '''convert() with settings passed in, then again without: the second matches the command line.'''
@@ -143,8 +150,9 @@ class Repeats(unittest.TestCase):
 
     def test_build_writes_a_repeat_once(self):
         self.assertEqual(self.result.returncode, 0, self.result.stderr[-500:])
-        d = body(self.out); i = d.index(('p', 'Heading 2', 'Slides 3 to 4: A build'))
-        self.assertEqual(d[i + 1:], [('p', 'Normal', 'First point'), ('p', 'Normal', 'Second point')])
+        d = body(self.out); i = d.index(('p', 'Heading 2', 'Slide 3: A build'))
+        self.assertEqual(d[i + 1:], [('p', 'Normal', 'First point'), ('p', 'Heading 2', 'Slide 4: A build'),
+                                     ('p', 'Normal', 'Second point')])
 
 def run_python(code, *args, cwd=None):
     '''Run code in a fresh Python process with tools/ importable; returns the CompletedProcess.'''
@@ -484,7 +492,7 @@ class Rollback(unittest.TestCase):
         return run_python(code, deck, out)
 
     def test_a_build_that_fails_after_joining_the_heading(self):
-        patch = ('import word_companion.convert as C\norig = C.SlideWriter.join_build\n'
+        patch = ('import word_companion.convert as C\nC.Settings.BUILD_RANGES = True\norig = C.SlideWriter.join_build\n'
                  'def join_build(self, n, *a, **k):\n'
                  '    orig(self, n, *a, **k)\n'
                  '    if n == 4: raise RuntimeError("forced failure")\n'
@@ -498,7 +506,7 @@ class Rollback(unittest.TestCase):
         self.assertNotIn(('p', 'Heading 2', 'Slides 3 to 4: A build'), d)
 
     def test_a_pass_that_fails(self):
-        patch = ('import word_companion.convert as C\n'
+        patch = ('import word_companion.convert as C\nC.Settings.NUMBER_RULE = "digits"\n'
                  'def number_pass(*a, **k): raise RuntimeError("forced failure")\n'
                  'C.number_pass = number_pass\n')
         out = os.path.join(self.dir, 'pass.docx')
@@ -510,7 +518,6 @@ class Rollback(unittest.TestCase):
         got, clean = body(out), body(self.clean)
         self.assertEqual([x[:2] for x in got], [x[:2] for x in clean])     # every paragraph and table is there
         self.assertIn('The survey reached 36,803 people.', [x[2] for x in got if x[0] == 'p'])    # as on the slide
-        self.assertIn('The survey reached 36803 people.', [x[2] for x in clean if x[0] == 'p'])
 
 def convert_deck(deck, out, *extra):
     r = cli(deck, '-o', out, '--house-style', 'none', *extra)
@@ -584,10 +591,17 @@ class MoreDecks(unittest.TestCase):
         self.assertIn(('p', 'Heading 3', 'Slide 5: Agenda'), d)
 
     def test_a_table_filled_in_by_a_build(self):
-        '''The table is written once, complete, and the two slides share one heading (no empty
-        heading for the first).'''
+        '''With one heading for a build, the table is written once, complete (no empty heading for
+        the first slide). By default each slide has its heading, the first a line saying what the
+        table starts with and where it is, and the next what it adds.'''
         deck = fill_in_deck(self.path('fill.pptx')); out = self.path('fill.docx')
         convert_deck(deck, out)
+        self.assertEqual([x[2] if x[0] == 'p' else x[1][1] for x in body(out)][1:5],
+                         ['Slide 1: Results', 'A table starts here; the full table is on slide 2. '
+                          'Columns: Group and Mean. Rows: Control.', 'Slide 2: Results',
+                          'Added to the table: Control, Mean: 4.2. The full table:'])
+        r = run_settings(deck, out, BUILD_RANGES=True)
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
         d = body(out)
         self.assertEqual([x for x in d if x[0] == 'table' or x[1].startswith('Heading 2')],
                          [('p', 'Heading 2', 'Slides 1 to 2: Results'), ('table', [['Group', 'Mean'], ['Control', '4.2']])])
@@ -651,7 +665,7 @@ VARIANT_HOUSE_STYLE = """# House style
 - **My choice:** British spelling
 
 ### Quote marks and colons
-- **My choice:** Curly quotes; keep colons
+- **My choice:** Keep quote marks to a minimum; colons become commas
 
 ### Large numbers
 - **My choice:** Exact whole numbers written out in words, with hyphens (forty-eight)
@@ -663,7 +677,7 @@ VARIANT_HOUSE_STYLE = """# House style
 - **My choice:** Keep it as code
 
 ### Slide numbers and headings
-- **My choice:** Headings only where the title changes; builds never share a heading
+- **My choice:** Headings only where the title changes; a build shares one heading
 
 ### Figures in the companion document
 - **My choice:** Image: before each description
@@ -672,7 +686,7 @@ VARIANT_HOUSE_STYLE = """# House style
 - **My choice:** Include them after each slide
 
 ### Short math and signs in the companion's text
-- **My choice:** Only single symbols; subscripts as on the slide
+- **My choice:** Only single symbols; subscripts as on the slide; negative numbers as typed
 
 ### Lists and bullets
 - **My choice:** Indented paragraphs
@@ -732,6 +746,7 @@ class HouseStyle(unittest.TestCase):
     def test_worked_example(self):
         st = self.read(path=EXAMPLE)
         self.assertEqual(self.changed(st), {
+            'REMOVE_QUOTES': True, 'COLONS_TO_COMMAS': True, 'BUILD_RANGES': True,
             'NUMBER_RULE': 'words', 'CODE_MARKERS': ('Begin R code block.', 'End R code block.'), 'CODE_LANGUAGES': ('R',),
             'TABLE_PALETTE': {'D6EAF8': 'Column headers', 'FBE3D6': 'Row headers', 'F2F2F2': 'Total row and column',
                               'BFBFBF': 'Cells already determined in a worked example'}})
@@ -740,10 +755,10 @@ class HouseStyle(unittest.TestCase):
     def test_a_choice_other_than_the_default_in_every_entry(self):
         st = self.read(VARIANT_HOUSE_STYLE)
         self.assertEqual(self.changed(st), {
-            'LANGUAGE': 'en-GB', 'REMOVE_QUOTES': False, 'COLONS_TO_COMMAS': False, 'NUMBER_RULE': 'words',
+            'LANGUAGE': 'en-GB', 'REMOVE_QUOTES': True, 'COLONS_TO_COMMAS': True, 'NUMBER_RULE': 'words',
             'NUMBER_WORD_HYPHENS': True, 'CODE_MARKERS': ('Begin Python code block.', 'End Python code block.'),
-            'OUTPUT_TABLES': False, 'SLIDE_HEADINGS': False, 'BUILD_RANGES': False, 'FIGURE_PREFIX': 'Image: ',
-            'SHORT_MATH': 'single symbol', 'SUBSCRIPTS_AS_WORDS': False, 'REAL_BULLETS': False,
+            'OUTPUT_TABLES': False, 'SLIDE_HEADINGS': False, 'BUILD_RANGES': True, 'FIGURE_PREFIX': 'Image: ',
+            'SHORT_MATH': 'single symbol', 'NEGATIVES_AS_WORD': False, 'SUBSCRIPTS_AS_WORDS': False, 'REAL_BULLETS': False,
             'CODE_LANGUAGES': ('Python', 'R'), 'JOIN_LABELS': False, 'TABLE_PALETTE': {'D6EAF8': 'Header'}})
         # choices the converter can't do yet, and an entry it doesn't know, are flagged
         self.assertEqual(st.read_flags, [
@@ -759,6 +774,28 @@ class HouseStyle(unittest.TestCase):
         self.assertIn('house style: "Large numbers" could not be read ("whatever looks nice"); the built-in value is kept, '
                       'so check the document', st.read_flags)
         self.assertIn('house style: no entry "spelling variety"; the built-in value is used', st.read_flags)
+
+    def test_builds_in_other_words(self):
+        for choice, shared in (('a build has a heading for each slide', False), ('including builds', False),
+                               ('each slide of a build has its own', False), ('builds too', False),
+                               ('don\'t join builds', False), ('builds included', False),
+                               ('a build shares one heading', True), ('only a build shares one', True),
+                               ('a build gets a range (Slides 37 to 40)', True)):
+            with self.subTest(choice=choice):
+                st = self.read(f'### Slide numbers and headings\n- **My choice:** a heading for every slide; {choice}\n')
+                self.assertEqual((st.SLIDE_HEADINGS, st.BUILD_RANGES), (True, shared))
+        st = self.read('### Slide numbers and headings\n- **My choice:** a heading for every slide; see me about builds\n')
+        self.assertFalse(st.BUILD_RANGES)
+        self.assertTrue([f for f in st.read_flags if 'about builds could not be read' in f])
+
+    def test_what_is_only_about_new_descriptions(self):
+        for entry, choice in (('Quote marks and colons', 'as typed in the companion; in new descriptions, avoid them'),
+                              ('Quote marks and colons', 'as typed; don\'t remove them'),
+                              ('Large numbers', 'as typed in the companion; in descriptions, digits without commas')):
+            with self.subTest(choice=choice):
+                st = self.read(f'### {entry}\n- **My choice:** {choice}\n')
+                self.assertEqual(self.changed(st), {})
+                self.assertFalse([f for f in st.read_flags if 'could not be read' in f])
 
     def test_not_applicable_with_a_reason(self):
         st = self.read('### Lists and bullets\n- **My choice:** '
@@ -785,7 +822,7 @@ class HouseStyle(unittest.TestCase):
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr[-500:])
         texts = [x[2] for x in body(out) if x[0] == 'p']
-        self.assertIn('Image: A bar chart of survey responses: most people chose the middle option.', texts)   # colons kept
+        self.assertIn('Image: A bar chart of survey responses, most people chose the middle option.', texts)
         self.assertIn('The survey reached thirty-six thousand eight hundred three people.', texts)
         self.assertIn('Begin Python code block.', texts)
 class Meaning(unittest.TestCase):
@@ -863,8 +900,12 @@ class Slips(unittest.TestCase):
         cls.dir = tempfile.mkdtemp()
         cls.deck = slips_deck(os.path.join(cls.dir, 'slips.pptx'), cls.dir)
         cls.out = os.path.join(cls.dir, 'slips.docx')
+        style = os.path.join(cls.dir, 'fewer-marks.md')         # quote marks and colons aren't kept
+        with open(style, 'w', encoding='utf-8') as fh:
+            fh.write('### Quote marks and colons\n'
+                     '- **My choice:** keep to a minimum; colons become commas or are dropped\n')
         cls.done = subprocess.run([sys.executable, os.path.join(TOOLS, 'pptx2word.py'), cls.deck,
-                                   '-o', cls.out], capture_output=True, text=True)
+                                   '-o', cls.out, '--house-style', style], capture_output=True, text=True)
 
     @classmethod
     def tearDownClass(cls):
@@ -875,7 +916,7 @@ class Slips(unittest.TestCase):
         return [x[2] for x in body(self.out) if x[0] == 'p']
 
     def test_a_title_over_two_lines_after_a_colon(self):
-        self.assertIn('Slide 1: Comm 432: Communication, Technology, and Society', self.texts())
+        self.assertIn('Slide 1: Stat 101: Data, Models, and Society', self.texts())
 
     def test_no_space_left_before_question_marks(self):
         self.assertIn('What constitutes many??', self.texts())
@@ -883,8 +924,8 @@ class Slips(unittest.TestCase):
 
     def test_a_common_word_after_a_colon_is_lowercased(self):
         texts = self.texts()
-        self.assertIn('Note, you\u2019ll see n-1 later', texts)
-        self.assertIn('Credit, Shugars drew this', texts)            # a name keeps its capital
+        self.assertIn('Note, you\u2019ll see n minus 1 later', texts)
+        self.assertIn('Credit, Okafor drew this', texts)             # a name keeps its capital
         self.assertTrue(any(t.endswith('= 0. The model fits exactly') for t in texts), texts)
 
     def test_letter_tiles_join_their_words(self):

@@ -3,22 +3,29 @@
     lines Keynote broke that are one sentence, joined again (continues)
     each paragraph's text, adjusted for listening (emit_text_paragraph)
     a held label written on its own (flush_label)'''
-import re
+import copy, re
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt
 import mathspeech
 from . import context as ctx
-from .common import BULLET_STYLES, CODE_QUOTES, RELATION_START_RE, abs_box, clean_chars, clean_math, is_mono, local, lower_first, q, run_face, stats_inc, unwrap
-from .mathtext import ACCENTED_RE, SUB_RUN_RE, SUP_CHARS_RE, SUP_DIGITS, is_short_math, math_words, merge_split_math, subscript_said, subscripted_symbol, superscript_words
+from .common import BULLET_STYLES, CODE_QUOTES, RELATION_START_RE, SHAPE, abs_box, clean_chars, clean_math, is_mono, local, lower_first, q, run_face, shape_of, stats_inc, unwrap
+from .mathtext import ACCENTED_RE, SUB_RUN_RE, SUP_CHARS_RE, SUP_DIGITS, is_short_math, math_words, merge_split_math, not_a_power, subscript_said, subscripted_symbol, superscript_words
 
 SAME_LEVEL_EMU = 274320          # 0.3 inch: margins this close are one list level (Keynote's hand-set margins drift)
 
 def para_key(ap):
+    '''A slide paragraph as a key for finding repeats: its text, "|", its equations' characters, and
+    how its sub- and superscripts and equations are built, if it has any (shape_of).'''
     t = ''.join(x.text or '' for x in ap.iter(q('a', 't')))
     mt = ''.join(x.text or '' for x in ap.iter(q('m', 't')))
-    return re.sub(r'\s+', ' ', (t + '|' + mt)).strip()
+    key = re.sub(r'\s+', ' ', (t + '|' + mt)).strip()
+    return key + shape_of(ap) if key.strip('|') else key
+
+def key_text(key):
+    '''A key's text and equation characters, without the shape after them.'''
+    return key.split(SHAPE)[0].replace('|', ' ')
 
 def bullet_level(ap, placeholder_body):
     ppr = ap.find(q('a', 'pPr'))
@@ -200,6 +207,10 @@ def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, 
     if into is not None:
         p = into; ctx.notes.this_slide.add(key); lead_in = False
         if not p.text.endswith((' ', '\u00a0')): p.add_run(' ')
+        ap = copy.deepcopy(ap)
+        first = next((x for x in ap.iter(q('a', 't'), q('m', 't')) if (x.text or '').strip()), None)
+        if first is not None and first.tag == q('a', 't'):   # not the space after an equation
+            first.text = first.text.lstrip()                          # one space between the two
         stats_inc('fragments joined')
     else:
         lead_in = bool(ctx.notes.prefix) or ctx.notes.pending_symbol is not None
@@ -207,8 +218,8 @@ def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, 
         p = ctx.notes.para(style, key, force=force,
                        redo=lambda: emit_text_paragraph(ap, placeholder_body, tb, bold, force=True, num=num, bu=bu))
         if p is None: return None
-        if prefix_was and len(key.replace('|', '').strip()) <= 2:
-            ctx.review.append(f'{ctx.notes.where}: narration "{prefix_was[:60]}" joined to a lone symbol "{key.replace("|", "").strip()}"; check what the arrow points to')
+        if prefix_was and len(key_text(key).strip()) <= 2:
+            ctx.review.append(f'{ctx.notes.where}: narration "{prefix_was[:60]}" joined to a lone symbol "{key_text(key).strip()}"; check what the arrow points to')
         if num is None and style is None and ctx.notes.pending_number is not None:
             num = ('arabicPeriod', ctx.notes.pending_number, (ctx.notes.where, 'lone numbers'))
             ctx.notes.pending_number = None; stats_inc('number boxes as list numbers')
@@ -254,7 +265,16 @@ def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, 
             if it[0] != 'math': continue
             om = it[1] if local(it[1]) == 'oMath' else next(it[1].iter(q('m', 'oMath')), None)
             if om is not None and is_short_math(om):
-                items[k] = ('t', [(ch, None) for ch in math_words(om, ctx.notes.where)])
+                # A space where the words would touch the text beside them (190±(1 x 6.5)), but not
+                # before a plural's s (the betas)
+                last = items[k - 1] if k else ('', None)
+                left = ''.join(ch for ch, _ in last[1])[-1:] if last[0] == 't' else ''
+                nxt = items[k + 1] if k + 1 < len(items) else ('', None)
+                right = ''.join(ch for ch, _ in nxt[1]) if nxt[0] == 't' else ''
+                words = math_words(om, ctx.notes.where)
+                if re.match(r'[\w)%]', left): words = ' ' + words
+                if re.match(r'(?!s\b)[\w(]', right): words += ' '
+                items[k] = ('t', [(ch, None) for ch in words])
                 stats_inc('inline equations to words')
     merged = []
     for it in items:
@@ -266,6 +286,10 @@ def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, 
         if it[0] == 't': flat += [(ch, (idx, r)) for ch, r in it[1]]
         else: flat.append(('⁣', (idx, None)))          # placeholder for math: counts as content
     if style != 'Code': flat = symbol_font_chars(flat)
+    if style != 'Code' and ctx.S.REMOVE_QUOTES:
+        # listed, since quote marks can carry meaning (a word as a word, a loose use)
+        for m in re.finditer(r'[“"]([^“”"]+)[”"]', ''.join(ch for ch, _ in flat)):
+            ctx.notes.changes.append((ctx.notes.where, 'quote marks removed', m.group(0), m.group(1)))
     # Code is verbatim: its colons and quote marks (R's "data:", quoted strings) must survive.
     cleaned = flat if style == 'Code' else clean_chars(flat)
     if style != 'Code':
@@ -280,8 +304,15 @@ def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, 
         if lf != first:
             cleaned[0] = (lf[0], cleaned[0][1])
     run_text, run_rpr = '', 'unset'
-    def add_run(text, rpr):
+    def flag_not_a_power(typed):
+        ctx.review.append(f'{ctx.notes.where}: "{typed}" in "{key.split("|")[0][:60]}" looks like a charge, a mass number or a note number, not a power, so it is left as typed (a screen reader may not say it; consider words)')
+    worded = False              # the last run ended in words written for a sub- or superscript
+    def add_run(text, rpr, after=''):
+        nonlocal worded
         if not text: return
+        # A letter or digit straight after those words needs a space: H sub 2 O, beta sub 1 x sub 1.
+        if worded and re.match(r'\w', text): text = ' ' + text
+        worded = False
         lines = text.split('\n')
         for k, line in enumerate(lines):
             if k: p.add_run().add_break()
@@ -294,18 +325,28 @@ def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, 
                     line = new_line; stats_inc('times signs as words')
                 if ctx.S.SUPERSCRIPTS_AS_WORDS and SUP_CHARS_RE.search(line):
                     def sup(m):             # ² typed as a character: its word, as for a superscript run
+                        nonlocal worded
+                        rest = line[m.end():]
+                        if not_a_power(p.text + line[:m.start()], rest):
+                            flag_not_a_power(m.group(0) + (re.match('[⁺⁻]?', rest).group(0)))
+                            return m.group(0)
                         words = superscript_words(m.group(0).translate(SUP_DIGITS), p.text + line[:m.start()])
                         sym = (re.findall(r'\S+$', line[:m.start()]) or [''])[0]
                         ctx.notes.changes.append((ctx.notes.where, 'superscript', sym + m.group(0), sym + words))
                         stats_inc('superscripts as words')
-                        return words
+                        if not rest: worded = True
+                        return words + (' ' if re.match(r'\w', rest) else '')
                     line = SUP_CHARS_RE.sub(sup, line)
                 if base > 0 and ctx.S.SUPERSCRIPTS_AS_WORDS and re.fullmatch(r'\s*[−-]?\d+\s*', line):
                     before = p.text
+                    if not_a_power(before, after):
+                        flag_not_a_power(line.strip()); r = p.add_run(line); r.font.superscript = True
+                        if bold: r.bold = True
+                        continue
                     words = superscript_words(line.strip(), before)
                     sym = (re.findall(r'\S+$', before) or [''])[0]
                     ctx.notes.changes.append((ctx.notes.where, 'superscript', f'{sym}^{line.strip()}', f'{sym}{words}'))
-                    r = p.add_run(words); stats_inc('superscripts as words')
+                    r = p.add_run(words); stats_inc('superscripts as words'); worded = True
                     if bold: r.bold = True
                     continue
                 if base < 0 and ctx.S.SUBSCRIPTS_AS_WORDS and SUB_RUN_RE.fullmatch(line):
@@ -317,7 +358,7 @@ def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, 
                     if runs and head + said != tail: runs[-1].text = head + said
                     sub = subscript_said(SUB_RUN_RE.fullmatch(line).group(1))
                     ctx.notes.changes.append((ctx.notes.where, 'subscript', f'{typed}{power}_{line.strip()}', f'{said} sub {sub}{power}'.strip()))
-                    r = p.add_run(' sub ' + sub + power); stats_inc('subscripts as words')
+                    r = p.add_run(' sub ' + sub + power); stats_inc('subscripts as words'); worded = True
                     if bold: r.bold = True
                     continue
             r = p.add_run(line)
@@ -328,16 +369,26 @@ def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, 
                 ctx.review.append(f'{ctx.notes.where}: superscript "{line}" in "{key.split("|")[0][:60]}" (a screen reader may not say it; consider words)')
             elif base < 0:
                 r.font.subscript = True
+    segs = []                   # (text, its run properties) or (None, an equation)
     for ch, (idx, rpr) in cleaned:
         if ch == '⁣':
-            add_run(run_text, run_rpr if run_rpr != 'unset' else None); run_text, run_rpr = '', 'unset'
-            p._p.append(items[idx][1])
-            continue
-        if run_rpr == 'unset' or rpr is run_rpr:
+            segs.append((run_text, run_rpr if run_rpr != 'unset' else None)); run_text, run_rpr = '', 'unset'
+            segs.append((None, items[idx][1]))
+        elif run_rpr == 'unset' or rpr is run_rpr:
             run_text += ch; run_rpr = rpr
         else:
-            add_run(run_text, run_rpr); run_text, run_rpr = ch, rpr
-    add_run(run_text, run_rpr if run_rpr != 'unset' else None)
+            segs.append((run_text, run_rpr)); run_text, run_rpr = ch, rpr
+    segs.append((run_text, run_rpr if run_rpr != 'unset' else None))
+    def lifted(seg):
+        '''The start of the next run, with a superscript + or - as its character (Ca, 2, + in three runs).'''
+        text, rpr = seg
+        up = text and rpr is not None and int(rpr.get('baseline', '0')) > 0
+        return text.translate({ord('+'): '⁺', ord('-'): '⁻', ord('−'): '⁻'}) if up else text or ''
+    for k, (text, rpr) in enumerate(segs):
+        if text is None: p._p.append(rpr); worded = False
+        else: add_run(text, rpr, after=lifted(segs[k + 1]) if k + 1 < len(segs) else '')
+    if style != 'Code' and re.search(r'_{3,}', p.text):
+        ctx.review.append(f'{ctx.notes.where}: a fill-in line (____) in "{p.text.strip()[:60]}" may be read as underscores or skipped; write the word blank in its place')
     if style != 'Code':
         for m in ACCENTED_RE.finditer(p.text):     # θ̂ with no subscript stays as typed: flag it
             ctx.review.append(f'{ctx.notes.where}: "{m.group(0)}" in "{p.text.strip()[:60]}" has a combining accent a screen reader may not say; consider words ({subscripted_symbol(m.group(0))[1]})')
@@ -380,6 +431,16 @@ def lead_into_relation(a, b):
     last = re.findall(r'[A-Za-z]+', ta)
     return bool(last) and last[-1].lower() in LEADS_ON and bool(re.match(r'[A-Z][a-z]+\s*[=<>≤≥≠]', tb_))
 
+def colon_pair(a, b, tb, bu_a, bu_b):
+    '''A text box of two plain lines, the first a few words ending in a colon ("Step 1:" / "Extract
+    patterns from data"): one line.'''
+    paras = [ap for ap in tb.findall(q('a', 'p')) if para_key(ap).strip('|')]
+    if len(paras) != 2 or any(bu is not None and bu[0] != 'none' for bu in (bu_a, bu_b)):
+        return False
+    if any(True for ap in paras for _ in ap.iter(q('m', 'oMath'))): return False
+    first = ''.join(x.text or '' for x in a.iter(q('a', 't'))).strip()
+    return first.endswith(':') and len(first.split()) <= 5
+
 def lowercase_after(p, n_runs):
     for r_ in p.runs[n_runs:]:
         if r_.text.strip():
@@ -396,6 +457,7 @@ def continues(a, b, tb, placeholder_body, bu_a=None, bu_b=None):
     if is_mono(a, tb) or is_mono(b, tb): return False
     if ellipsis_continues(a, b) and (bu_a is None or bu_a == bu_b): return True   # "... values of y…" / "…that are"
     if lead_into_relation(a, b) and (bu_a is None or bu_a == bu_b) and autonum_of(b) is None: return True
+    if colon_pair(a, b, tb, bu_a, bu_b): return True
     if autonum_of(b) is not None: return False                 # a numbered step starts its own line
     if bu_a is not None and bu_b is not None:
         if bu_b[0] != 'none' or bu_a != bu_b: return False     # a bulleted item starts its own line
@@ -439,6 +501,8 @@ def emit_textbody(sp, placeholder_body=False):
     tb = sp.find(q('p', 'txBody'))
     if tb is None: return False
     any_text = False; last_ap = last_p = last_bu = None; first_p = None
+    n_repeated = len(ctx.notes.repeated)
+    led, led_into = bool(ctx.notes.prefix), None      # whether a lead-in runs into this box
     counters = {}        # level -> [type, next number, sequence key]: PowerPoint's own numbering
     paras = [ap for ap in tb.findall(q('a', 'p')) if para_key(ap).strip('|')]
     force_all = False
@@ -499,15 +563,27 @@ def emit_textbody(sp, placeholder_body=False):
                     ctx.notes.num_parent[c[2]] = counters[max(up)][2]
             num = (c[0], c[1], c[2]); c[1] += 1
         bu = bu_of(ap)
-        if ctx.S.JOIN_FRAGMENTS and last_p is not None and continues(last_ap, ap, tb, placeholder_body, last_bu, bu):
+        if (led_into is not None and last_p is led_into and bu[0] == 'none' and num is None
+                and not is_mono(ap, tb)):
+            # "v sub i means a single observed value. For the mean we summed all of these!": the
+            # rest of a label that a lead-in names stays on its line, or "these" has nothing to refer to
+            emit_text_paragraph(ap, placeholder_body, tb, into=last_p, bu=bu)
+        elif ctx.S.JOIN_FRAGMENTS and last_p is not None and continues(last_ap, ap, tb, placeholder_body, last_bu, bu):
+            if colon_pair(last_ap, ap, tb, last_bu, bu) and not last_p.text.rstrip().endswith(':'):
+                last_p.add_run(',')             # the house style drops a colon at a line's end
             n_runs = len(last_p.runs)
             emit_text_paragraph(ap, placeholder_body, tb, into=last_p, bu=bu)
             if ellipsis_continues(last_ap, ap): join_ellipsis(last_p, n_runs)
             elif lead_into_relation(last_ap, ap): lowercase_after(last_p, n_runs)
         else:
             last_p = emit_text_paragraph(ap, placeholder_body, tb, num=num, force=force_all or id(ap) in keep, bu=bu)
-            if first_p is None and last_p is not None: first_p = last_p
+            if first_p is None and last_p is not None:
+                first_p = last_p
+                said = ''.join(x.text or '' for x in ap.iter(q('a', 't')))
+                ends = re.search(r'[.!?][”"’)]*\s*$', said)
+                if led and ends and len(paras) <= 3: led_into = last_p
         last_ap = ap; last_bu = bu; any_text = True
+    for p, _ in ctx.notes.repeated[n_repeated:]: ctx.notes.box_of[p] = abs_box(sp)
     if first_p is not None:
         b = abs_box(sp)
         if b is not None:
@@ -515,6 +591,8 @@ def emit_textbody(sp, placeholder_body=False):
     return any_text
 
 TILE_RE = re.compile(r'[A-Z]{1,2}')
+
+QUESTION_RE = re.compile(r'(?:Q|Question)\s*\d+\b', re.I)   # a question's label: Q2, Question 3
 
 def put_tile(p):
     '''Write the held letter tile, if any, at the start of Word paragraph p ("G, Generative").'''
@@ -528,6 +606,11 @@ def flush_label():
     letter tile held with it.'''
     if ctx.notes.pending_label is None: return
     el, _, info = ctx.notes.pending_label; ctx.notes.pending_label = None
+    said = ''.join(x.text or '' for x in el.iter(q('a', 't'))).strip()
+    if QUESTION_RE.fullmatch(said.rstrip('.:')):
+        ctx.review.append(f'{ctx.notes.where}: the label "{said}" is not read just before a '
+                          'question beside it; check that each label comes before its question in '
+                          'the reading order')
     before = set(ctx.notes.doc.element.body)
     emit_textbody(el, placeholder_body=bool(info and info[0] in ('body', 'obj')))
     body = ctx.notes.doc.element.body

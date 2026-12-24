@@ -18,9 +18,10 @@ Usage:
 The readings come from the config key `inline_math` ({"neq": ..., "mu": ..., "ll": ...}), or else
 DEFAULT.
 '''
-import json, re, sys
+import json, os, re, sys
 import pikepdf
 from pikepdf import Name, Dictionary
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from remediate_rmd_pdf import Fixer
 
 # Readings used when the config gives none ('eq_under_slash': the '=' under the not-equal slash,

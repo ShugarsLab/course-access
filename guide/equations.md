@@ -84,6 +84,7 @@ These rules apply to any material.
 **Details:**
 
 - **In PowerPoint, type the LaTeX into the equation tool.** PowerPoint's equation editor accepts LaTeX (Equation tab, LaTeX format), so the source behind a LaTeX screenshot can usually be pasted in and converted to a live equation.
+- **An equation built from text boxes and a drawn line** (a fraction, often) is a picture of one too: make it a live equation.
 - **From Keynote,** equations written in LaTeX with Keynote's equation tool came through our exports to PowerPoint as live PowerPoint equations (re-save the export first: [before you start](slides.md#before-you-start)).
 - **For scans and PDFs,** math OCR tools such as MathPix can turn a page into editable math, which can then go into Word or PowerPoint.
 - **If a picture can't be converted,** write a reading for its alt text (E7 to E11).
@@ -199,17 +200,21 @@ The exact words are a house-style choice ([symbols, signs, and numbers](house-st
 
 > Z = ((μ̄ − μ)√n) / σ
 >
-> "Z equals a fraction where the numerator is the quantity mu bar minus mu, times the square root of n, and the denominator is sigma."
+> "Z equals a fraction where the numerator is all of mu bar minus mu, times the square root of n, and the denominator is sigma."
 >
-> (vᵢ − μ)² → "the quantity v sub i minus mu, squared," which keeps it distinct from vᵢ − μ², "v sub i minus mu squared"
+> (vᵢ − μ)² → "v sub i minus mu, all squared," which keeps it distinct from vᵢ − μ², "v sub i minus mu squared"
+>
+> Σ(vᵢ − μ)² → "the sum of each v sub i minus mu, all squared," which keeps it distinct from (Σvᵢ)², "the sum of v sub i, the whole sum squared"
+>
+> 190 ± (1 × 6.5) → "190 plus or minus 1 times 6.5"
 
 **Details:** whatever the style, three things are always said, because leaving them out changes the meaning.
 
-- **Every boundary that matters:** where a fraction, root, or group starts, and where it ends if more of the equation follows. Reading brackets aloud ("left paren … right paren") does this badly; a lead-in word ("the quantity," "a fraction where") and a closing comma do it well. Spoken math styles such as ClearSpeak use the same principle (Frankel, L., Brownstein, B., Soiffer, N., & Hansen, E. G. (2016). *Development and initial evaluation of the ClearSpeak style for automated speaking of algebra* (ETS Research Report No. RR-16-23). [doi:10.1002/ets2.12103](https://doi.org/10.1002/ets2.12103)).
+- **Every boundary that matters:** where a fraction, root, or group starts, and where it ends if more of the equation follows. We avoid reading brackets aloud ("open paren … close paren") and use words instead: "all squared" after a group raised to a power, "all of" before a group that something multiplies, divides or subtracts, "a fraction where" before a fraction, and a comma where the part ends. Say nothing where the order of operations already gives the grouping, as in 190 ± (1 × 6.5). ClearSpeak, a published style for speaking math, makes other choices, such as saying the parentheses (Frankel, L., Brownstein, B., Soiffer, N., & Hansen, E. G. (2016). *Development and initial evaluation of the ClearSpeak style for automated speaking of algebra* (ETS Research Report No. RR-16-23). [doi:10.1002/ets2.12103](https://doi.org/10.1002/ets2.12103)).
 - **Every subscript, power, and accent.** In a course where μ̄ is the sample mean and μ the population mean, a reading that drops the bar says the wrong thing.
 - **The case, where capital and lowercase forms of the same letter appear together,** every time: "capital N samples of lowercase n observations." Whether to state a letter's case on its first few mentions when only one case appears is house style too ([letter case](house-style-template.md#letter-case)).
 
-**Evidence:** our practice. The bracket style was adopted after reviewing a full week's readings written this way; the accent problem was found in review, where an automatic reader had been dropping bars and hats, so the sample mean was read as the population mean.
+**Evidence:** our practice. The fraction style was adopted after reviewing a full week's readings written this way; the wording for groups ("all squared", "all of") is the instructor's preference and hasn't been tested with a listener. The accent problem was found in review, where an automatic reader had been dropping bars and hats, so the sample mean was read as the population mean.
 
 <a id="e10"></a>
 
@@ -300,9 +305,10 @@ These rules are for slides; for inline math in R Markdown, see the table above. 
 
 **Details:**
 
+- **Leave Greek letters in the slides' own language.** In an English sentence they are symbols, not Greek words, and a screen reader that switches voices by language may say a letter marked as Greek the modern Greek way. Set another language only for a passage written in it.
 - **Type a lone symbol as plain text, not as a one-character equation.** In PowerPoint's PDF, a one-character equation is announced as "start equation mu" in the middle of the sentence.
 
-**Evidence:** found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026); the one-character equation in the PDF found in testing ([VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026).
+**Evidence:** found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026: Greek letters with no language of their own were read correctly); the voice switching is inferred, not tested; the one-character equation in the PDF found in testing ([VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026).
 
 <a id="e16"></a>
 

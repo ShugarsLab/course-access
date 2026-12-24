@@ -21,8 +21,9 @@ Two optional config keys:
   not_headings    ["Course 101", "October 2026"]  heading tags (/H1 to /H6) whose text starts with
                   one of these become /P
 '''
-import json, re, sys
+import json, os, re, sys
 import pikepdf
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from remediate_rmd_pdf import Fixer, remove_temp_pdfs, temp_pdf
 
 def tag_fixes(f, cfg):

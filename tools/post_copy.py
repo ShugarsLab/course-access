@@ -12,17 +12,19 @@ animation and transition, dissolves each group of text that has no description a
 decorative (a callout box), listing each by slide, gives every object a short name, and removes
 comments. Screen readers read speaker notes too, but only the instructor knows which are meant for
 students, so the slides with notes are listed; --drop-notes removes them, with everything their
-notes pages hold (a link's target too). A hidden slide is left out of the exported PDF but stays in
-a posted PowerPoint file, where a student can open it (an answer key, say), so a deck with hidden
-slides is copied only once the instructor has chosen: --hidden keep, or --hidden drop, which
-removes them. Without a choice, the script lists the hidden slides and writes nothing.
+notes pages hold (a link's target too). An animated GIF would keep moving for anyone who opens
+the file, so each is listed, to be made a still picture. A hidden slide is left out of the exported
+PDF but stays in a posted PowerPoint file, where a student can open it (an answer key, say), so a
+deck with hidden slides is copied only once the instructor has chosen: --hidden keep, or --hidden
+drop, which removes them. Without a choice, the script lists the hidden slides and writes nothing.
 
 Usage:
     python3 post_copy.py deck.pptx [-o out.pptx] [--drop-notes] [--hidden keep|drop]
 
 It writes a new file (-o, or <deck>_post.pptx), never over an existing one. Run it on the finished
 teaching copy, after `review_notes.py clear`, and check the reading order again afterwards
-(`order.py check`): a dissolved group's pieces take its place in the order.
+(`order.py check`): a dissolved group's pieces take its place in the order. Slides are numbered as
+in the deck; where removing a hidden slide moves one, its number in the copy is printed too.
 
 Groups are dissolved with `group.py`'s ungroup_in(), which keeps each piece where it appears and
 copies the group's fill down to pieces that use it. A group with a description (a figure), one
@@ -33,7 +35,9 @@ removed with the parts that hold them, in both formats PowerPoint writes (see dr
 '''
 import argparse, os, sys
 from pptx import Presentation
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import group, ooxml
+from alt_audit import animated_gifs
 from ooxml import A, P, MC, local
 
 # Relationship types (their endings) of the parts that hold comments: a slide's comments, in the
@@ -231,10 +235,11 @@ def post_copy(deck, out, drop_notes=False, hidden=None):
     hidden ones too, since a posted file carries them: the animations and transition are removed
     (drop_animations()), the groups of text with no description are dissolved (dissolve()), and
     every object is given a short name (short_name()); then the comments are removed
-    (drop_comments()). Speaker notes are listed, or their pages removed with drop_notes. Hidden
+    (drop_comments()). Speaker notes are listed, or their pages removed with drop_notes, and
+    animated GIFs are listed (animated_gifs()), since choosing the frame takes a look. Hidden
     slides are kept (hidden='keep') or removed ('drop'); with hidden slides and no choice, the
-    script stops before writing anything. Slide numbers printed are the deck's own. Returns the
-    counts printed.
+    script stops before writing anything. Slide numbers printed are the deck's own, with the copy's
+    beside them where removing a hidden slide changes them. Returns the counts printed.
     '''
     prs = Presentation(deck)
     hid = hidden_slides(prs)
@@ -243,6 +248,11 @@ def post_copy(deck, out, drop_notes=False, hidden=None):
                  'posted PowerPoint file carries them, and a student can open them. Ask the '
                  'instructor, then run again with --hidden keep or --hidden drop. Nothing was '
                  'written.')
+    gone = hid if hidden == 'drop' else []
+    def said(n, word='slide '):
+        '''A slide's number, and its number in the copy where that differs.'''
+        now = n - sum(h < n for h in gone)
+        return f'{word}{n}' if now == n else f'{word}{n} ({word}{now} in this copy)'
     totals = {'animations': 0, 'transitions': 0, 'groups': 0, 'named': 0}
     dissolved = []                     # (slide, [group ids])
     for n, slide in enumerate(prs.slides, 1):
@@ -250,17 +260,19 @@ def post_copy(deck, out, drop_notes=False, hidden=None):
         totals['animations'] += a; totals['transitions'] += t
         done, kept = dissolve(slide)
         totals['groups'] += len(done)
-        if done: dissolved.append((n, done))
-        for gid, why in kept:
-            print(f'slide {n}: group {gid} kept: {why}')
+        if done and n not in gone: dissolved.append((n, done))
+        for gid, why in kept if n not in gone else ():
+            print(f'{said(n)}: group {gid} kept: {why}')
         totals['named'] += short_name(slide)
-    commented = drop_comments(prs)
-    notes = notes_slides(prs)
+    gifs = [(n, name) for n, name, _ in animated_gifs(prs) if n not in gone]
+    # A removed slide's comments and notes go with it, so only the other slides are listed.
+    commented = [n for n in drop_comments(prs) if n not in gone]
+    notes = [n for n in notes_slides(prs) if n not in gone]
     if drop_notes:
         drop_notes_pages(prs)
     links = drop_slides(prs, hid) if hid and hidden == 'drop' else []
     prs.save(out)
-    on = lambda sl: ', '.join(map(str, sl))
+    on = lambda sl: ', '.join(said(n, '') for n in sl)
     print(f'wrote {out}: animations removed on {totals["animations"]} slides, transitions '
           f'on {totals["transitions"]}; {totals["groups"]} groups dissolved; '
           f'{totals["named"]} objects named'
@@ -271,16 +283,20 @@ def post_copy(deck, out, drop_notes=False, hidden=None):
         print(f'speaker notes on slide(s) {on(notes)}: screen readers read them; check that '
               'they are meant for students (--drop-notes removes them)')
     if hid:
-        print(f'hidden slide(s) {on(hid)} ' + ('removed' if hidden == 'drop' else
+        print(f'hidden slide(s) {", ".join(map(str, hid))} ' + ('removed' if hidden == 'drop' else
               'kept: a student who opens the file can see them'))
+    if gifs:
+        print(f'animated GIFs on slide(s) {on(sorted({n for n, _ in gifs}))}: each still moves in '
+              'this copy; before posting, replace it with a still picture that shows its point:')
+        for n, name in gifs: print(f'  {said(n)}: {name}')
     for n, name in links:
-        print(f'slide {n}: the link on {name} to a removed slide was taken off')
+        print(f'{said(n)}: the link on {name} to a removed slide was taken off')
     if dissolved:                      # a figure with text labels and no description looks the same
         print('groups dissolved, by slide; check that none was a figure missing its description:')
-        for n, ids in dissolved: print(f'  slide {n}: {", ".join(ids)}')
+        for n, ids in dissolved: print(f'  {said(n)}: {", ".join(ids)}')
     if totals['groups']:
         print(f'check the reading order again: python3 order.py check {out}')
-    return dict(totals, comments=commented, notes=notes, hidden=hid)
+    return dict(totals, comments=commented, notes=notes, hidden=hid, gifs=gifs)
 
 
 def main():

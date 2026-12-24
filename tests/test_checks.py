@@ -18,7 +18,7 @@ TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE),
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, HERE)
 import alt_audit, contrast, equations, group
-from decks import A, BETA0, describe, hide, inline_math, png
+from decks import A, BETA0, describe, hide, inline_math, mark_decorative, png
 
 MU = '<m:r><m:t>μ</m:t></m:r>'
 PLUS_MINUS = '<m:r><m:t>±</m:t></m:r>'
@@ -228,6 +228,21 @@ class ContrastInheritanceTest(Decks):
         self.assertEqual(fails, 0, out)
         self.assertIn("not checked, text over a fill whose color couldn't be worked out", out)
 
+    def test_text_not_checked_is_listed_by_color(self):
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        for y, color in ((1, '000000'), (3, WHITE)):
+            box = s.shapes.add_textbox(Inches(1), Inches(y), Inches(6), Inches(1))
+            for word in ('B', 'eside a gradient'):       # small caps: a first run of one letter
+                run = box.text_frame.paragraphs[0].add_run()
+                run.text = word
+                run.font.color.rgb = RGBColor.from_string(color)
+            box.fill.gradient()
+        out, _ = self.check(prs, 'gradients.pptx')
+        self.assertIn('not checked, text over a gradFill fill', out)
+        for color in ('000000', WHITE):
+            self.assertRegex(out, f"color {color}: slide 1: 'Beside a gradient'")
+
     def test_layout_text_is_reported_apart(self):
         prs = Presentation()
         layout = prs.slide_layouts[5]
@@ -412,6 +427,57 @@ class LabelTest(Decks):
         prs.save(self.path('labels.pptx'))
         found = alt_audit.labels_left(self.path('labels.pptx'))
         self.assertEqual([(n, alt[:4]) for n, _, alt in found], [(1, '[a] '), (1, '[b2]')])
+
+
+class DescribedAsDrawings(Decks):
+    '''Lines, arrows and circles whose description names the drawing, not what it means.'''
+    def test_listed_to_look_at(self):
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        def mark(alt, kind=33):                                   # 33: an arrow, 9: an oval
+            shape = s.shapes.add_shape(kind, Inches(1), Inches(1), Inches(1), Inches(1))
+            describe(shape, alt)
+            return shape
+        listed = ['An arrow points from the symbol to the next label.', 'A red underline.']
+        mark(listed[0])
+        mark(listed[1], 9)
+        mark('v sub i means')                                     # its meaning
+        mark('The person types line 3 of the code.')              # a line of code, not a drawing
+        mark('A box with an arrow in it.').text_frame.text = 'Text'         # not a bare mark
+        hidden = mark('An arrow to the mean.')
+        mark_decorative(hidden)
+        prs.save(self.path('marks.pptx'))
+        found = alt_audit.describe_the_drawing(self.path('marks.pptx'))
+        self.assertEqual([alt for _, _, _, alt in found], listed)
+
+
+class HighlightBoxes(Decks):
+    '''Decorative outlines over a row of a table or a line of code.'''
+    def test_an_outline_over_one_row(self):
+        from pptx.dml.color import RGBColor
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        s.shapes.add_table(4, 2, Inches(1), Inches(1), Inches(4), Inches(2))
+        def box(y, filled=False, x=1.0, h=0.5, decorative=True):
+            shape = s.shapes.add_shape(1, Inches(x), Inches(y), Inches(4), Inches(h))
+            shape.line.color.rgb = RGBColor(200, 0, 0)
+            if filled:
+                shape.fill.solid()
+            else:
+                shape.fill.background()
+            if decorative:
+                mark_decorative(shape)
+            else:
+                describe(shape, 'The row for Control: 4.2.')
+            return str(shape.shape_id)
+        over_a_row = box(1.5)
+        box(1.5, filled=True)                       # hides cells: cells.py's
+        box(1.0, h=2.0)                             # around the whole table
+        box(5.0)                                    # over nothing
+        box(2.0, decorative=False)                  # described already
+        prs.save(self.path('boxes.pptx'))
+        self.assertEqual(alt_audit.highlight_boxes(self.path('boxes.pptx')),
+                         [(1, False, over_a_row, 'a table')])
 
 
 class UndescribedTest(Decks):

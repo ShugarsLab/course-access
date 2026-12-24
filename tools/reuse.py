@@ -23,11 +23,12 @@ Confirm every match on the slides themselves before acting on it: the shipped ma
 builds (several shipped slides hold the same words) and on slides that are mostly one picture. A
 description from another deck may carry over, or may need rewriting for its new slide.
 '''
-import argparse, csv, hashlib, re
+import argparse, csv, hashlib, os, re, sys
 from difflib import SequenceMatcher
 from pathlib import Path
 from pptx import Presentation
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import alt_audit
 import ooxml
 
@@ -169,7 +170,12 @@ def main():
         prior[name] = (slides(files[0]) if len(files) == 2 else shipped, shipped)
         shipped_paths[name] = files[-1]
 
-    rows = match_slides(slides(a.deck), prior, a.threshold)
+    new = slides(a.deck)
+    if not new: sys.exit(f'reuse.py: no slides to compare in {a.deck}')
+    for name, (orig, shipped) in prior.items():
+        if not (orig and shipped):
+            sys.exit(f'reuse.py: no slides to compare in {shipped_paths[name]} or its untouched copy')
+    rows = match_slides(new, prior, a.threshold)
     for r in rows:
         if r['status'] in ('reused', 'reused+edited'):
             print(f"{r['new']:>3}  {r['status']:<14} {r['prior']} slide {r['orig']} ({r['orig_sim']:.2f}) -> shipped "

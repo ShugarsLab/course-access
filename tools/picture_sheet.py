@@ -49,6 +49,7 @@ try:
 except ImportError:
     sys.exit('picture_sheet.py needs python-pptx and Pillow: '
              'python3 -m pip install -r tools/requirements.txt')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ooxml
 from alt_audit import covering_group
 

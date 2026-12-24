@@ -10,23 +10,25 @@ class Settings:
     can pass its own: convert(deck, settings=Settings(BUILD_JOIN='same title')).'''
     # --- set from the house style (the entry each comes from in brackets)
     LANGUAGE = 'en-US'                  # the document's language tag [Spelling variety]
-    REMOVE_QUOTES = True                # quote marks removed from prose [Quote marks and colons]
-    COLONS_TO_COMMAS = True             # colons in sentences become commas, or are dropped at the end [same]
-    NUMBER_RULE = 'digits'              # numbers of 1,000 or more [Large numbers]: 'digits' (36803),
-                                        # 'words' (thirty six thousand eight hundred three) or 'off'.
-                                        # With either of the first two, a round or approximate number
-                                        # takes a word for its size (140 thousand, about 1.2 million)
+    REMOVE_QUOTES = False               # quote marks removed from prose [Quote marks and colons]
+    COLONS_TO_COMMAS = False            # colons in sentences become commas, or are dropped at the end [same]
+    NUMBER_RULE = 'off'                 # numbers of 1,000 or more [Large numbers]: 'off' (as typed),
+                                        # 'digits' (36803) or 'words' (thirty six thousand eight hundred
+                                        # three). With either of the last two, a round or approximate
+                                        # number takes a word for its size (140 thousand, about 1.2 million)
     NUMBER_WORD_HYPHENS = False         # True: "forty-eight"; False: "forty eight" [same]
     CODE_MARKERS = ('Begin code block.', 'End code block.')   # [Code in the companion document]
     OUTPUT_TABLES = True                # table-like program output becomes a real Word table, R only so
                                         # far [Program output that is a table]
     SLIDE_HEADINGS = True               # a numbered heading on every slide; off: titles as headings only
                                         # where they change, without numbers [Slide numbers and headings]
-    BUILD_RANGES = True                 # a build shares one heading, "Slides 37 to 40" [same]
-    BUILD_JOIN = 'all kept'             # 'all kept': join a slide to the one before only if everything on
+    BUILD_RANGES = False                # True: a build shares one heading, "Slides 37 to 40" [same]
+    BUILD_JOIN = 'all kept'             # with BUILD_RANGES, 'all kept': join a slide to the one before only if everything on
                                         # that one is still on it; 'same title': join every run of slides
                                         # with the same title (fewer headings, for listening straight
                                         # through). A student's preference [same]
+    REPEATED_SENTENCES = False          # True: a sentence also on the slide before, under the same
+                                        # title, is written again on a slide that isn't a build
     FIGURE_PREFIX = 'Figure. '          # before each description [Figures in the companion document]
     SHORT_MATH = 'symbol or two'        # inline equations written as words: 'symbol or two', or 'single
                                         # symbol' (no operator or sign) [Short math and signs]
@@ -37,6 +39,7 @@ class Settings:
                                         # signs, plus or minus, the tilde, arrows and check marks as
                                         # words (34999 or less, 190 plus or minus 6.5, about 13%,
                                         # safety up, H1 supported) [same]
+    NEGATIVES_AS_WORD = True            # in sentences and tables, -0.32 -> negative 0.32 [same]
     REAL_BULLETS = True                 # off: bullets become indented paragraphs [Lists and bullets]
     CODE_LANGUAGES = ()                 # the course's programming languages, as named ('R', 'Python'):
                                         # whose output can become a table, and the "In R:" label dropped
@@ -59,6 +62,7 @@ class Settings:
     AGENDA_REPEAT_FMT = '{title}, as on slide {n}'   # a repeated agenda, as one line ...
     AGENDA_NEXT_FMT = '; next, {section}'           # ... naming the section it opens
     PART_RE = re.compile(r'^\s*part\s+(?:\d+|[ivx]+|one|two|three|four|five|six)\b', re.I)   # a deck's parts, without agendas
+    NOTHING_NEW = 'Nothing new on this slide.'   # under a heading in a build that adds nothing
     SLIDE_HEADING_FMT = 'Slide {n}: {title}'
     BUILD_HEADING_FMT = 'Slides {first} to {last}: {title}'
     GRID_FLAG = True                    # flag text laid out in rows and columns (a table in all but name)
@@ -136,20 +140,38 @@ def _hs_language(t, set_):
     if tag: set_('LANGUAGE', tag.group(1)); return True
     return bool(re.match(r'none\b', t, re.I))          # the template's default: no choice, built-in kept
 
+def _companion_part(t):
+    '''What an entry says about the companion: its text without the clauses that are only about new
+    descriptions or alt text ("As typed; in new descriptions, avoid them").'''
+    clauses = re.split(r'(?<=[.;])\s+', t)
+    kept = [c for c in clauses if not re.search(r'\bdescriptions?\b|\balt text\b', c, re.I)
+            or re.search(r'\bcompanion\b|\bWord\b', c)]
+    return ' '.join(kept or clauses)
+
+AS_TYPED = r'as typed|as (?:they|it) (?:are|is)\b|as on the slides?|unchanged|no change'
+
 def _hs_quotes(t, set_):
-    ok = False
-    if re.search(r'minimum|minimi[sz]|avoid|remov|none in the companion|no quote', t, re.I): set_('REMOVE_QUOTES', True); ok = True
-    elif re.search(r'\b(curly|straight)\b|\bmatch(es)? the surrounding', t, re.I): set_('REMOVE_QUOTES', False); ok = True
+    ok = False; t = _companion_part(t)
+    kept = re.search(AS_TYPED + r'|\bkept\b|\bkeep (?:them|quote marks|both)\b(?! to)', t, re.I)
+    fewer = re.search(r'minimum|minimi[sz]|avoid|(?<!not )(?<!n.t )(?<!never )\bremov'
+                      r'|none in the companion|no quote', t, re.I)
+    if fewer and not re.search(r'quote marks?[^.;]{0,30}as typed', t, re.I):
+        set_('REMOVE_QUOTES', True); ok = True
+    elif kept or re.search(r'\b(curly|straight)\b|\bmatch(es)? the surrounding', t, re.I):
+        set_('REMOVE_QUOTES', False); ok = True
     if re.search(r'colons?\b[^.;]{0,60}\b(become|turn\w*|changed?)\b[^.;]{0,25}comma|colons?\b[^.;]{0,40}\bdropped|turn them into commas', t, re.I):
         set_('COLONS_TO_COMMAS', True); return ok
-    if re.search(r'\bkeep (the |them|colons)|colons (are |stay |remain )?kept', t, re.I):
+    if (re.search(r'\bkeep (the |them|colons)|colons (are |stay |remain )?kept'
+                  r'|colons?[^.;]{0,30}as typed', t, re.I) or kept and not re.search(r'colon', t, re.I)):
         set_('COLONS_TO_COMMAS', False); return ok
     return False
 
 def _hs_numbers(t, set_):
+    t = _companion_part(t)
     if re.search(r'exact (whole )?numbers?\b[^.;]{0,30}\bin words|written out in words', t, re.I): set_('NUMBER_RULE', 'words')
     elif re.search(r'\b(without|no) (thousands )?commas|digits without', t, re.I): set_('NUMBER_RULE', 'digits')
-    elif re.search(r'digits with commas|leave (all )?numbers as', t, re.I): set_('NUMBER_RULE', 'off')
+    elif re.search(r'digits with commas|(leave|keep) (all )?numbers as|commas (stay|are kept)|'
+                   + AS_TYPED, t, re.I): set_('NUMBER_RULE', 'off')
     else: return False
     if re.search(r'\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)-(one|two|three|four|five|six|seven|eight|nine)\b', t, re.I):
         set_('NUMBER_WORD_HYPHENS', True)
@@ -180,10 +202,21 @@ def _hs_headings(t, set_):
         set_('SLIDE_HEADINGS', True); ok = True
     if re.search(r'whenever (the|a) title (repeats|is repeated)|every run of (slides with )?the same title|all slides with the same title', t, re.I):
         set_('BUILD_JOIN', 'same title')
-    elif re.search(r'never share|no ranges|builds? included', t, re.I):
+        set_('BUILD_RANGES', True)
+    elif re.search(r"never share|no ranges|builds? (included|too)"
+                   r"|includ\w+ (each slide of |every slide of )?(a )?builds?"
+                   r"|\b(each|every) (slide|step) (of|in) (a|the) build"
+                   r"|builds?\b[^.;]{0,30}\bheadings? (for|on) (each|every)"
+                   r"|builds?\b[^.;]{0,30}\b(its|their) own"
+                   r"|(\bnot\b|n.t\b|\bnever\b)[^.;]{0,25}\b(share|join|combine|merge)\w*", t, re.I):
         set_('BUILD_RANGES', False)
-    elif re.search(r'\bbuild|keeps everything', t, re.I):
+    elif re.search(r'\bbuilds?\b[^.;]{0,60}\b(shares?|sharing|one heading|a range|ranges'
+                   r'|joined|joins?|combined?|together)\b'
+                   r'|\bshare one\b[^.;]{0,60}\bbuild|\bonly a build\b|keeps everything', t, re.I):
         set_('BUILD_RANGES', True); set_('BUILD_JOIN', 'all kept')
+    elif re.search(r'\bbuild', t, re.I) and ok is True:
+        return ('what it says about builds could not be read; each slide of a build keeps its '
+                'own heading')
     return ok
 
 def _hs_figures(t, set_, raw):
@@ -217,6 +250,8 @@ def _hs_short_math(t, set_):
     if re.search(r'(signs|ranges)[^.;]{0,40}as on the slide', t, re.I): set_('SIGNS_AS_WORDS', False); ok = True
     elif re.search(r'(comparison signs|ranges)[^.;]{0,80}\b(as words|with to)|\bwritten as words, and ranges|ranges (are )?written with to', t, re.I):
         set_('SIGNS_AS_WORDS', True); ok = True
+    if re.search(r'negative numbers?[^.;]{0,40}as (typed|on the slide)', t, re.I): set_('NEGATIVES_AS_WORD', False); ok = True
+    elif re.search(r'negative numbers?[^.;]{0,60}\bwords?\b', t, re.I): set_('NEGATIVES_AS_WORD', True); ok = True
     if flags: return ok and ('not built yet, so done by hand: ' + '; '.join(flags))
     return ok
 

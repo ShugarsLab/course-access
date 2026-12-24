@@ -28,11 +28,12 @@ Without -o, the deck is changed in place: not while it is open in PowerPoint, an
 copy in `_snapshots/` first (`guard.py`).
 '''
 
-import argparse
+import argparse, os, sys
 from lxml import etree
 from pptx import Presentation
 from pptx.oxml.ns import qn
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guard
 import ooxml
 
