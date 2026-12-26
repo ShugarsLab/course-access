@@ -5,6 +5,7 @@ need fixing by hand.'''
 import os
 import re
 import sys
+import tempfile
 import unittest
 
 from lxml import etree
@@ -14,7 +15,7 @@ from pptx.util import Inches
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
 sys.path[:0] = [TOOLS, HERE]
-from decks import describe, inline_math  # noqa: E402
+from decks import describe, inline_math, mark_decorative, png  # noqa: E402
 from test_companion_listening import Deck  # noqa: E402
 
 RUN = '<m:r><m:t>%s</m:t></m:r>'
@@ -423,6 +424,129 @@ class SplitText(unittest.TestCase):
         place(s, 'Bring:\nA laptop\nA charger', 1, 2, w=4)
         d.convert()
         self.assertEqual(d.lines[1:], ['Bring:', 'A laptop', 'A charger'])
+
+
+class CloseToTheSlides(unittest.TestCase):
+    '''REPEATS_IN_FULL: each slide written as it stands.'''
+    LONG = SaidAgain.LONG
+
+    def section(self, d, n, **settings):
+        d.convert(REPEATS_IN_FULL=True, **settings)
+        at = [k for k, x in enumerate(d.lines) if str(x).startswith('Slide ')] + [len(d.lines)]
+        return d.lines[at[n - 1] + 1:at[n]]
+
+    def test_repeated_text_is_written_again(self):
+        d = Deck()
+        for lines in ((self.LONG, 'Effect size'), (self.LONG, 'Effect size', 'New')):
+            s = d.slide('Example')
+            for k, text in enumerate(lines): place(s, text, 1, 1.6 + 0.6 * k, w=8)
+        self.assertEqual(self.section(d, 2), [self.LONG, 'Effect size', 'New'])
+        d.convert()
+        self.assertEqual(d.lines[-1], 'New')
+
+    def test_a_table_built_in_steps_stands_at_each_step(self):
+        steps = [[['Group', 'Mean'], ['A', '']], [['Group', 'Mean'], ['A', '4']]]
+        d = Deck()
+        for rows in steps + steps[-1:]:
+            d.slide('Means'); d.table(*rows)
+        for n, rows in enumerate(steps + steps[-1:], 1):
+            self.assertEqual([x for x in self.section(d, n) if x], [rows])
+        self.assertNotIn('Added to the table', str(d.lines))
+
+    def test_a_build_keeps_its_own_headings(self):
+        d = Deck()
+        for lines in (('One',), ('One', 'Two')):
+            s = d.slide('Steps')
+            for k, text in enumerate(lines): place(s, text, 1, 2 + k)
+        for join in ('all kept', 'same title'):
+            self.assertEqual(self.section(d, 2, BUILD_RANGES=True, BUILD_JOIN=join), ['One', 'Two'])
+
+    def decorative_deck(self):
+        '''A question repeated on slides 2 and 3 as decorative, with a space at its end; a footer
+        that is decorative everywhere; and new text.'''
+        d = Deck()
+        for n in (1, 2, 3):
+            s = d.slide('Example')
+            box = place(s, self.LONG + ' ' * (n - 1), 1, 2, w=8)
+            if n > 1: mark_decorative(box)
+            mark_decorative(place(s, 'Comm 101', 1, 6))
+            place(s, f'Answer {n}', 1, 4)
+        return d
+
+    def test_a_repeat_marked_decorative_is_written_again(self):
+        d = self.decorative_deck()
+        for n in (2, 3):                    # on 3 it repeats what was itself a repeat
+            self.assertEqual([x.strip() for x in self.section(d, n)], [self.LONG, f'Answer {n}'])
+        self.assertNotIn('Comm 101', str(d.lines))
+        self.assertIn('check that it comes where it belongs', d.report)
+        d.convert()
+        self.assertEqual(str(d.lines).count(self.LONG), 1)
+
+    def test_a_repeated_table_marked_decorative_is_written_again(self):
+        rows = [['Group', 'Mean'], ['A', '4']]
+        d = Deck()
+        for n in (1, 2):
+            d.slide('Means' if n == 1 else 'What the means show'); d.table(*rows)
+        mark_decorative(next(x for x in d.s.shapes if x.has_table))
+        self.assertEqual([x for x in self.section(d, 2) if x], [rows])
+
+    def test_a_repeated_figure(self):
+        '''Marked decorative: written again if it kept a description, or a line saying where one
+        is.'''
+        for kept in ('A map of the region.', None):
+            with self.subTest(kept=kept), tempfile.TemporaryDirectory() as tmp:
+                d = Deck()
+                for n in (1, 2):
+                    s = d.slide('Map')
+                    pic = s.shapes.add_picture(png(os.path.join(tmp, 'map.png')),
+                                               Inches(1), Inches(2))
+                    describe(pic, 'A map of the region.' if n == 1 else kept)
+                    if n == 2: mark_decorative(pic)
+                self.assertEqual(self.section(d, 2), ['Figure. A map of the region.' if kept
+                                                      else 'Figure. The same as on slide 1.'])
+
+    def test_a_repeated_figure_with_only_a_file_name(self):
+        '''A file name or placeholder left on the copy isn't read: a line says where the
+        description is. A copy described in other words keeps its own.'''
+        for left, wanted in (('Screenshot 2023-10-20.png', 'The same as on slide 1.'),
+                             ('Picture 3', 'The same as on slide 1.'),
+                             ('The same map, unchanged.', 'The same map, unchanged.')):
+            with self.subTest(left), tempfile.TemporaryDirectory() as tmp:
+                d = Deck()
+                for text in ('A map of the region.', left):
+                    s = d.slide('Map')
+                    pic = s.shapes.add_picture(png(os.path.join(tmp, 'map.png')), Inches(1),
+                                               Inches(2))
+                    describe(pic, text)
+                mark_decorative(pic)
+                self.assertEqual(self.section(d, 2), ['Figure. ' + wanted])
+
+    def grouped(self, described):
+        '''Three scores in a group, on slides 1 to 3: described on slide 1 or not, and marked
+        decorative with no description on slides 2 and 3.'''
+        d = Deck()
+        for n in (1, 2, 3):
+            s = d.slide('Scores')
+            group = s.shapes.add_group_shape()
+            for k in (1, 2, 3):
+                box = group.shapes.add_textbox(Inches(2 * k), Inches(2), Inches(1), Inches(0.5))
+                box.text_frame.text = f'Score {k}'
+            if n > 1: mark_decorative(group)
+            elif described: describe(group, 'Three scores in a row.')
+            place(s, f'Answer {n}', 1, 4)
+        return d
+
+    def test_a_repeated_group_with_its_description_cleared(self):
+        '''Its text was never heard, only its description, so a line says where that is.'''
+        d = self.grouped(True)
+        for n in (2, 3):
+            self.assertEqual(self.section(d, n), ['Figure. The same as on slide 1.', f'Answer {n}'])
+        self.assertIn('check that it comes where it belongs', d.report)
+
+    def test_a_repeated_group_heard_as_text(self):
+        d = self.grouped(False)
+        for n in (2, 3):
+            self.assertEqual(self.section(d, n), ['Score 1', 'Score 2', 'Score 3', f'Answer {n}'])
 
 
 if __name__ == '__main__':

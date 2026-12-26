@@ -200,10 +200,10 @@ def main():
     out = a.out or os.path.splitext(a.deck)[0] + '_titlefirst.pptx'
     if not a.dry_run and os.path.exists(out): sys.exit(f'{out} exists; refusing to overwrite')
     prs = Presentation(a.deck)
-    if a.slide: ooxml.get_slide(prs, a.slide)          # stops if there is no such slide
+    if a.slide is not None: ooxml.get_slide(prs, a.slide)     # stops if there is no such slide
     moved = 0
     for n, slide in enumerate(prs.slides, 1):
-        if a.slide and n != a.slide: continue
+        if a.slide is not None and n != a.slide: continue
         label = f'slide {n}' + (' (hidden)' if ooxml.is_hidden(slide) else '')
         did, lines = fix(slide, label, a.dry_run, prs)
         moved += did

@@ -379,6 +379,11 @@ def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, 
         else:
             segs.append((run_text, run_rpr)); run_text, run_rpr = ch, rpr
     segs.append((run_text, run_rpr if run_rpr != 'unset' else None))
+    def up(seg): return seg[0] and seg[1] is not None and int(seg[1].get('baseline', '0')) > 0
+    for k in range(len(segs) - 2, -1, -1):      # a superscript minus typed apart from its number
+        if up(segs[k]) and up(segs[k + 1]) and re.fullmatch(r'\s*[-−–]\s*', segs[k][0]) \
+                and re.match(r'\d', segs[k + 1][0]):
+            segs[k:k + 2] = [('−' + segs[k + 1][0], segs[k + 1][1])]
     def lifted(seg):
         '''The start of the next run, with a superscript + or - as its character (Ca, 2, + in three runs).'''
         text, rpr = seg

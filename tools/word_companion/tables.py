@@ -215,7 +215,9 @@ def mark_header_row(t):
 
 # ------------------------------------------------------------------ marks and their notes
 NOTE_MARKS = '*∗†‡§'                    # what a table's note is keyed to (* p < .05)
-NOTE_RE = re.compile(r'\s*([*∗†‡§])(?!\w+[*∗])')   # a line starting with one, not emphasis (*must*)
+NOTE_LABEL_RE = re.compile(r'^\s*notes?\s*[.:]\s*', re.I)      # "Note. * p < .05"
+# A line starting with a mark, after any "Note.", and not emphasis (*must*)
+NOTE_RE = re.compile(r'\s*(?:[Nn][Oo][Tt][Ee][Ss]?\s*[.:]\s*)?([*∗†‡§])(?!\w+[*∗])')
 
 def _said(el): return ''.join(x.text or '' for x in el.iter(qn('w:t')))
 
@@ -263,8 +265,10 @@ def table_notes(where):
         notes = [e for e in notes if e not in shared]
         for k, e in enumerate(notes):
             if k == 0:
-                t = next(x for x in e.iter(qn('w:t')) if (x.text or '').strip())
-                t.text = 'Table notes. ' + t.text.lstrip()
+                texts = [x for x in e.iter(qn('w:t')) if (x.text or '').strip()]
+                rest = NOTE_LABEL_RE.sub('', texts[0].text, count=1).lstrip()
+                if not rest and len(texts) > 1: texts[1].text = texts[1].text.lstrip()
+                texts[0].text = 'Table notes. ' + rest
             _lead(tbl).addprevious(e)
         if notes:
             ctx.notes.table_notes[tbl] = ctx.notes.table_notes.get(tbl, []) + notes
@@ -728,6 +732,7 @@ def emit_table(gf, where):
         for j, tc in enumerate(src[i]):
             par = t.cell(k, j).paragraphs[0]
             worded = False      # whether the last piece was math or a power, written as words
+            sign = ''           # a superscript minus waiting for its number
             for kind, ar in cell_pieces(tc):
                 if kind == 'line':
                     if any(par._p.find(tag) is not None for tag in (qn('w:r'), q('m', 'oMath'))):
@@ -745,14 +750,23 @@ def emit_table(gf, where):
                     continue
                 txt = ''.join(x.text or '' for x in ar.iter(q('a', 't')))
                 if not txt: continue
-                if worded and re.match(r'\w', txt): txt = ' ' + txt
-                worded = False
                 rpr = ar.find(q('a', 'rPr'))
                 base = int(rpr.get('baseline', '0')) if rpr is not None else 0
+                nxt = ar.getnext()
+                after, up = '', False           # the next run's text, and whether it's superscript
+                if nxt is not None:
+                    after = ''.join(x.text or '' for x in nxt.iter(q('a', 't')))
+                    nxt_rpr = nxt.find(q('a', 'rPr'))
+                    up = nxt_rpr is not None and int(nxt_rpr.get('baseline', '0')) > 0
+                if base > 0 and up and re.fullmatch(r'\s*[-−–]\s*', txt) and re.match(r'\d', after):
+                    sign = '−'; continue         # a superscript minus typed apart from its number
+                txt, sign = sign + txt, ''
+                if worded and re.match(r'\w', txt): txt = ' ' + txt
+                worded = False
                 if base > 0 and ctx.S.SUPERSCRIPTS_AS_WORDS and re.fullmatch(r'\s*[−-]?\d+\s*', txt):
                     # A power in a cell reads as in prose (10 to the power of negative 6): "10 -6"
                     # isn't clear if the superscript isn't announced.
-                    after = ''.join(x.text or '' for x in ar.xpath('following-sibling::*[1]//*[local-name()="t"]'))
+                    if up: after = after.translate({ord('+'): '⁺', ord('-'): '⁻', ord('−'): '⁻'})
                     if not_a_power(par.text, after):
                         run = par.add_run(txt); run.font.superscript = True
                         ctx.review.append(f'{where}: "{txt.strip()}" in a table cell looks like a charge, a mass number or a note number, not a power, so it is left as typed (a screen reader may not say it; consider words)')

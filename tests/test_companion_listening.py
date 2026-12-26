@@ -223,6 +223,12 @@ class SignsAcrossFormatting(unittest.TestCase):
     def test_a_superscript_is_read_on_its_own(self):
         self.assertEqual(said('About 5', ('-2', 'sup'), ' here')[0], 'About 5 to the power of negative 2 here')
 
+    def test_a_superscript_minus_typed_apart_from_its_number(self):
+        want = 'About 10 to the power of negative 6 here'
+        self.assertEqual(said('About 10', ('−', 'sup'), ('6', 'sup'), ' here')[0], want)
+        self.assertEqual(said('About 10', ('−6', 'sup'), ' here')[0], want)
+        self.assertEqual(said('A Cl', ('−', 'sup'), ' ion')[0], 'A Cl− ion')     # a charge
+
     def test_a_link_keeps_its_text(self):
         d = Deck(); d.slide('One'); d.box('See ages 18–44 in ', ('the survey', 'link'), ' (p<0.05)'); d.convert()
         p = [p for p in d.doc.paragraphs if p.hyperlinks][0]
@@ -294,6 +300,18 @@ class TableNotes(unittest.TestCase):
         self.assertEqual(d.lines[2], '* p less than .05')
         d = Deck(); d.slide('One'); d.table(*self.ROWS); d.box('*Always* check'); d.convert()
         self.assertEqual(d.lines[2], '*Always* check')
+
+    def test_a_note_that_starts_with_the_word_note(self):
+        for typed in ('Note. * p < .05', 'Notes: * p < .05', 'NOTE: * p < .05'):
+            d = Deck(); d.slide('One'); d.table(*self.ROWS); d.box(typed); d.convert()
+            self.assertEqual([x for x in d.lines[1:] if x],
+                             ['Table notes. * p less than .05', [list(r) for r in self.ROWS]])
+        d = Deck(); d.slide('One'); d.table(*self.ROWS)
+        d.box(('Note.', 'i'), ' * p < .05'); d.convert()            # the label in its own run
+        self.assertEqual(d.lines[1], 'Table notes. * p less than .05')
+        d = Deck(); d.slide('One'); d.table(*self.ROWS)
+        d.box('Note. Ages are in years'); d.convert()
+        self.assertEqual(d.lines[2], 'Note. Ages are in years')
 
     def test_a_mark_without_a_note_is_flagged(self):
         d = Deck(); d.slide('One'); d.table(('Term', 'Slope'), ('Age', '0.32†')); d.convert()
@@ -370,6 +388,17 @@ class TableCells(unittest.TestCase):
     def test_spaces_beside_a_formatted_word(self):
         self.assertEqual(self.runs(('Type ', ''), ('I', 'b'), (' error', '')), ['Type I error'])
         self.assertEqual(self.runs(('in price', ''), (' overall', 'b')), ['in price overall'])
+
+    def test_a_superscript_sign_typed_apart(self):
+        def up(*runs):
+            def build(frame):
+                for text, sup in runs:
+                    r = frame.paragraphs[0].add_run(); r.text = text
+                    if sup: r._r.get_or_add_rPr().set('baseline', '30000')
+            return self.cell(build)
+        self.assertEqual(up(('10', 0), ('−', 1), ('6', 1)), ['10 to the power of negative 6'])
+        self.assertEqual(up(('Ca', 0), ('2', 1), ('+', 1)), ['Ca2+'])       # a charge, not a power
+        self.assertEqual(up(('Cl', 0), ('−', 1)), ['Cl−'])
 
     def test_a_letter_after_a_power(self):
         self.assertEqual(self.runs(('x', ''), ('2', 'sup'), ('y', '')), ['x squared y'])

@@ -438,17 +438,19 @@ def drawn(spTree, scheme, part=None, skip_placeholders=False):
 def run_color(r, para, body, sp, scheme, inherited, fallback=None):
     '''A run's text color, looked for as PowerPoint does: the run, its paragraph, the text box's list
     style, the placeholder's on the layout and master and the master's text styles (inherited), a
-    table style's text color (fallback), and otherwise the theme's text color, tx1.'''
+    table style's text color (fallback), and otherwise the theme's text color, tx1. None, for a
+    color that can't be worked out, if the first fill found holds no color.'''
+    of_fill = lambda fill: color_of(fill[0], scheme) if len(fill) else None
     rp = r.find(A + 'rPr')
     for src in (rp, para.find(A + 'pPr/' + A + 'defRPr')):
         if src is not None and src.find(A + 'solidFill') is not None:
-            return color_of(src.find(A + 'solidFill')[0], scheme)
+            return of_fill(src.find(A + 'solidFill'))
     lvl = int(para.find(A + 'pPr').get('lvl', '0')) if para.find(A + 'pPr') is not None else 0
     lst = body.find(A + 'lstStyle') if body is not None else None
     for st in ([lst] if lst is not None else []) + inherited:
         d = st.find(A + f'lvl{lvl + 1}pPr/' + A + 'defRPr') if st is not None else None
         if d is not None and d.find(A + 'solidFill') is not None:
-            return color_of(d.find(A + 'solidFill')[0], scheme)
+            return of_fill(d.find(A + 'solidFill'))
     if fallback is not None: return fallback          # a table style's text color
     return color_of(etree.fromstring(f'<a:schemeClr xmlns:a="{A[1:-1]}" val="tx1"/>'), scheme)
 
@@ -611,16 +613,36 @@ def covered(b, ub):
     return max(w, 0) * max(h, 0) / (b[2] * b[3]) if b[2] and b[3] else 1
 
 
+# Words fit on a shape if at least this share of them is over it: less than 1, because text_width()
+# errs wide, so words that just fit a circle seem to run past it.
+WORDS_FIT = 0.8
+
+# Widths of characters as shares of the font size, close to Arial's: the narrow ones, then the
+# somewhat narrow, the wide, and the capitals. Any other character counts as OTHER_WIDTH.
+WIDTHS = [(set(" ijl.,:;!|'\u2019"), 0.28), (set('frtI()[]{}/\\-"'), 0.36), (set('mwMW@%'), 0.9),
+          (set('ABCDEFGHKLNOPQRSTUVXYZ&'), 0.72)]
+OTHER_WIDTH = 0.56
+
+
+def text_width(text):
+    '''About how wide a line of text is, as a multiple of its font size, with a tenth added for bold
+    and wider fonts. A character outside the Latin, Greek and Cyrillic alphabets counts as a full
+    square.'''
+    each = lambda c: next((w for chars, w in WIDTHS if c in chars), OTHER_WIDTH)
+    return 1.1 * sum(1 if ord(c) >= 0x1100 and not 0x2000 <= ord(c) < 0x2E80 else each(c)
+                     for c in text)
+
+
 def text_box(b, body, el, inherited):
     '''Roughly where a text box's words are drawn, when its box is wider than they are: b narrowed to
-    the longest line, on the side its paragraphs are aligned to. The width is a generous estimate
-    (0.6 of the font size a character), so it errs toward the whole box.'''
+    the longest line, on the side its paragraphs are aligned to. The width is an estimate, a little
+    generous (text_width()), so it errs toward the whole box.'''
     widest, aligned = 0, set()
     for para in body.iter(A + 'p'):
         width = 0
         for r in para.iter(A + 'r', M + 'r'):
             text = ''.join(t.text or '' for t in r.iter(A + 't', M + 't'))
-            width += 0.6 * 12700 * size_bold(r, para, inherited, body)[0] * len(text)
+            width += 12700 * size_bold(r, para, inherited, body)[0] * text_width(text)
         if width: aligned.add(alignment(para, inherited, body))
         widest = max(widest, width)
     if not widest or widest >= b[2] or len(aligned) != 1: return b
@@ -722,7 +744,7 @@ def check(path, show_all=False, wcag_large=False):
                             if ub is None or not (ub[0] <= cx <= ub[0] + ub[2] and ub[1] <= cy <= ub[1] + ub[3]): continue
                             if covered(b, ub) < 0.5:               # a small shape (an icon) the text only runs over,
                                 words = text_box(b, body, el, inherited)      # unless the words fit in it
-                                if covered(words, ub) < 0.9: continue
+                                if covered(words, ub) < WORDS_FIT: continue
                             if not inside_outline(under, ub, cx, cy): continue   # a freeform's box is not its outline
                             if under.tag == P + 'pic':
                                 note, pic = 'a picture', (under, ub, upart); break

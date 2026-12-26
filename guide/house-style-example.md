@@ -122,6 +122,9 @@ Items marked **(course preference)** are this course's preferences, often set at
 
 These are the companion Word document's formatting choices. All are **(course preference)**.
 
+### How close to the slides
+- **My choice:** balanced, the template's default.
+
 ### Code in the companion document
 
 - **My choice:** each block of R code or output starts with a paragraph, Begin R code block., in the Code style. When plain text follows, a paragraph, End R code block., closes it; no end marker is needed when a figure, an equation, a heading, or a table follows. *(course preference)*

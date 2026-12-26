@@ -32,9 +32,13 @@ marked decorative, and one with no text in it are kept, the last listed, since a
 with no description needs one; a rotated or flipped group is kept and listed too, for PowerPoint to
 dissolve. Objects are named by kind and numbered on each slide (see short_name()). Comments are
 removed with the parts that hold them, in both formats PowerPoint writes (see drop_comments()).
+PowerPoint also stores every slide's title in the file's properties, hidden slides included, so that
+list is removed too (see stored_titles()); PowerPoint writes it again when the file is next saved.
 '''
 import argparse, os, sys
+from lxml import etree
 from pptx import Presentation
+from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import group, ooxml
 from alt_audit import animated_gifs
@@ -229,13 +233,39 @@ def drop_slides(prs, numbers):
     return links
 
 
+EP = '{http://schemas.openxmlformats.org/officeDocument/2006/extended-properties}'
+
+
+def stored_titles(prs, first_removed=False):
+    '''Take the list of slide titles out of the file's properties (docProps/app.xml), and set its
+    counts of slides, hidden slides and notes pages to the copy's. PowerPoint stores every slide's
+    title there, and a removed slide's (an answer, say) would stay. With first_removed, the file's
+    thumbnail goes too, since it is a picture of the first slide.'''
+    package = prs.part.package
+    try: props = package.part_related_by(RT.EXTENDED_PROPERTIES)
+    except KeyError: props = None
+    if props is not None:
+        root = etree.fromstring(props.blob)
+        for name in ('HeadingPairs', 'TitlesOfParts'):
+            for el in root.findall(EP + name): root.remove(el)
+        counts = {'Slides': len(prs.slides), 'HiddenSlides': len(hidden_slides(prs)),
+                  'Notes': sum(s.has_notes_slide for s in prs.slides)}
+        for name, count in counts.items():
+            for el in root.findall(EP + name): el.text = str(count)
+        props._blob = etree.tostring(root, xml_declaration=True, encoding='UTF-8', standalone=True)
+    if first_removed:
+        for rid in [r for r, rel in package._rels.items() if rel.reltype == RT.THUMBNAIL]:
+            package.drop_rel(rid)
+
+
 def post_copy(deck, out, drop_notes=False, hidden=None):
     '''
     Primary function: write the copy to post to out, and print what changed. On every slide,
     hidden ones too, since a posted file carries them: the animations and transition are removed
     (drop_animations()), the groups of text with no description are dissolved (dissolve()), and
     every object is given a short name (short_name()); then the comments are removed
-    (drop_comments()). Speaker notes are listed, or their pages removed with drop_notes, and
+    (drop_comments()), and the slide titles stored in the file's properties
+    (stored_titles()). Speaker notes are listed, or their pages removed with drop_notes, and
     animated GIFs are listed (animated_gifs()), since choosing the frame takes a look. Hidden
     slides are kept (hidden='keep') or removed ('drop'); with hidden slides and no choice, the
     script stops before writing anything. Slide numbers printed are the deck's own, with the copy's
@@ -271,6 +301,7 @@ def post_copy(deck, out, drop_notes=False, hidden=None):
     if drop_notes:
         drop_notes_pages(prs)
     links = drop_slides(prs, hid) if hid and hidden == 'drop' else []
+    stored_titles(prs, first_removed=1 in gone)
     prs.save(out)
     on = lambda sl: ', '.join(said(n, '') for n in sl)
     print(f'wrote {out}: animations removed on {totals["animations"]} slides, transitions '

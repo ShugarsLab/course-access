@@ -126,6 +126,7 @@ Autotag tags anything that doesn't look like ordinary text as a figure. On one o
 | Footnote | A table's notes, such as the significance-stars legend under a model table | Retag as a paragraph |
 | Link | Code text that looks like a web address | Remove the link; retag as text |
 | Nothing, or a paragraph | Page numbers | Mark as artifacts |
+| An artifact, so a screen reader skips it | Now and then, a line of code, output, or text | Tag as a paragraph, in place |
 
 The plot descriptions are the ones already approved for `fig.alt`: the PDF's plots come from the same code, so they need no new review beyond checking that the PDF shows the same figures in the same order. Equation readings are new work, because the HTML needs none. Without one, a display equation's text comes out as a jumble of symbols; one chi-squared sum read as "χ 2= K X i=1 z 2i".
 

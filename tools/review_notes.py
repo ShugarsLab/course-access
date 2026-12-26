@@ -31,7 +31,7 @@ write takes items.json:
    "first": "Next steps ... (written on slide 1, above its items)",
    "slides": {"3": {"open": [{"tag": "COLOR", "text": "the colored cells in [b] ...",
                                "default": "add higher or lower to those cells in the companion"},
-                              {"tag": "TYPO", "text": "the bullet says 50, the table 51",
+                              {"tag": "CONTENT", "text": "the bullet says 50, the table 51",
                                "proposed": "change 50 to 51", "default": "keep 50"}],
                     "done": [{"tag": "ALTTEXT", "text": "[a] The paper's Figure 1 ..."}]}}}
 Slide numbers count from 1. Every OPEN item needs a "default", the action taken if there is no
@@ -85,6 +85,28 @@ def split_notes(text):
     end = next((i for i in range(h + 1, len(lines)) if lines[i].strip() == INSTRUCTOR), len(lines))
     mine = '\n'.join(lines[:h] + lines[end + 1:]).strip()
     return '\n'.join(lines[h:end]).strip(), mine
+
+
+# A *** line that was changed: other asterisks alone on a line, or text run onto it.
+CHANGED_LINE_RE = re.compile(r'^\*[\s*]*$|^\*\*')
+BOUNDARY = ('the *** line above the instructor\'s own notes is gone or changed, so their notes '
+            'can\'t be told from replies: put it back, on a line of its own')
+
+
+def boundary_lost(text, sent=None):
+    '''Whether the *** line that keeps the instructor's notes out of the review block is gone or
+    changed ("**", "****", "***Remind them"), so the block would run on over those notes. With
+    sent, the slide's notes in the copy sent, a line deleted whole is noticed too: the copy sent
+    had one, and there is text below the items that wasn't in the block sent.'''
+    lines = [l.strip() for l in re.split(r'[\n\x0b]', split_notes(text)[0])]
+    if not lines[0] or any(l.strip() == INSTRUCTOR for l in text.split('\n')): return False
+    block, mine = split_notes(sent or '')
+    if block and not mine: return False                  # the copy sent had no notes to keep apart
+    end = max((i for i, l in enumerate(lines) if l == '---'), default=0)
+    below = [l for l in lines[end + 1:] if l]            # below the reply area, where *** would be
+    if any(CHANGED_LINE_RE.match(l) for l in below): return True
+    known = {norm(l) for l in block.split('\n')}
+    return bool(block) and any(norm(l) not in known for l in below)
 
 
 def render(n, spec, cfg):
@@ -162,7 +184,7 @@ def parse_block(block, who):
         if s in ('OPEN', 'OPEN: NO ACTION NEEDED'): section = 'OPEN'; cur = None; continue
         if s in ('DONE', 'DONE: NO ACTION TAKEN'): section = 'DONE'; cur = None; continue
         m = ITEM_RE.match(s)
-        if m and section:
+        if m and section and m.group(2) not in ('OK', 'SKIP'):       # "1. OK, 2. SKIP" is a reply
             cur = {'n': int(m.group(1)), 'section': section, 'tag': m.group(2), 'text': m.group(3),
                    'proposed': None, 'default': None}
             items.append(cur); continue
@@ -186,12 +208,13 @@ class Placed(str):
 
 def among(line, n, who):
     '''A line the instructor typed under item n, as a reply naming it: OK or SKIP alone becomes
-    "OK n" or "SKIP n"; a line that starts by naming an item ("SKIP 2", "2: keep it", "#2",
+    "OK n" or "SKIP n"; a line that starts by naming an item ("SKIP 2", "2. OK", "2: keep it", "#2",
     "CLAUDE 2: ...") stays as it is; anything else becomes "n: line", placed on item n.'''
+    line = number_first(line)
     m = BARE_RE.match(line)
     if m and not re.search(r'\d', m.group(2)): return f'{m.group(1)} {n}'
     if re.match(rf'^(?:(?:OK|SKIP|{names_re(who)})\b\s*,?\s*(?:items?\s+)?#?\s*\d|#\s*\d'
-                rf'|\d+\s*[:)]|items?\s+\d)', line, re.I):
+                rf'|\d+\s*[:)]|\d+\s*\.?\s*(?:OK|SKIP)\b|items?\s+\d)', line, re.I):
         return line
     return Placed(f'{n}: {line}', n)
 
@@ -199,6 +222,8 @@ def among(line, n, who):
 # A bare reply: OK or SKIP, alone or with a finished list of item numbers ("OK 1, 2, and #3").
 BARE_RE = re.compile(r'^(OK|SKIP)\s*((?:,?\s*#?\s*\d+(?:(?:\s*,\s*and\b|\s*,|\s*\band\b|\s)\s*'
                      r'#?\s*\d+)*)?)\s*\.?$', re.I)
+# The same with the number first, as the notes number their items: "1. OK", "2: SKIP", "3 OK".
+NUMBER_FIRST_RE = re.compile(r'^#?\s*(\d+)\s*[.:)]?\s*(OK|SKIP)\.?$', re.I)
 # The same signs, finished or not ("OK and", "OK 1, #", "OK 1,"): one that isn't a bare reply was
 # left unfinished, and is never acted on.
 STARTED_RE = re.compile(r'^(?:OK|SKIP)\s*(?:[#\d\s,&]|\band\b)*\.?$', re.I)
@@ -208,16 +233,27 @@ PLACEHOLDER_RE = re.compile(r'^(?:#\s*:?\s*)?(?:your (?:comment or )?request'
                             r'|any request for this slide)\W*$', re.I)
 
 
+def number_first(line):
+    '''A line of bare replies that each start with their number ("1. OK, 2: SKIP") as "OK 1, SKIP
+    2"; any other line unchanged. "1, 2 OK" stays as typed, since it doesn't say whether 1 is meant
+    too, and so does an unfinished "1. OK,".'''
+    found = [NUMBER_FIRST_RE.match(x.strip()) for x in re.split(r'[,;]', line)]
+    if not all(found): return line
+    return ', '.join(f'{m.group(2).upper()} {m.group(1)}' for m in found)
+
+
 NUMBERS = r'#?\s*\d+(?:\s*(?:,|and|&)\s*#?\s*\d+)*'      # 2; #2; 1, 2; 1 and 2
 
 
 def targets(reply, who):
     '''The item numbers a reply with words names, all of them: after OK, SKIP or the assistant's
     name anywhere in it ("SKIP 1 and 2: keep them", "OK 1, SKIP 2: keep it", "CLAUDE 2: ..."), after
-    "#", "item" or "for" ("items 1 and 3", "for 2"), and at its start ("2: ..."). Numbers inside the
-    text itself ("change 190.1 to 190") don't count.'''
+    "#", "item" or "for" ("items 1 and 3", "for 2"), at its start ("2: ..."), and before an OK or
+    SKIP ("1. OK, 2. keep it"). Numbers inside the text itself ("change 190.1 to 190") don't
+    count.'''
     pats = [rf'\b(?:OK|SKIP|{names_re(who)})\b\s*,?\s*(?:items?\s+)?({NUMBERS})',
             rf'#\s*({NUMBERS})', rf'^({NUMBERS})\s*[:)]',
+            r'(?:^|[,;]\s*)(\d+)\s*[.:)]?\s*(?:OK|SKIP)\b',
             rf'\b(?:items?|for|number|no\.)\s+({NUMBERS})']
     return {int(n) for p in pats for m in re.findall(p, reply, re.I) for n in re.findall(r'\d+', m)}
 
@@ -225,22 +261,23 @@ def targets(reply, who):
 def decide(items, replies, who, requests_=()):
     '''Each item with its decision; the replies for the whole slide, to read; and the reply lines
     that couldn't be placed. The script decides only bare replies: OK and SKIP, with item numbers or
-    none (every item), "SKIP #2" too, and several on one line ("OK 1, SKIP 2"). Any reply with words
-    or other signs ("SKIP 1 please add a description", "SKIP 2: not needed", "CLAUDE 1: shorten
-    it", "OK / SKIP 2" left from the reply line) is passed on, whole, as a reply to read for the
-    items it names, and their default is withheld: the assistant reads it and acts on it, or asks.
-    A reply with words that names no item is for the slide's only item, or, with several, for the
-    whole slide, whose items are then all held. So is a reply naming an item the slide doesn't have,
-    an unfinished one ("OK and", "OK 1, #"), and a request the instructor wrote outside the block
-    (requests_). The reply line's request placeholder copied as it is ("CLAUDE: your request") is
-    listed, not read as a request. The assistant may be named by the block's name or any of NAMES
-    ("CODEX 1: ..." in a block signed CHATGPT). An item given both OK and SKIP is decided as
-    "conflicting replies: ask".'''
+    none (every item), "SKIP #2" and "2. SKIP" too, and several on one line ("OK 1, SKIP 2"). Any
+    reply with words or other signs ("SKIP 1 please add a description", "SKIP 2: not needed",
+    "CLAUDE 1: shorten it", "OK / SKIP 2" left from the reply line) is passed on, whole, as a reply
+    to read for the items it names, and their default is withheld: the assistant reads it and acts
+    on it, or asks. A reply with words that names no item is for the slide's only item, or, with
+    several, for the whole slide, whose items are then all held. So is a reply naming an item the
+    slide doesn't have, an unfinished one ("OK and", "OK 1, #"), and a request the instructor wrote
+    outside the block (requests_). The reply line's request placeholder copied as it is ("CLAUDE:
+    your request") is listed, not read as a request. The assistant may be named by the block's name
+    or any of NAMES ("CODEX 1: ..." in a block signed CHATGPT). An item given both OK and SKIP is
+    decided as "conflicting replies: ask".'''
     numbers = {it['n'] for it in items}
     ok, skip, to_read, slide_replies, unread = set(), set(), {}, [], []
     said = {}                                  # item -> the bare reply lines that named it
     hold = False                               # a reply on the slide whose target isn't clear
     for r, outside in [(r, False) for r in replies] + [(q, True) for q in requests_]:
+        if not outside and not isinstance(r, Placed): r = number_first(r)
         body = re.sub(rf'^{names_re(who)}\s*#?\s*\d*\s*[:,]\s*', '', r, flags=re.I)
         if PLACEHOLDER_RE.match(body):
             unread.append(f'{r}  (the placeholder, not a request)'); continue
@@ -370,6 +407,8 @@ def slide_state(slide, sent=None, expect_block=False):
     elif expect_block and not block:
         extra.append('no review block on this slide, though the deck\'s other slides have one: '
                      'ask, or write it again')
+    if boundary_lost(notes_text(slide), notes_text(sent) if sent is not None else None):
+        extra.append(BOUNDARY)
     reqs = requests(mine, who)
     decided, slide_replies, unread = decide(items, replies, who, reqs)
     return decided, slide_replies, unread + extra, reqs
@@ -396,6 +435,14 @@ def deck_states(prs, sent_path=None):
         out.append((n, was, st))
     gone = sorted(k for sid, (k, _) in sent.items() if sid not in seen)
     return out, gone
+
+
+def refuse_lost_boundary(states):
+    '''Stop, writing nothing, if a slide's *** line is gone or changed (boundary_lost()): removing
+    or replacing its block would take the instructor's own notes with it. --handled doesn't help.'''
+    lost = [n for n, _, st in states if BOUNDARY in st[2]]
+    if lost:
+        sys.exit(f'slide(s) {", ".join(map(str, lost))}: {BOUNDARY}; nothing written')
 
 
 # ---------------------------------------------------------------- the deck
@@ -463,6 +510,7 @@ def write(deck, items_path, out, handled=False, sent=None):
     Replies in a block being replaced aren't carried over (the input deck keeps them); the slides
     are named. While a block being replaced still has a reply to read (as read() finds it, with
     sent compared too), it refuses, writing nothing, unless handled: carry the replies out first.
+    It refuses, handled or not, while a *** line is gone or changed (boundary_lost()).
     It refuses, writing nothing, if an OPEN item has no default (the action taken if there is no
     reply), naming each one, so no item reaches the instructor with nothing to fall back on; a
     default written into the item's text instead is pointed out. It refuses too if an item's text
@@ -498,6 +546,7 @@ def write(deck, items_path, out, handled=False, sent=None):
         sys.exit(f'{items_path}: items for slide(s) {outside}, but the deck has slides 1 to {len(prs.slides)}; '
                  'nothing written')
     states, gone = deck_states(prs, sent)
+    refuse_lost_boundary(states)
     waiting = [n for n, _, st in states if split_notes(notes_text(prs.slides[n - 1]))[0]
                and pending(*st[:3])]
     if waiting and not handled:
@@ -525,16 +574,16 @@ def write(deck, items_path, out, handled=False, sent=None):
 
 def read(deck, as_json=False, sent=None):
     '''
-    Primary function for read: print, for each item, the decision. Reports only; does not change
-    the file. An OPEN item with no reply takes its default; OK approves (one item, or every item on
-    the slide with no number): the item's "If OK" action, or its default if it has none; SKIP
-    declines an OPEN item or undoes a DONE one ("SKIP #2" is read as "SKIP 2"). A reply with words
-    is passed on to read, with the item's default withheld, and a reply whose target isn't clear
-    holds the slide (see decide()). Requests the instructor wrote outside the blocks ("CLAUDE: read
-    the IV box first") are listed, and hold the items they name too. With sent, the copy that went
-    to the instructor, the blocks are compared with the blocks sent (compare(), deck_states()). It
-    ends by naming the slides with replies still to read. With as_json, the same as data, each slide
-    with "pending".
+    Primary function for read: print, for each item, the decision. Reports only; does not change the
+    file. An OPEN item with no reply takes its default; OK approves (one item, or every item on the
+    slide with no number): the item's "If OK" action, or its default if it has none; SKIP declines
+    an OPEN item or undoes a DONE one ("SKIP #2" and "2. SKIP" are read as "SKIP 2"). A reply with
+    words is passed on to read, with the item's default withheld, and a reply whose target isn't
+    clear holds the slide (see decide()). Requests the instructor wrote outside the blocks ("CLAUDE:
+    read the IV box first") are listed, and hold the items they name too. With sent, the copy that
+    went to the instructor, the blocks are compared with the blocks sent (compare(), deck_states()).
+    It ends by naming the slides with replies still to read. With as_json, the same as data, each
+    slide with "pending".
     '''
     prs = Presentation(deck); report = []
     states, gone = deck_states(prs, sent)
@@ -580,10 +629,12 @@ def clear(deck, out, handled=False, sent=None):
     a slide still has a reply to read (read() names them), so a reply isn't lost before it is
     carried out; once the assistant has carried them out or asked about them, handled clears anyway.
     With sent, the copy that went to the instructor, edits inside items and missing blocks count
-    as replies to read too (deck_states()).
+    as replies to read too (deck_states()). It refuses even with handled while a *** line is gone
+    or changed (boundary_lost()), since the instructor's notes would go with the block.
     '''
     prs = Presentation(deck); blocks = labels = 0
     states, gone = deck_states(prs, sent)
+    refuse_lost_boundary(states)
     waiting = [n for n, _, st in states if pending(*st[:3])]
     if (waiting or gone) and not handled:
         on = lambda ns: ', '.join(map(str, ns))
@@ -608,6 +659,10 @@ def clear(deck, out, handled=False, sent=None):
                 el.set('name', LABEL_RE.sub('', name)); labels += 1
     prs.save(out)
     print(f'wrote {out}: {blocks} review blocks, {labels} [a] labels removed')
+    if waiting and not sent:
+        print(f'text typed in the blocks on slide(s) {", ".join(map(str, waiting))} went with '
+              'them; without --sent, a *** line deleted whole isn\'t noticed, so check that the '
+              'instructor\'s own notes are still there')
     if left:
         print(f'requests left in the instructor\'s notes on slide(s) {", ".join(map(str, left))}: '
               'the instructor deletes them if the PowerPoint file itself is posted')

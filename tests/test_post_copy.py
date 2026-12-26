@@ -1,8 +1,9 @@
 '''Tests for post_copy.py: the copy of a deck to post as a PowerPoint file, with its animations and
-transition removed, its groups of text with no description dissolved (a figure's group kept), its
-objects given short names, its comments removed in both formats, its animated GIFs listed (not a
-GIF with one frame, or one on a slide that is dropped), its speaker notes listed, or
-removed when asked with their pages, and its hidden slides kept or removed only when asked.
+transition removed, its groups of text with no description dissolved, each piece looking as it did
+(a figure's group kept), its objects given short names, its comments removed in both formats, its
+animated GIFs listed (not a GIF with one frame, or one on a slide that is dropped), its speaker
+notes listed, or removed when asked with their pages, and its hidden slides kept or removed only
+when asked, a removed one's title taken out of the file's properties too.
 
 Run from the repository's top folder: python3 -m unittest discover tests
 They need only the packages in tools/requirements.txt. Set COMPANION_TOOLS to test another copy
@@ -130,6 +131,28 @@ class PostCopyTest(unittest.TestCase):
         self.assertRegex(done.stdout, r'\n  slide 1: \d+\n')
         self.assertIn('order.py check', done.stdout)
 
+    def test_a_box_on_its_side_in_a_stretched_group(self):
+        '''A box turned 90 degrees, in a group stretched to twice its width and half its height:
+        what looks like the box's width is its height, so that is what doubles.'''
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        for turn in (0, 90, 270):
+            with self.subTest(turn):
+                box = s.shapes.add_shape(1, Inches(3), Inches(1), Inches(1), Inches(3))
+                box.rotation = turn
+                label = text_box(s, 'Broadcast', 3, 2)
+                gid = group.group_in(s, [box.shape_id, label.shape_id])[0]
+                grp = next(g for g in s.shapes if g.shape_id == int(gid))
+                left, top, wide, high = grp.left, grp.top, grp.width, grp.height
+                midx, midy = box.left + box.width / 2, box.top + box.height / 2
+                grp.width, grp.height = wide * 2, high // 2              # its pieces are stretched
+                group.ungroup_in(s, gid)
+                size = (0.5, 6) if turn else (2, 1.5)                    # 1 by 3 inches before
+                self.assertAlmostEqual(box.width, Inches(size[0]), delta=2)
+                self.assertAlmostEqual(box.height, Inches(size[1]), delta=2)
+                self.assertAlmostEqual(box.left + box.width / 2, left + (midx - left) * 2, delta=2)
+                self.assertAlmostEqual(box.top + box.height / 2, top + (midy - top) / 2, delta=2)
+
     def test_short_names(self):
         _, s = self.post()
         names = [sh.name for sh in s.shapes]
@@ -247,6 +270,45 @@ class PostCopyTest(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn('exists; refusing to overwrite', done.stderr)
 
+
+    def with_stored_titles(self, first_hidden=False):
+        '''Two slides, one of them hidden, with their titles stored in the file's properties as
+        PowerPoint stores them, and a thumbnail (python-pptx's own template has one).'''
+        prs = Presentation()
+        for title in ('Welcome', 'Answer key: 73917'):
+            prs.slides.add_slide(prs.slide_layouts[5]).shapes.title.text = title
+        prs.slides[0 if first_hidden else 1]._element.set('show', '0')
+        props = prs.part.package.part_related_by(RT.EXTENDED_PROPERTIES)
+        ns = 'http://schemas.openxmlformats.org/officeDocument/2006/extended-properties'
+        vt = 'http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes'
+        props._blob = (
+            f'<Properties xmlns="{ns}" xmlns:vt="{vt}"><Slides>2</Slides><Notes>0</Notes>'
+            '<HiddenSlides>1</HiddenSlides><HeadingPairs><vt:vector size="2" baseType="variant">'
+            '<vt:variant><vt:lpstr>Slide Titles</vt:lpstr></vt:variant><vt:variant><vt:i4>2</vt:i4>'
+            '</vt:variant></vt:vector></HeadingPairs><TitlesOfParts><vt:vector size="2" '
+            'baseType="lpstr"><vt:lpstr>Welcome</vt:lpstr><vt:lpstr>Answer key: 73917</vt:lpstr>'
+            '</vt:vector></TitlesOfParts></Properties>').encode()
+        prs.save(self.path('stored.pptx'))
+        return self.path('stored.pptx')
+
+    def test_a_dropped_slides_title_is_nowhere_in_the_copy(self):
+        r = run(self.with_stored_titles(), '-o', self.path('post.pptx'), '--hidden', 'drop')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with zipfile.ZipFile(self.path('post.pptx')) as z:
+            holding = [n for n in z.namelist() if b'73917' in z.read(n)]
+            app = z.read('docProps/app.xml').decode()
+            self.assertIn('docProps/thumbnail.jpeg', z.namelist())       # of slide 1, which stays
+        self.assertEqual(holding, [])
+        self.assertIn('<Slides>1</Slides>', app)
+        self.assertIn('<HiddenSlides>0</HiddenSlides>', app)
+        self.assertEqual(len(Presentation(self.path('post.pptx')).slides), 1)
+
+    def test_the_thumbnail_goes_with_a_dropped_first_slide(self):
+        r = run(self.with_stored_titles(first_hidden=True), '-o', self.path('post.pptx'),
+                '--hidden', 'drop')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with zipfile.ZipFile(self.path('post.pptx')) as z:
+            self.assertFalse([n for n in z.namelist() if 'thumbnail' in n])
 
     def test_a_link_to_a_dropped_slide_is_taken_off(self):
         done = run(self.deck(hidden=True, button=True), '--hidden', 'drop')

@@ -1,8 +1,8 @@
 '''Tests for the scripts that look at a whole file at once: check_deck.py, which runs every check on a
 deck, and companion_check.py, which looks at a finished Word companion. Also every script started in
-Python's isolated mode, order.py's check for
-text read before what sits above it, and contrast.py's reading of a label wider than its shape,
-and alt_audit.py's lists of real tables that have alt text and of animated GIFs.'''
+Python's isolated mode, order.py's check for text read before what sits above it and its list of
+text covered since an earlier copy, contrast.py's reading of a label wider than its shape, and
+alt_audit.py's lists of real tables that have alt text, animated GIFs and picture bullets.'''
 import os, shutil, subprocess, sys, tempfile, unittest
 from PIL import Image
 from docx import Document
@@ -10,6 +10,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from pptx import Presentation
+from pptx.oxml import parse_xml
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import PP_ALIGN
@@ -201,6 +202,83 @@ class AnimatedGifs(Files):
         self.assertIn(f'id {s.shapes[2].shape_id}  ', out.split('ANIMATED GIFS')[1])
 
 
+class PictureBullets(Files):
+    def test_only_lines_with_their_own_picture_bullet(self):
+        prs = Presentation(); s = prs.slides.add_slide(prs.slide_layouts[5])
+        Image.new('RGB', (8, 8), 'green').save(self.path('check.png'))
+        _, rid = s.part.get_or_add_image_part(self.path('check.png'))
+        frame = s.shapes.add_textbox(Inches(1), Inches(2), Inches(6), Inches(3)).text_frame
+        frame.text = 'Mean\nMedian\nMode'
+        bullet = (f'<a:pPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r='
+                  f'"http://schemas.openxmlformats.org/officeDocument/2006/relationships" {{}}>{{}}'
+                  f'</a:pPr>')
+        picture = f'<a:buBlip><a:blip r:embed="{rid}"/></a:buBlip>'
+        for para, props in zip(frame.paragraphs, (bullet.format('', '<a:buChar char="•"/>'),
+                                                  bullet.format('', picture), None)):
+            if props: para._p.insert(0, parse_xml(props))
+        prs.save(self.path('b.pptx'))
+        out = run('alt_audit.py', self.path('b.pptx')).stdout
+        self.assertIn('PICTURE BULLETS (1)', out)
+        self.assertIn("'Median'", out.split('PICTURE BULLETS')[1])
+        self.assertNotIn("'Mean'", out.split('PICTURE BULLETS')[1])
+
+
+class CoveredText(Files):
+    def deck(self, name, *order, turned=False):
+        '''A line of text, a picture partly over it, a filled box over it, an outline over it, and a
+        picture clear of it, drawn in the order given.'''
+        prs = Presentation(); s = prs.slides.add_slide(prs.slide_layouts[6])
+        Image.new('RGB', (8, 8), 'red').save(self.path('red.png'))
+        text = s.shapes.add_textbox(Inches(1), Inches(2), Inches(4), Inches(0.5))
+        text.text_frame.text = 'What do you enjoy most about fall?'
+        shapes = {'text': text,
+                  'picture': s.shapes.add_picture(self.path('red.png'), Inches(1), Inches(1.5),
+                                                  Inches(1.5), Inches(1.5)),
+                  'clear': s.shapes.add_picture(self.path('red.png'), Inches(6), Inches(2))}
+        for key, y in (('box', 2), ('outline', 2)):
+            shapes[key] = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(1), Inches(y), Inches(3),
+                                             Inches(0.6))
+        shapes['outline'].fill.background()
+        shapes['box'].fill.solid(); shapes['box'].fill.fore_color.rgb = RGBColor(0, 0, 200)
+        if turned:              # an upright box drawn on its side: its own numbers miss the text
+            box = shapes['box']
+            box.left, box.top, box.width, box.height = (Inches(x) for x in (2.2, 0.8, 0.6, 3))
+            box.rotation = 90
+        ids = {key: shape.shape_id for key, shape in shapes.items()}
+        for key in order: s.shapes._spTree.append(shapes[key]._element)
+        prs.save(self.path(name))
+        return ids
+
+    def covered(self, before, after, **kw):
+        self.deck('before.pptx', *before, **kw)
+        ids = self.deck('after.pptx', *after, **kw)
+        done = run('order.py', 'covered', self.path('before.pptx'), self.path('after.pptx'))
+        return done.stdout, ids
+
+    def test_only_what_covers_it_now(self):
+        out, ids = self.covered(('picture', 'box', 'outline', 'clear', 'text'),
+                                ('text', 'picture', 'box', 'outline', 'clear'))
+        self.assertIn(f'picture {ids["picture"]} now covers', out)
+        self.assertIn(f'shape {ids["box"]} now covers', out)
+        self.assertEqual(out.count('now covers'), 2, out)
+        self.assertIn("'What do you enjoy most about fall?'", out)
+
+    def test_a_cover_in_both_copies_is_deliberate(self):
+        out, _ = self.covered(('text', 'picture', 'box'), ('text', 'box', 'picture'))
+        self.assertEqual(out, 'no text newly covered\n')
+
+    def test_a_shape_on_its_side_is_placed_as_drawn(self):
+        out, ids = self.covered(('box', 'text', 'picture'), ('text', 'box', 'picture'), turned=True)
+        self.assertIn(f'shape {ids["box"]} now covers', out)
+        self.assertEqual(out.count('now covers'), 1, out)
+
+    def test_it_needs_two_decks(self):
+        self.deck('before.pptx', 'text')
+        done = run('order.py', 'covered', self.path('before.pptx'))
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn('covered needs two decks', done.stderr)
+
+
 class ReadingOrder(Files):
     def check(self, *boxes):
         '''boxes: (text, left, top) in reading order.'''
@@ -233,6 +311,10 @@ class LabelWiderThanItsShape(Files):
 
     def test_a_short_label_inside_the_shape(self):
         self.assertIn('no contrast failures', self.fails('Thing'))
+
+    def test_a_long_word_that_just_fits(self):
+        '''Twelve letters, but narrow ones: measured by their count, they ran past the circle.'''
+        self.assertIn('no contrast failures', self.fails('Organization'))
 
     def test_text_that_runs_past_the_shape_still_fails(self):
         self.assertIn('FAIL 1.00:1', self.fails('Many more things here'))

@@ -114,6 +114,11 @@ def walk(container, where, title_el, skip=None):
         if tag in ('nvGrpSpPr', 'grpSpPr', 'extLst'): continue
         if el is title_el: continue
         if skip and ooxml.cnvpr(el) is not None and ooxml.cnvpr(el).get('id') in skip: continue
+        if el in ctx.notes.point_back:          # a repeated figure whose description was cleared
+            flush_label(); flush_symbol()
+            ctx.notes.doc.add_paragraph(f'{ctx.S.FIGURE_PREFIX}The same as on slide '
+                                        f'{ctx.notes.point_back[el]}.')
+            stats_inc('repeated figures and tables as one line'); continue
         if is_decorative(el): continue
         if any(el is x for x in ctx.notes.axis_shapes) and id(el) not in ctx.notes.axes:
             for ap in el.iter(q('a', 'p')):         # written with its table (table_axes)

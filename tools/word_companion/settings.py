@@ -29,6 +29,11 @@ class Settings:
                                         # through). A student's preference [same]
     REPEATED_SENTENCES = False          # True: a sentence also on the slide before, under the same
                                         # title, is written again on a slide that isn't a build
+    REPEATS_IN_FULL = False             # True: each slide is written as it stands, repeats too:
+                                        # its text, tables (one built in steps at each step) and
+                                        # figures, those marked decorative only because they repeat
+                                        # the slide before too. No two slides then share a heading
+                                        # [How close to the slides]
     FIGURE_PREFIX = 'Figure. '          # before each description [Figures in the companion document]
     SHORT_MATH = 'symbol or two'        # inline equations written as words: 'symbol or two', or 'single
                                         # symbol' (no operator or sign) [Short math and signs]
@@ -300,6 +305,24 @@ def _hs_screen_reader(t, set_):
     if re.match(r'no\b', t, re.I): return 'the course expects no student using a screen reader; the companion entries may not apply'
     return True
 
+# What "close to the slides" sets, in any of the entries that is left at its default. Negative
+# numbers and short equations stay in words: a skipped minus sign changes a value.
+CLOSE = {'REPEATS_IN_FULL': True, 'JOIN_LABELS': False, 'SIGNS_AS_WORDS': False,
+         'SUPERSCRIPTS_AS_WORDS': False, 'SUBSCRIPTS_AS_WORDS': False, 'TIMES_AS_WORD': False}
+
+def _hs_closeness(t, set_):
+    t = re.sub(r'\([^)]*\)', '', t)     # the template explains each option in parentheses
+    said = [name for name in ('close to the slides', 'balanced', 'reads on its own')
+            if re.search(name, t, re.I)]
+    if len(said) != 1: return False
+    if said == ['close to the slides']:
+        for k, v in CLOSE.items(): set_(k, v)
+    if said == ['reads on its own']:
+        set_('BUILD_RANGES', True); set_('BUILD_JOIN', 'same title')
+        return ('slides with the same title share a heading; connecting sentences are written by '
+                'hand, and the instructor approves each')
+    return True
+
 # entry heading (lowercase) -> reader(text, set_[, raw]); the other entries guide descriptions and slide text
 HOUSE_STYLE_ENTRIES = {
     'students who use a screen reader': _hs_screen_reader,
@@ -308,6 +331,7 @@ HOUSE_STYLE_ENTRIES = {
     'quote marks and colons': _hs_quotes,
     'large numbers': _hs_numbers,
     'reading structure aloud': _hs_reading,
+    'how close to the slides': _hs_closeness,
     'code in the companion document': _hs_code,
     'program output that is a table': _hs_output,
     'slide numbers and headings': _hs_headings,
@@ -327,10 +351,12 @@ HOUSE_STYLE_OTHER = {'course level', 'prior knowledge', 'preferred terms and syn
 
 def read_house_style(path):
     '''A Settings from a filled-in house style. Its read_notes say what each entry set; its
-    read_flags list choices that couldn't be read or aren't built (the built-in value is kept).'''
+    read_flags list choices that couldn't be read or aren't built (the built-in value is kept).
+    "How close to the slides" sets several entries at once; one of those entries with a choice of
+    its own, not its default, wins.'''
     st = Settings(); st.read_from = path
     with open(path, encoding='utf-8') as fh: entries = parse_house_style(fh.read())
-    seen = set()
+    seen, together, chosen = set(), {}, set()     # what the closeness sets; what an entry chose
     for name, fields in entries.items():
         key = name.lower().replace('’', "'")
         seen.add(key)
@@ -357,6 +383,8 @@ def read_house_style(path):
         if got is False and how != 'default' and re.match(r'default\b', t, re.I):
             raw = fields.get('Default', ''); t = _plain(raw); how = 'default'   # "default, ..." with more text
             got = reader(*((t, set_, raw) if reader in (_hs_code, _hs_figures, _hs_palette, _hs_programming) else (t, set_)))
+        if got is not False and key == 'how close to the slides': together = sets
+        elif got is not False and not how: chosen.update(sets)
         said = ', '.join(f'{k} = {v!r}' for k, v in sets.items()) or 'no converter setting'
         if got is False:
             for k in sets: setattr(st, k, getattr(Settings, k))   # nothing half-read is used
@@ -367,6 +395,15 @@ def read_house_style(path):
         elif isinstance(got, str):
             st.read_flags.append(f'house style: "{name}": {got}')
         st.read_notes.append(f'{name}{" (" + how + ")" if how else ""}: {said}')
+    for k, v in together.items():
+        if k not in chosen: setattr(st, k, v)
+    kept = sorted(set(together) & chosen)
+    if kept:
+        st.read_notes.append('How close to the slides: set by their own entries instead: '
+                             + ', '.join(f'{k} = {getattr(st, k)!r}' for k in kept))
+    if st.REPEATS_IN_FULL and st.BUILD_RANGES:
+        st.read_flags.append('house style: a build can\'t share one heading when every slide is '
+                             'written in full; each slide keeps its own heading')
     for key in HOUSE_STYLE_ENTRIES:
         if key not in seen:
             st.read_flags.append(f'house style: no entry "{key}"; the built-in value is used')

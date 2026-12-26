@@ -228,6 +228,24 @@ class ContrastInheritanceTest(Decks):
         self.assertEqual(fails, 0, out)
         self.assertIn("not checked, text over a fill whose color couldn't be worked out", out)
 
+    def test_text_whose_color_is_empty_is_not_checked(self):
+        '''An empty color fill on a run, or in its box's list style, leaves the rest checked.'''
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        boxes = []
+        for y in (1, 2, 3):
+            box = s.shapes.add_textbox(Inches(1), Inches(y), Inches(6), Inches(0.6))
+            r = box.text_frame.paragraphs[0].add_run(); r.text = f'Line {y}'
+            boxes.append((box, r))
+        etree.SubElement(boxes[0][1]._r.get_or_add_rPr(), '{%s}solidFill' % A)
+        style = boxes[1][0]._element.find('.//{%s}lstStyle' % A)
+        level = etree.SubElement(style, '{%s}lvl1pPr' % A)
+        etree.SubElement(etree.SubElement(level, '{%s}defRPr' % A), '{%s}solidFill' % A)
+        boxes[2][1].font.color.rgb = RGBColor(0xDD, 0xDD, 0xDD)
+        out, fails = self.check(prs, 'empty.pptx')
+        self.assertEqual(fails, 1, out)
+        self.assertIn('not checked: 2 run(s) of text', out)
+
     def test_text_not_checked_is_listed_by_color(self):
         prs = Presentation()
         s = prs.slides.add_slide(prs.slide_layouts[6])

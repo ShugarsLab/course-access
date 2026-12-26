@@ -7,7 +7,7 @@ of tools/.
 The expected results describe what the converter does now, so a change in behavior shows up here.
 Passing them shows the converter works as before. It doesn't show that a companion is accessible:
 that still needs a person's review.'''
-import json, os, shutil, subprocess, sys, tempfile, unittest
+import json, os, re, shutil, subprocess, sys, tempfile, unittest
 from docx import Document
 from docx.table import Table
 from docx.text.paragraph import Paragraph
@@ -321,6 +321,24 @@ class Mistakes(unittest.TestCase):
                          'the change list would be written over the house style')
         finally:
             os.remove(hs)
+
+    def test_change_list_over_the_edited_word_document(self):
+        '''<deck>.docx is the instructor's edited copy: only -o can name it, and no other output
+        may be written over it, by its own name or another.'''
+        edited = os.path.splitext(self.deck)[0] + '.docx'
+        link = os.path.join(self.dir, 'alias.docx')
+        with open(edited, 'wb') as fh: fh.write(b'my edits')
+        os.symlink(edited, link)
+        said = 'the change list would be written over the edited Word document'
+        try:
+            for path in (edited, link):
+                for args in ([], ['-o', os.path.join(self.dir, 'x.docx')]):
+                    with self.subTest(path=os.path.basename(path), args=len(args)):
+                        self.refused([self.deck, *args, '--changes', path,
+                                      '--house-style', 'none'], said)
+                        with open(edited, 'rb') as fh: self.assertEqual(fh.read(), b'my edits')
+        finally:
+            os.remove(link); os.remove(edited)
 
     def test_two_outputs_the_same_file(self):
         self.refused([self.deck, '-o', os.path.join(self.dir, 'x.docx'), '--changes', os.path.join(self.dir, 'x_report.txt'),
@@ -664,6 +682,9 @@ VARIANT_HOUSE_STYLE = """# House style
 ### Spelling variety
 - **My choice:** British spelling
 
+### How close to the slides
+- **My choice:** balanced
+
 ### Quote marks and colons
 - **My choice:** Keep quote marks to a minimum; colons become commas
 
@@ -767,6 +788,51 @@ class HouseStyle(unittest.TestCase):
             'house style: entry "My own entry" is not one of the template\'s; not read'])
         self.assertIn('Reading structure aloud: not applicable (built-in values kept)', st.read_notes)
         self.assertIn('Students who use a screen reader (default): no converter setting', st.read_notes)
+
+    def test_close_to_the_slides(self):
+        '''It sets several entries at once. One left at its default doesn't undo that; one with a
+        choice of its own does.'''
+        close = '### How close to the slides\n- **My choice:** Close to the slides\n'
+        sets = {'REPEATS_IN_FULL': True, 'JOIN_LABELS': False, 'SIGNS_AS_WORDS': False,
+                'TIMES_AS_WORD': False, 'SUPERSCRIPTS_AS_WORDS': False,
+                'SUBSCRIPTS_AS_WORDS': False}
+        labels = ('### Labels and values\n- **My choice:** {}\n'
+                  '- **Default:** join them into one line\n')
+        self.assertEqual(self.changed(self.read(close)), sets)
+        for blank in ('default', '______'):
+            self.assertEqual(self.changed(self.read(close + labels.format(blank))), sets)
+        st = self.read(close + labels.format('join them'))
+        self.assertEqual(self.changed(st), {k: v for k, v in sets.items() if k != 'JOIN_LABELS'})
+        self.assertIn('How close to the slides: set by their own entries instead: '
+                      'JOIN_LABELS = True', st.read_notes)
+
+    def test_how_close_other_choices(self):
+        entry = '### How close to the slides\n- **My choice:** {}\n'
+        self.assertEqual(self.changed(self.read(entry.format('balanced'))), {})
+        st = self.read(entry.format('Reads on its own'))
+        self.assertEqual(self.changed(st), {'BUILD_RANGES': True, 'BUILD_JOIN': 'same title'})
+        self.assertTrue(any('connecting sentences are written by hand' in f for f in st.read_flags))
+        st = self.read(entry.format('balanced, or close to the slides'))
+        self.assertEqual(self.changed(st), {})
+        self.assertTrue(any('could not be read' in f for f in st.read_flags))
+        st = self.read(entry.format('close to the slides') + '### Slide numbers and headings\n'
+                       '- **My choice:** every slide; a build shares one heading\n')
+        self.assertTrue(any("can't share one heading" in f for f in st.read_flags))
+
+    def test_how_close_in_the_templates_own_words(self):
+        '''Each option pasted from the template as it stands, its explanation included.'''
+        guide = os.path.join(os.path.dirname(HERE), 'guide', 'house-style-template.md')
+        with open(guide, encoding='utf-8') as fh:
+            entry = fh.read().split('### How close to the slides')[1]
+        options = re.search(r'\*\*Options:\*\* (.*)', entry).group(1).rstrip('.').split('; ')
+        self.assertEqual(len(options), 3)
+        for option, name in zip(options, ('close to the slides', 'balanced', 'reads on its own')):
+            with self.subTest(name):
+                self.assertTrue(option.startswith(name + ' ('))
+                read = [self.read(f'### How close to the slides\n- **My choice:** {x}\n')
+                        for x in (option, name)]
+                self.assertEqual(*map(self.changed, read))
+                self.assertFalse(any('could not be read' in f for f in read[0].read_flags))
 
     def test_a_choice_it_cannot_read_keeps_the_built_in_value(self):
         st = self.read('### Large numbers\n- **My choice:** whatever looks nice\n')

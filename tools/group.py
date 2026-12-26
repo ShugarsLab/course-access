@@ -218,6 +218,12 @@ def _child_xfrms(el):
     return [x] if x is not None else []
 
 
+def _on_its_side(xfrm):
+    '''Whether a shape is turned closer to 90 or 270 degrees than to 0 or 180. Its width then runs
+    down the slide, and PowerPoint stretches it by the group's vertical scale, not the other.'''
+    return 45 <= int(xfrm.get('rot', '0')) / 60000 % 180 < 135
+
+
 FILLS = ('noFill', 'solidFill', 'gradFill', 'blipFill', 'pattFill', 'grpFill')
 
 
@@ -253,7 +259,9 @@ def ungroup_in(slide, group_id, allow_drop_builds=False, drop_description=False)
     '''Dissolve a group, putting its children back on the slide where they appear now.
 
     Children of a group are positioned in the group's child coordinate space, so each
-    child's offset and size are mapped through off/ext and chOff/chExt. The children
+    child's offset and size are mapped through off/ext and chOff/chExt. A child turned on
+    its side (_on_its_side()) has its width and height stretched the other way round, about
+    its center, as PowerPoint draws it. The children
     take the group's place in the shape tree, so paint and reading order are kept.
     A build on the group itself is removed (it would point at a shape that no longer
     exists); pass allow_drop_builds to accept that. A group with a description is refused
@@ -295,6 +303,15 @@ def ungroup_in(slide, group_id, allow_drop_builds=False, drop_description=False)
     for k in kids:
         for x in _child_xfrms(k):
             off, ext = x.find(qn('a:off')), x.find(qn('a:ext'))
+            if off is not None and ext is not None and _on_its_side(x):
+                w, h = int(ext.get('cx')), int(ext.get('cy'))
+                midx = ox + (int(off.get('x')) + w / 2 - cox) * sx
+                midy = oy + (int(off.get('y')) + h / 2 - coy) * sy
+                off.set('x', str(round(midx - w * sy / 2)))
+                off.set('y', str(round(midy - h * sx / 2)))
+                ext.set('cx', str(round(w * sy)))
+                ext.set('cy', str(round(h * sx)))
+                continue
             if off is not None:
                 off.set('x', str(round(ox + (int(off.get('x')) - cox) * sx)))
                 off.set('y', str(round(oy + (int(off.get('y')) - coy) * sy)))

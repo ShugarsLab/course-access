@@ -18,9 +18,10 @@ Without --slide, every slide with no title placeholder is a candidate; hidden sl
 posted PowerPoint carries them, and they are marked. On each, the heading is a guess: the top-level
 text shape with the largest font, the topmost on a tie, which can be a caption or a slide's first
 sentence. So list the guesses first (--dry-run) and check each; --ids picks the shape instead, by
-the shape id `alt_audit.py` and the other tools print. It writes a new file (-o, or
-<deck>_titled.pptx), never over an existing one, and nothing when it makes no title. Then run
-`title_first.py`: the new title keeps its place in the reading order.
+the shape id `alt_audit.py` and the other tools print. A slide whose likeliest heading is marked
+decorative is skipped and listed, since a decorative title is no heading. It writes a new file
+(-o, or <deck>_titled.pptx), never over an existing one, and nothing when it makes no title. Then
+run `title_first.py`: the new title keeps its place in the reading order.
 
 Inheritance as used here (see chains() below): a text box takes paragraph and run defaults from the
 presentation's defaultTextStyle; a title placeholder from its layout's title placeholder, the
@@ -306,32 +307,39 @@ def main():
     ap.add_argument('--dry-run', action='store_true',
                     help='list the shape each slide would use; write nothing')
     a = ap.parse_args()
-    if a.ids and not a.slide: sys.exit('--ids needs --slide')
+    if a.ids and a.slide is None: sys.exit('--ids needs --slide')
     out = a.out or os.path.splitext(a.deck)[0] + '_titled.pptx'
     if not a.dry_run and os.path.exists(out): sys.exit(f'{out} exists; refusing to overwrite')
     prs = Presentation(a.deck)
-    if a.slide: ooxml.get_slide(prs, a.slide)          # stops if there is no such slide
+    if a.slide is not None: ooxml.get_slide(prs, a.slide)     # stops if there is no such slide
     done = 0
     for n, slide in enumerate(prs.slides, 1):
-        if a.slide and n != a.slide: continue
+        if a.slide is not None and n != a.slide: continue
         label = f'slide {n}' + (' (hidden)' if ooxml.is_hidden(slide) else '')
         if has_title(slide):
-            if a.slide: print(f'{label}: already has a title; nothing to do')
+            if a.slide is not None: print(f'{label}: already has a title; nothing to do')
             continue
         if a.ids:
             sp = next((s for s in slide._element.iter(P + 'sp')
                        if s.find(P + 'nvSpPr/' + P + 'cNvPr').get('id') == a.ids.strip()), None)
-            if sp is None or not eligible(sp):
+            if sp is None or not eligible(sp) or ooxml.is_decorative(sp):
                 why = ('no shape with that id' if sp is None else
                        'it is a placeholder already' if sp.find('.//' + P + 'ph') is not None else
                        'it is inside a group' if sp.getparent().tag != P + 'spTree' else
-                       'it has no text')
+                       'it has no text' if not eligible(sp) else
+                       'it is marked decorative; make it readable first (decorate.py unmark)')
                 sys.exit(f'{label}: shape {a.ids} can\'t become the title: {why}; nothing written')
             text = ''.join(t.text or '' for t in sp.iter(A + 't'))
         else:
             sp, text = heading(slide)
         if sp is None:
             print(f'{label}: no text shape to use; skipped'); continue
+        if ooxml.is_decorative(sp):
+            cnv = sp.find(P + 'nvSpPr/' + P + 'cNvPr')
+            print(f'{label}: its likeliest heading (id {cnv.get("id")}) is marked decorative; '
+                  'skipped. If it is the title, make it readable first (decorate.py unmark); if '
+                  'not, name the heading with --ids')
+            continue
         if a.dry_run:
             cnv = sp.find(P + 'nvSpPr/' + P + 'cNvPr')
             print(f'{label}: would use {cnv.get("name")!r} (id {cnv.get("id")}): '

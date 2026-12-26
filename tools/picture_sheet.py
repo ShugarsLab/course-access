@@ -35,7 +35,8 @@ description, a repeat of an earlier picture, or carries a decorative flag PowerP
 A rotated or flipped picture, or one in a rotated or flipped group, gets no crop, since the boxes
 are placed by offset and scale only; its own image and the whole slide still show. The crops show
 each slide's final state, with every build step showing. Images are read straight from the deck,
-so formats python-pptx won't open (TIFF from a Keynote export) still show; EMF and WMF don't.
+so formats python-pptx won't open (TIFF from a Keynote export) still show; EMF, WMF and some TIFFs
+don't, and the sheet says which.
 
 Shape ids are the ones `alt_audit.py` and the other tools print, and the ones `decorate.py` takes;
 pictures inside groups count. It reports; it doesn't change the deck. The output folder must not
@@ -231,6 +232,19 @@ def save_image(blob, path):
     return True
 
 
+def cant_show(blob):
+    '''Why an image can't be shown on its own, from the first bytes of its file.'''
+    if blob[:4] in (b'II*\x00', b'MM\x00*'):
+        kind = 'a TIFF that Pillow can\'t open (16-bit color from Keynote is one kind)'
+    elif blob[40:44] == b' EMF':
+        kind = 'an EMF drawing'
+    elif blob[:4] in (b'\xd7\xcd\xc6\x9a', b'\x01\x00\x09\x00'):
+        kind = 'a WMF drawing'
+    else:
+        kind = 'a kind of file that Pillow can\'t open'
+    return f'the image on its own can\'t be shown: it is {kind}. Look at it on its slide'
+
+
 def build(deck, out, given=None):
     '''Write the sheet for deck into out. Returns (meta, rows): the facts at the top of the page,
     and one row per picture placement.'''
@@ -277,7 +291,7 @@ def build(deck, out, given=None):
                 if digest in written:
                     row['image'] = path
                 else:
-                    row['notes'].append('an image format this script can\'t show (EMF or WMF?)')
+                    row['notes'].append(cant_show(blob))
                 first = first_use.setdefault(digest, (n, shape.shape_id))
                 if first != (n, shape.shape_id):
                     row['repeat_of'] = {'slide': first[0], 'shape_id': first[1]}

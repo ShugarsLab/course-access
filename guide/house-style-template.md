@@ -176,6 +176,14 @@ These entries describe the course rather than record a choice, so each has **My 
 
 These entries apply only if a student uses a screen reader (see *Students who use a screen reader*); otherwise write *not applicable*.
 
+### How close to the slides
+- **Question:** does the companion follow the slides line by line, or read as a document on its own?
+- **Options:** close to the slides (repeated text, tables, and figures written on every slide that shows them, in the slides' wording and signs); balanced (things said once, in the slides' order and words, with a line pointing back to anything repeated); reads on its own (balanced, with one heading for slides that share a title, and connecting sentences the instructor approves).
+- **Where it matters:** every student already has the PDF, which follows the slides closely. A close companion lets a listener follow along line by line; one that says things once is shorter, and easier to listen to straight through. In a close one, signs are typed as on the slide, and a screen reader may skip some of them; negative numbers keep their word. Compare the finished document with the slides for anything missing.
+- **Default:** balanced. This entry sets several of those below it (slide headings, labels and values, short math and signs); a choice written in one of them wins.
+- **My choice:** ______
+- **Evidence:** ______
+
 ### Code in the companion document
 - **Question:** how is a listener told where code begins and ends?
 - **Options:** spoken markers (Begin code block. / End code block., or with the language named: Begin R code block.); a heading.

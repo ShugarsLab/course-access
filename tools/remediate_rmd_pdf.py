@@ -20,8 +20,10 @@ config.json (the texts approved by the instructor before they are written):
   headings      {"2": [...], "3": [...], "4": [...]}  heading text by tag level
   keep_lists    substrings identifying real lists to leave as lists (optional)
   keep_tables   substrings identifying real tables (e.g. modelsummary) to keep as tables; their
-                first row becomes column headers and first column row headers (optional)
+                first row becomes column headers and first column row headers (optional). A table
+                that starts with ##, as R's printed output does, is never kept
   merge_fragments  [[fragment, target], ...]  the start of a sentence Autotag split off (optional)
+  skip_text     [...]  text no tag holds that is right to skip, such as a running head (optional)
 
 --dry-run prints what would change without writing. Afterwards, compare the printed counts of tags
 before and after; qpdf --check, a separate program, is optional.
@@ -43,6 +45,8 @@ PATH_OPS = {'re', 'm', 'l', 'c', 'v', 'y'}
 TEXT_OPS = {'Tj', 'TJ', "'", '"'}
 # A figure with at least this many path operators (or an embedded image) is a chart.
 CHART_MIN_PATHS = 30
+# How far from the top or bottom edge a page number may sit, as a share of the page's height.
+MARGIN = 0.08
 # Tags Autotag gives code and console output, which become plain text (neutralize()).
 CONV = {'/Aside', '/L', '/LI', '/LBody', '/Lbl', '/Footnote', '/Table', '/TR', '/TH', '/TD',
         '/THead', '/TBody', '/TFoot', '/Caption'}
@@ -68,6 +72,7 @@ class Fixer:
     The pass scripts (rmd_pdf_postfix.py, rmd_pdf_inline_math.py) use its helpers too.'''
 
     def __init__(self, path):
+        self.path, self._pos = path, None
         self.pdf = pikepdf.open(path)
         self.root = self.pdf.Root.StructTreeRoot
         self.pidx = {p.objgen: i for i, p in enumerate(self.pdf.pages)}
@@ -474,7 +479,8 @@ class Fixer:
           - headings checked against the config, retagged or split where possible, the rest
             reported (check_headings());
           - sentence fragments put back (merge_fragment()); page numbers and other content no tag
-            owns made artifacts (artifact_orphans()); empty tags removed (drop_empty()).
+            owns made artifacts, stopping at any that isn't furniture (artifact_orphans()); empty
+            tags removed (drop_empty()).
         '''
         # Sort the figures, and check there is an approved text for each.
         figs = self.classify_figures()
@@ -507,7 +513,8 @@ class Fixer:
             if s == '/Aside' or console_note or (s in ('/Table', '/L') and str(parent.S) in ('/Document', '/Div', '/Sect')):
                 if s == '/L' and any(norm(k) in norm(self.text(e)) for k in keep):
                     continue
-                if s == '/Table' and any(norm(k) in norm(self.text(e)) for k in keep_t):
+                if s == '/Table' and not self.text(e).lstrip().startswith('##') \
+                        and any(norm(k) in norm(self.text(e)) for k in keep_t):   # ##: R's output
                     kept_tables.append(e)
                     continue
                 n[s] += 1
@@ -518,7 +525,7 @@ class Fixer:
         self.check_headings(cfg['headings'])
         for frag, target in cfg.get('merge_fragments', []):
             self.merge_fragment(frag, target)
-        self.artifact_orphans()
+        self.artifact_orphans(cfg.get('skip_text', []))
         self.drop_empty()
 
     def text(self, e):
@@ -596,10 +603,30 @@ class Fixer:
         self.set_kids(fp, [k for k in self.kids(fp) if not (self.is_elem(k) and k.objgen == fe.objgen)])
         self.log.append(f'  merged fragment {frag!r} into the start of {target!r}...')
 
-    def artifact_orphans(self):
-        '''Marked content that no tag owns (page numbers, here) becomes an artifact, so it is
-        neither read nor flagged; a bare number is marked as pagination.'''
-        n = 0
+    def is_page_number(self, pidx, mcid):
+        '''Whether a piece of marked content is a page number: digits alone on their line, in the
+        page's top or bottom margin, with nothing beyond them. A number anywhere else is content (a
+        count in R's output, an answer), whatever the page.'''
+        if self._pos is None: self._pos = self.char_positions(self.path)
+        mine = [c for c in self._pos.get((pidx, mcid), []) if c[3].strip()]
+        if not mine or not ''.join(c[3] for c in mine).isdigit(): return False
+        box = self.pdf.pages[pidx].mediabox
+        height = float(box[3]) - float(box[1])
+        middle = lambda c: (c[0] + c[1]) / 2
+        at = middle(mine[0])
+        others = [middle(c) for (pg, m), cs in self._pos.items() if pg == pidx and m != mcid
+                  for c in cs if c[3].strip()]
+        if at > height * (1 - MARGIN): return not any(y > at - 6 for y in others)
+        if at < height * MARGIN: return not any(y < at + 6 for y in others)
+        return False
+
+    def artifact_orphans(self, skip=()):
+        '''Marked content that no tag owns becomes an artifact, so it is neither read nor flagged,
+        if it is page furniture: blank, a page number (is_page_number()), or text listed in skip
+        (the config's skip_text). Anything else is content a listener would lose without a word, so
+        this stops, naming each piece by page and MCID; nothing is written.'''
+        n = 0; lost = []
+        skip = {norm(t) for t in skip}
         for i, page in enumerate(self.pdf.pages):
             arr = self.pt_array(page)
             ops = self.ops(i); changed = False
@@ -608,12 +635,30 @@ class Fixer:
                     m = int(operands[1].MCID)
                     if m >= len(arr) or not isinstance(arr[m], Dictionary):
                         txt = self.text_of_mcid(i, m).strip()
-                        props = Dictionary(Type=Name.Pagination) if txt.isdigit() else Dictionary()
+                        number = txt.isdigit() and self.is_page_number(i, m)
+                        if txt and not number and norm(txt) not in skip:
+                            lost.append(f'page {i + 1}, MCID {m}: {txt[:60]!r}'); continue
+                        paths, images = self.drawn(ops, m)
+                        if not txt and (images or paths >= CHART_MIN_PATHS):
+                            lost.append(f'page {i + 1}, MCID {m}: a picture or drawing'); continue
+                        props = Dictionary(Type=Name.Pagination) if number else Dictionary()
                         ops[j] = pikepdf.ContentStreamInstruction([Name.Artifact, props], pikepdf.Operator('BDC'))
                         changed = True; n += 1
             if changed:
                 page.Contents = self.pdf.make_stream(pikepdf.unparse_content_stream(ops))
+        if lost:
+            raise SystemExit('content that no tag holds, so a screen reader would skip it:\n  '
+                             + '\n  '.join(lost) + '\nTag it in Acrobat, or list text that is '
+                             'right to skip (a running head) under "skip_text" in the config; '
+                             'nothing written')
         self.log.append(f'Untagged marked content made artifacts: {n}')
+
+    def drawn(self, ops, mcid):
+        '''(path operators, images) that one piece of marked content draws.'''
+        span = self.mc_span(ops, mcid)
+        inside = [str(o[1]) for o in ops[span[0] + 1:span[1]]] if span else []
+        images = ('Do', 'BI', 'INLINE IMAGE')
+        return sum(o in PATH_OPS for o in inside), sum(o in images for o in inside)
 
 
     # ---------- reading order inside code blocks ----------
@@ -629,6 +674,26 @@ class Fixer:
                     if c.get('mcid') is not None:
                         pos.setdefault((i, c['mcid']), []).append((c['top'], c['bottom'], c['x0'], c['text']))
         return pos
+
+    def skipped_text(self, path, skip=()):
+        '''[(page from 1, text)], a line at a time, for text marked as decoration (an artifact) in
+        the body of a page, away from its top and bottom margins. Autotag sometimes marks a line of
+        code or output that way, and a screen reader then skips it. Text listed in skip (the
+        config's skip_text) is left out, and so are the pieces large brackets are drawn from.'''
+        import pdfplumber
+        skip = {norm(t) for t in skip}; out = []
+        with pdfplumber.open(path) as pl:
+            for i, pg in enumerate(pl.pages, 1):
+                lines = collections.defaultdict(list)
+                for c in pg.chars:
+                    if c.get('tag') == 'Artifact' and c['text'].strip() \
+                            and MARGIN < c['top'] / pg.height < 1 - MARGIN:
+                        lines[round(c['top'])].append((c['x0'], c['text']))
+                for _, line in sorted(lines.items()):
+                    text = ''.join(t for _, t in sorted(line))
+                    if norm(text) in skip and norm(text): continue
+                    if any(not '\ue000' <= ch <= '\uf8ff' for ch in text): out.append((i, text))
+        return out
 
     def leaf_refs(self, e, pg=None):
         '''[(page, MCID)] under e in reading order, skipping figures and formulas (their content

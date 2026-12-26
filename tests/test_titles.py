@@ -1,6 +1,7 @@
 '''Tests for make_title.py and title_first.py: a heading typed in a text box made the slide's title
 with its look kept, and the title put first in reading order, with the strip of a picture hidden
-behind the title bar cropped off, or the slide left as it is when something else would cover it.
+behind the title bar cropped off, or the slide left as it is when something else would cover it. A
+decorative heading is never made the title, and slide 0 is refused.
 
 Run from the repository's top folder: python3 -m unittest discover tests
 They need only the packages in tools/requirements.txt. Set COMPANION_TOOLS to test another copy
@@ -13,7 +14,7 @@ from pptx.util import Inches, Pt
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
 sys.path.insert(0, HERE)
-from decks import A, png
+from decks import A, mark_decorative, png
 
 P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
 
@@ -100,6 +101,33 @@ class MakeTitleTest(Titles):
         title = Presentation(self.path('para_titled.pptx')).slides[0].shapes.title
         self.assertEqual(title.text_frame.text, 'Heading')
         self.assertIsNone(title._element.find('.//{%s}r/{%s}rPr' % (A, A)).get('sz'))
+
+    def test_slide_zero_is_refused(self):
+        '''Slides count from 1. Zero once meant every slide.'''
+        for script in ('make_title.py', 'title_first.py'):
+            for args in ((), ('--dry-run',)):
+                with self.subTest(script, args=args):
+                    r = run(script, self.deck(), '--slide', '0', '-o', self.path('zero.pptx'),
+                            *args)
+                    self.assertNotEqual(r.returncode, 0)
+                    self.assertIn('no slide 0: slides are numbered 1 to 1', r.stderr)
+                    self.assertFalse(os.path.exists(self.path('zero.pptx')))
+
+    def test_a_decorative_heading_is_not_made_the_title(self):
+        '''Nor is the next largest text taken in its place, which may be a caption.'''
+        prs = Presentation(self.deck())
+        mark_decorative(prs.slides[0].shapes[0])
+        prs.save(self.path('typed.pptx'))
+        r = run('make_title.py', self.path('typed.pptx'))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('slide 1: its likeliest heading (id 2) is marked decorative; skipped',
+                      r.stdout)
+        self.assertFalse(os.path.exists(self.path('typed_titled.pptx')))
+        r = run('make_title.py', self.path('typed.pptx'), '--slide', '1', '--ids', '2')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('it is marked decorative', r.stderr)
+        r = run('make_title.py', self.path('typed.pptx'), '--slide', '1', '--ids', '3')
+        self.assertEqual(r.returncode, 0, r.stderr)               # another shape, named, is fine
 
     def test_refuses_an_existing_file(self):
         deck = self.deck()

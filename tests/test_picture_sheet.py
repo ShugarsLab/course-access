@@ -225,5 +225,16 @@ class TurnedTest(unittest.TestCase):
             shutil.rmtree(folder)
 
 
+
+class CantShow(unittest.TestCase):
+    def test_the_reason_names_the_kind_of_file(self):
+        cases = {b'II*\x00': 'a TIFF', b'MM\x00*': 'a TIFF', b'\xd7\xcd\xc6\x9a': 'a WMF drawing',
+                 b'\x01\x00\x00\x00' + b'\x00' * 36 + b' EMF': 'an EMF drawing',
+                 b'%PDF-1.4': 'a kind of file'}
+        for start, kind in cases.items():
+            with self.subTest(kind):
+                self.assertIn(f'it is {kind}', picture_sheet.cant_show(start + b'\x00' * 60))
+
+
 if __name__ == '__main__':
     unittest.main()

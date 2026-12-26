@@ -7,18 +7,21 @@ order: PowerPoint's Reading Order Pane shows it and lets it be changed. Nothing 
 what the order used to be, so a pass made by hand in the pane leaves no trace unless it is written
 down first. It never changes the deck.
 
-This script has three main functions:
+This script has four main functions:
     check      list the slides that break the title-first or left-to-right rules, or read text
                before what sits above it (stage 4)
     snapshot   write every slide's reading order to a CSV (never over an existing one, unless --force)
     diff       say what moved, was added or was removed between a snapshot and the deck now
                (or between two snapshots)
+    covered    list text that a picture or a filled shape covers now but didn't in an earlier copy
+               of the deck: moving an object later in the reading order also draws it on top
 
 Usage:
     python3 order.py check lecture.pptx
     python3 order.py snapshot lecture.pptx [-o before.csv]
     python3 order.py diff before.csv lecture.pptx
     python3 order.py diff before.csv after.csv
+    python3 order.py covered before.pptx after.pptx
 
 Decorative objects are skipped by a screen reader, so `check` leaves them out. The other rules in
 stage 4 (a header before its body, the order the lecture tells it) need a person.
@@ -28,7 +31,7 @@ import argparse, csv, os, sys
 from pptx import Presentation
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ooxml
+import contrast, ooxml
 
 # XML namespaces, written in full before a tag (P + 'cNvPr'). PresentationML (P): the slide's shape
 # tree, shape names and ids (cNvPr), placeholders (ph), the deck's slide ids (sldId). DrawingML (A):
@@ -42,6 +45,10 @@ PANEL_TOLERANCE = 0.05
 
 # Same column: text boxes sharing at least this share of the narrower one's width.
 COLUMN_OVERLAP = 0.6
+
+
+# Text counts as covered when at least this share of its words is under one object.
+COVERED = 0.1
 
 
 # The shared answers (ooxml.py): an element's tag without its namespace; its cNvPr (id, name,
@@ -219,11 +226,90 @@ def diff(before, after):
     return report
 
 
+def _drawn_box(el, slide):
+    '''(x, y, width, height) of an object as drawn: one turned on its side (closer to a quarter turn
+    than to upright) has its width and height exchanged about its middle.'''
+    b = contrast.box(el, slide)
+    xf = el.find(P + 'spPr/' + A + 'xfrm')
+    if b is None or xf is None or not 45 < int(xf.get('rot', '0')) / 60000 % 180 < 135: return b
+    x, y, w, h = b
+    return x + (w - h) / 2, y + (h - w) / 2, h, w
+
+
+def _words_box(el, slide):
+    '''About where an object's words are drawn, as (x, y, width, height): narrowed across to its
+    longest line (contrast.text_box()), and down to its lines, when it says where in the box they
+    sit. A table counts its whole box.'''
+    b = contrast.box(el, slide)
+    body = el.find(P + 'txBody')
+    if b is None or body is None: return b
+    inherited = contrast.styles_for(el, slide) if el.tag == P + 'sp' else []
+    x, y, w, h = contrast.text_box(b, body, el, inherited)
+    tall = 0
+    for para in body.iter(A + 'p'):
+        runs = [(contrast.size_bold(r, para, inherited, body)[0],
+                 ''.join(t.text or '' for t in r.iter() if _local(t) == 't'))
+                for r in para.iter() if _local(r) == 'r']
+        size = max([z for z, _ in runs], default=18)
+        across = sum(12700 * z * contrast.text_width(t) for z, t in runs)
+        breaks = sum(1 for _ in para.iter(A + 'br'))
+        tall += 1.2 * 12700 * size * (max(1, -(-across // max(b[2], 1))) + breaks)
+    props = body.find(A + 'bodyPr')
+    anchor = props.get('anchor') if props is not None else None
+    if anchor is None and ooxml.is_placeholder(el) or tall >= h: return x, y, w, h
+    top = {'ctr': y + (h - tall) / 2, 'b': y + h - tall}.get(anchor, y)
+    return x, top, w, tall
+
+
+def _covers(slide):
+    '''{(id of the object with the text, id of the object over it): (share of the words covered, the
+    text, what covers it)} for one slide, pieces of groups included.'''
+    scheme = contrast.theme_colors(slide)
+    items = contrast.drawn(slide.shapes._spTree, scheme, slide.part)
+    out = {}
+    for i, (el, _, _) in enumerate(items):
+        words = ' '.join(''.join(t.text or '' for t in el.iter() if _local(t) == 't').split())
+        c = _cnvpr(el)
+        area = _words_box(el, slide) if words and c is not None else None
+        if not area: continue
+        for over, group_fill, part in items[i + 1:]:
+            what = _kind(over)
+            fill = contrast.shape_fill(over, scheme, group_fill, part, slide)[0]
+            if what != 'picture' and fill in (None, 'none'): continue
+            ub, oc = _drawn_box(over, slide), _cnvpr(over)
+            if ub is None or oc is None: continue
+            share = contrast.covered(area, ub)
+            if share >= COVERED:
+                out[c.get('id'), oc.get('id')] = share, words, f'{what} {oc.get("id")}'
+    return out
+
+
+def covered(before, after):
+    '''
+    Primary function for covered: text that a picture or a filled shape is drawn over in the deck
+    after, and wasn't in the deck before, as [(slide in after, text, what covers it, share)]. A
+    callout placed over text on purpose is in both decks, so it isn't listed. Slides are matched by
+    their ids and objects by theirs; a slide only in after is left out. The words' place is an
+    estimate, so each line is a place to look at in a render, not a verdict: a picture with a clear
+    background may hide nothing. Reports only; does not change either deck.
+    '''
+    old = {s.slide_id: s for s in Presentation(before).slides}
+    found = []
+    for n, slide in enumerate(Presentation(after).slides, 1):
+        if slide.slide_id not in old: continue
+        was = _covers(old[slide.slide_id])
+        for key, (share, words, what) in _covers(slide).items():
+            if key not in was: found.append((n, words, what, share))
+    return found
+
+
 def main():
     ap = argparse.ArgumentParser(description='Check reading order, or record it and see what changed.')
-    ap.add_argument('mode', choices=['check', 'snapshot', 'diff'])
-    ap.add_argument('first', help='the deck (check, snapshot), or the earlier CSV or deck (diff)')
-    ap.add_argument('second', nargs='?', help='diff: the later CSV or deck')
+    ap.add_argument('mode', choices=['check', 'snapshot', 'diff', 'covered'])
+    ap.add_argument('first', help='the deck (check, snapshot), or the earlier CSV or deck (diff, '
+                                       'covered: decks only)')
+    ap.add_argument('second', nargs='?',
+                    help='diff: the later CSV or deck; covered: the later deck')
     ap.add_argument('-o', '--out', help='snapshot: the CSV to write (default <deck>_order.csv)')
     ap.add_argument('--force', action='store_true', help='snapshot: replace an existing CSV')
     a = ap.parse_args()
@@ -242,7 +328,16 @@ def main():
         print(f'{snapshot(a.first, out)} objects -> {out}')
         return
     if not a.second:
-        ap.error('diff needs two files: the earlier CSV (or deck) and the later one')
+        ap.error(f'{a.mode} needs two files: the earlier CSV (or deck) and the later one'
+                 if a.mode == 'diff'
+                 else 'covered needs two decks: the untouched copy and the later one')
+    if a.mode == 'covered':
+        found = covered(a.first, a.second)
+        for n, words, what, share in found:
+            print(f'slide {n:>3}  {what} now covers about {share:.0%} of {words[:40]!r}')
+        print(f'{len({n for n, *_ in found})} slide(s) to look at' if found
+              else 'no text newly covered')
+        return
     report = diff(_load(a.first), _load(a.second))
     for label, lines in report:
         print(f'--- {label}')

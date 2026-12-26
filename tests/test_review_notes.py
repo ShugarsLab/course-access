@@ -5,7 +5,8 @@ the assistant may be addressed by, blocks in the earlier format, write's refusal
 with no default, or whose OK is said only in its text, an unfinished reply, lines typed below the
 reply area, and clear's refusal while replies wait and its keeping the instructor's own notes; what
 OK approves when an item gives a proposal; and, with the copy sent, edits typed inside items,
-missing blocks, moved and deleted slides, a save with no edits, and a second hand-back.
+missing blocks, moved and deleted slides, a save with no edits, and a second hand-back; and the
+refusal to remove a block while the *** line above the instructor's notes is gone or changed.
 
 Run from the repository's top folder: python3 -m unittest discover tests
 They need only the packages in tools/requirements.txt. Set COMPANION_TOOLS to test another copy
@@ -142,6 +143,12 @@ class AmongItemsTest(unittest.TestCase):
         replies, d, _ = self.parse('2. ALTTEXT: [a] A bar chart ...', 'SKIP')
         self.assertEqual((replies, d[2]), (['SKIP 2'], 'undo'))
 
+    def test_the_number_first_under_another_item(self):
+        for line, wanted in (('1. OK', 'OK 1'), ('1. OK, 2. SKIP', 'OK 1, SKIP 2')):
+            replies, d, _ = self.parse('2. ALTTEXT: [a] A bar chart ...', line)
+            self.assertEqual(replies, [wanted])
+            self.assertEqual(d[1], 'approved: replace the screenshot with its text')
+
     def test_a_line_naming_another_item_stays_as_typed(self):
         replies, _, _ = self.parse('2. ALTTEXT: [a] A bar chart ...', 'SKIP 1')
         self.assertEqual(replies, ['SKIP 1'])
@@ -198,6 +205,25 @@ class BareRepliesTest(unittest.TestCase):
         self.assertEqual(d[2], 'undo')
         d, _, _ = decisions(['SKIP 1, 2'])
         self.assertEqual(d, {1: 'declined', 2: 'undo'})
+
+    def test_the_number_first(self):
+        '''"1. OK", as the notes number their items.'''
+        yes = 'approved: replace the screenshot with its text'
+        for reply in ('1. OK', '1: OK', '1 OK', '1) ok', '#1 OK.'):
+            with self.subTest(reply):
+                self.assertEqual(decisions([reply]), ({1: yes, 2: 'kept'}, [], []))
+        self.assertEqual(decisions(['1. OK, 2. SKIP'])[0], {1: yes, 2: 'undo'})
+        for reply in ('1. OK,', '1, 2 OK', '1. OK and', '1. OK but keep the caption'):
+            with self.subTest(reply):
+                self.assertTrue(decisions([reply])[0][1].startswith(('held', 'reply to read')))
+
+    def test_the_number_first_beside_words(self):
+        '''The yes to item 1 isn't lost when item 2 has words: both are passed on to read.'''
+        for reply in ('1. OK, 2. keep as is', '1 OK; 2: no thanks', '2. keep as is, 1. OK'):
+            with self.subTest(reply):
+                d, _, _ = decisions([reply])
+                self.assertFalse(d[1].startswith('no reply'), d)
+                self.assertFalse(d[2] == 'kept', d)
 
     def test_ok_with_no_number_is_every_item(self):
         d, _, _ = decisions(['OK'])
@@ -434,7 +460,7 @@ class DeckTest(unittest.TestCase):
         self.assertEqual([s.name for s in Presentation(out).slides[1].shapes], ['Q2'])
 
 
-CORRECTION = {'tag': 'TYPO', 'text': 'the bullet says 50; the table says 51. Change 50 to 51?',
+CORRECTION = {'tag': 'CONTENT', 'text': 'the bullet says 50; the table says 51. Change 50 to 51?',
               'proposed': 'change 50 to 51', 'default': 'keep 50'}
 
 
@@ -460,6 +486,85 @@ class ProposalTest(unittest.TestCase):
     def test_without_a_proposal_ok_approves_the_default(self):
         self.assertEqual(decisions(['OK 1'])[0][1],
                          'approved: replace the screenshot with its text')
+
+
+class BoundaryTest(unittest.TestCase):
+    '''The *** line that keeps the instructor's notes out of the block: while it is gone or
+    changed, clear and write refuse, --handled or not, since their notes would go with the block.'''
+    MINE = 'Remind them about the lab.'
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        prs = Presentation()
+        for k in range(2):
+            s = prs.slides.add_slide(prs.slide_layouts[6])
+            if k: s.notes_slide.notes_text_frame.text = self.MINE
+        prs.save(self.path('deck.pptx'))
+        with open(self.path('items.json'), 'w') as fh:
+            json.dump(dict(CFG, slides={'1': SPEC, '2': SPEC}), fh)
+        with contextlib.redirect_stdout(io.StringIO()):
+            review_notes.write(self.path('deck.pptx'), self.path('items.json'),
+                               self.path('sent.pptx'))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def path(self, name):
+        return os.path.join(self.tmp.name, name)
+
+    def back(self, new, slide=1, old='***'):
+        '''The copy that comes back, with old replaced in one slide's notes.'''
+        prs = Presentation(self.path('sent.pptx'))
+        tf = prs.slides[slide].notes_slide.notes_text_frame
+        self.assertIn(old, tf.text)
+        tf.text = tf.text.replace(old, new, 1)
+        prs.save(self.path('back.pptx'))
+        return self.path('back.pptx')
+
+    def refused(self, back, sent):
+        for fn, args in ((review_notes.clear, (back, self.path('out.pptx'), True, sent)),
+                         (review_notes.write, (back, self.path('items.json'),
+                                               self.path('out.pptx'), True, sent))):
+            with self.subTest(fn.__name__, sent=bool(sent)):
+                with self.assertRaises(SystemExit) as stop: fn(*args)
+                self.assertIn('slide(s) 2: the *** line above', str(stop.exception))
+                self.assertFalse(os.path.exists(self.path('out.pptx')))
+
+    def test_a_changed_line(self):
+        for line in ('**', '****', '* * *', '***  see below'):
+            with self.subTest(line):
+                back = self.back(line)
+                self.refused(back, None)
+                self.refused(back, self.path('sent.pptx'))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out): review_notes.read(back)
+        self.assertIn('to ask about: the *** line above', out.getvalue())
+
+    def test_a_line_deleted_whole_is_noticed_with_the_copy_sent(self):
+        self.refused(self.back('\n'), self.path('sent.pptx'))
+
+    def test_without_the_copy_sent_clear_says_to_check(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            review_notes.clear(self.back('\n'), self.path('out.pptx'), True)
+        self.assertIn('check that the instructor\'s own notes are still there', out.getvalue())
+
+    def test_nothing_is_refused_when_the_line_is_there_or_was_never_needed(self):
+        '''An edit in the notes; and a reply with asterisks on a slide with no notes of its own.'''
+        for k, (slide, old, new) in enumerate((
+                (1, self.MINE, self.MINE + ' And the quiz.'),
+                (0, review_notes.REPLY_LINE, review_notes.REPLY_LINE + '\n** please fix **'))):
+            back = self.back(new, slide, old)
+            with self.subTest(slide), contextlib.redirect_stdout(io.StringIO()):
+                review_notes.clear(back, self.path(f'fine{k}.pptx'), True, self.path('sent.pptx'))
+                prs = Presentation(self.path(f'fine{k}.pptx'))
+                self.assertIn(self.MINE, review_notes.notes_text(prs.slides[1]))
+
+    def test_both_the_line_and_the_notes_deleted(self):
+        '''Nothing is left to lose, so nothing is refused.'''
+        back = self.back('', old='***\n' + self.MINE)
+        with contextlib.redirect_stdout(io.StringIO()):
+            review_notes.clear(back, self.path('out.pptx'), False, self.path('sent.pptx'))
 
 
 class SentCopyTest(unittest.TestCase):
@@ -588,7 +693,7 @@ class SentCopyTest(unittest.TestCase):
         self.edit(2, review_notes.REPLY_LINE, review_notes.REPLY_LINE + '\n1: use 51 everywhere')
         items = self.path('items2.json')
         with open(items, 'w') as fh:
-            done = [{'tag': 'TYPO', 'text': '50 changed to 51.'}]
+            done = [{'tag': 'CONTENT', 'text': '50 changed to 51.'}]
             json.dump(dict(CFG, slides={'2': {'done': done}}), fh)
         with self.assertRaises(SystemExit) as stop:
             review_notes.write(self.back, items, self.path('second.pptx'), False, self.sent)

@@ -24,7 +24,7 @@ from .common import SHAPE, q, stats_inc, unwrap
 from .passes import add_code_markers, equation_pass, keep_spaces, letter_case_pass, list_pass
 from .passes import number_pass, paren_pass, signs_pass, symbol_key_pass, tidy_spacing
 from .output_tables import output_tables
-from .document import Notes, figure_content, flush_number, flush_symbol
+from .document import Notes, classify_alt, figure_content, flush_number, flush_symbol
 from .text import flush_label, key_text, para_key
 from .headings import agenda_items, agenda_plan, close_titles, front_matter, is_title_slide, join_lines, norm_title, slide_heading, title_slide_lines
 from .tables import carry_notes, drop_filled_tables, drop_step_lines, grid_table, looks_like_grid
@@ -126,13 +126,18 @@ def check_paths(deck, house_style, outputs):
     '''Step 0: raise ConversionError, unless the deck and the house style exist,
         each output's folder exists (_snapshots/ is made) and can be written to,
         no output is open in another program (a lock file beside it),
-        no output is the deck, the house style or another output (same_file)
+        no output is the deck, the house style or another output (same_file),
+        no other output is <deck>.docx, the instructor's edited copy (only -o can name it)
     An existing output file is replaced, except an edited <deck>.docx (see save).'''
     if not os.path.isfile(deck): raise ConversionError(f'the deck was not found: {deck}')
     inputs = {'the deck': deck}
     if house_style is not None:
         if not os.path.isfile(house_style): raise ConversionError(f'the house style was not found: {house_style}')
         inputs['the house style'] = house_style
+    edited = os.path.splitext(deck)[0] + '.docx'
+    doc = outputs.get('the Word document')
+    if os.path.exists(edited) and not (doc and same_file(doc, edited)):
+        inputs['the edited Word document'] = edited
     made = os.path.dirname(os.path.abspath(outputs['the generated copy'])) if 'the generated copy' in outputs else None
     seen = {}
     for what, path in outputs.items():
@@ -229,6 +234,46 @@ def slide_pictures(slide):
     collect(slide.shapes._spTree, False)
     return shown, decorative
 
+def repeats_marked_decorative(slide, before):
+    '''For REPEATS_IN_FULL: the shapes on a slide marked decorative that repeat something heard on
+    the slide before, so that they can be written again. A logo or a footer that is decorative
+    everywhere never counts. before: {what was heard or repeated there: the slide that describes
+    it}. Returns (the shapes; those that are figures with no description left, or only a file name
+    or placeholder -> that slide; the same dict for this slide).'''
+    again, back, now = set(), {}, {}
+    number, title = ctx.notes.number_now, slide.shapes.title
+    def keys(el):
+        if local(el) == 'graphicFrame' and el.find('.//' + q('a', 'tbl')) is not None:
+            return ['TBL|' + repr(table_data(el.find('.//' + q('a', 'tbl'))))]
+        text = [para_key(ap).replace(' |', '|')                              # no space at its end
+                for ap in el.iter(q('a', 'p')) if para_key(ap).strip('|')]
+        if local(el) == 'grpSp' and not descr(el):   # its pieces are looked at one by one, unless
+            key = f'FIG|{figure_content(el)}'        # they were in a described figure, unheard
+            return [key] if key in before and not all(k in before for k in text) else []
+        if local(el) == 'sp' and text: return text
+        content = figure_content(el)
+        return [f'FIG|{content}' if content else f'FIG|{descr(el)}'] if content or descr(el) else []
+    def look(container, hidden):
+        for el in map(unwrap, container):
+            if el is None or title is not None and el is title._element or local(el) not in SHAPES:
+                continue
+            if local(el) == 'sp' and (ph_info(el) or ('', ''))[0] in SKIP_PH: continue
+            deco, mine = hidden or ooxml.is_decorative(el), keys(el)
+            if deco and mine and all(k in before for k in mine):
+                figure, d = mine[0].startswith('FIG|'), descr(el)
+                if figure and (not d or classify_alt(d, '') in ('FILENAME', 'GENERIC')):
+                    back[el] = before[mine[0]]
+                else: again.add(el)
+                now.update({k: before[k] if el in back else number for k in mine})
+                again.update(a for a in el.iterancestors() if local(a) == 'grpSp'
+                             and ooxml.is_decorative(a))
+            elif mine and not deco: now.update({k: number for k in mine})
+            if local(el) == 'grpSp' and not descr(el) and el not in back: look(el, deco)
+    look(slide.shapes._spTree, False)
+    return again, back, now
+
+SHAPES = ('sp', 'pic', 'graphicFrame', 'grpSp', 'cxnSp')
+
 def slide_links(slides):
     '''Step 5: each link or button that goes to another slide, as a line for the review list. The
     companion keeps its text only, and a button's text can read as a stray line.'''
@@ -309,6 +354,7 @@ class SlideWriter:
         self.lists = []                             # (slide number, items) for agendas written in full
         self.on_slide = ({}, {}, set(), set())      # the last slide's text and pictures
         self.run = None                             # the heading the last slide wrote: a build can join it
+        self.heard = {}                             # for repeats_marked_decorative()
 
     def write_slide(self, i, s):
         '''One slide (convert_slide), as a transaction. If converting it fails, the document goes
@@ -361,6 +407,19 @@ class SlideWriter:
         # (an equation, or a symbol's meaning, repeated on a new slide).
         ctx.notes.same_title = norm_title(tt) == ctx.notes.prev_title_norm
         ctx.notes.prev_title_norm = norm_title(tt)
+        if ctx.S.REPEATS_IN_FULL:               # nothing carries over from the slide before
+            ctx.notes.same_title = False
+            ctx.notes.prev_slide = set(); ctx.notes.prev_tables = []
+            ctx.notes.said_again, ctx.notes.point_back, self.heard = \
+                repeats_marked_decorative(s, self.heard)
+            more = len(ctx.notes.said_again) + len(ctx.notes.point_back)
+            if more:
+                stats_inc('repeats marked decorative written again', more)
+                # one wording for every slide, so the list joins them into one line
+                ctx.review.append(f'{where}: what is marked decorative as a repeat of the slide '
+                                  'before is written again; check that it comes where it belongs, '
+                                  'since a repeat\'s place in the reading order may never have '
+                                  'been checked')
         if not ctx.notes.same_title: ctx.notes.run_tables = set()
         agenda, sec_name = self.plan.get(i, (None, None))   # 'first', 'section', 'intro', 'closing'
         if agenda == 'section' and not sec_name:
@@ -406,6 +465,7 @@ class SlideWriter:
         text or equations (a question its answers belong to), so the slide goes on the review list.
         A heading left with nothing under it gets the line that says so, whether the repeats are
         text or pictures.'''
+        if ctx.S.REPEATS_IN_FULL: return        # written again (repeats_marked_decorative)
         shown, decorative, _, pictures = self.on_slide
         prev = {**before[0], **before[1]}
         if (hp is not None and hp._p.getnext().tag == qn('w:sectPr') and ctx.notes.same_title
@@ -483,7 +543,7 @@ class SlideWriter:
             # An agenda whose list was written in full before is one line; otherwise the list.
             its = [t for _, t in agenda_items(s)]
             m = next((k for k, l in reversed(self.lists) if l == its), None)
-            if m is not None and agenda != 'first':
+            if m is not None and agenda != 'first' and not ctx.S.REPEATS_IN_FULL:
                 line = ctx.S.AGENDA_REPEAT_FMT.format(title=clean_title(tt), n=m)
                 if agenda == 'section' and sec_name: line += ctx.S.AGENDA_NEXT_FMT.format(section=clean_title(sec_name))
                 ctx.notes.doc.add_paragraph(line + '.'); stats_inc('repeated agendas as one line')
@@ -519,6 +579,7 @@ class SlideWriter:
     def is_build(self, n, tt, agenda):
         '''Whether this slide is a build of the slide before: the same title, and adds_only().'''
         run = self.run
+        if ctx.S.REPEATS_IN_FULL: return False
         return bool(agenda is None and run is not None and tt and run['last'] == n - 1
                     and norm_title(tt) == norm_title(run['title']) and self.adds_only())
 
