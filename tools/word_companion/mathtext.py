@@ -1,7 +1,7 @@
 '''mathtext.py -- short math in prose:
     whether an inline equation is short enough to say in words (is_short_math, math_words)
-    superscripts and subscripts typed as characters or runs (superscript_words, subscript_said,
-      subscripted_symbol)
+    superscripts and subscripts typed as characters or runs (superscript_words, typed_powers,
+      join_exponents, subscript_said, subscripted_symbol)
     an equation split around a text minus, joined again (merge_split_math)'''
 import copy, re
 import mathspeech
@@ -17,13 +17,19 @@ def is_short_math(om):
     equation. Short means a symbol or two (mu, beta sub 1, alpha = 0.05): up to SHORT_MATH_CHARS
     characters, with no structure such as a fraction, root or sum. With SHORT_MATH 'single
     symbol', only a symbol with no sign or operator counts. Full equations stay live Word
-    equations.'''
+    equations, and so does f(x), which could be f of x or f times x: it is flagged.'''
     lin = math_text(om).replace(' ', '')
     if not lin or len(lin) > ctx.S.SHORT_MATH_CHARS: return False
     if ctx.S.SHORT_MATH == 'single symbol' and (RELATION_RE.search(lin) or any(c in OPERATOR_TEXT for c in lin)):
         return False                                           # alpha = 0.05 stays an equation
-    return not any(local(e) in MATH_STRUCT for e in om.iter()
-                   if isinstance(e.tag, str) and e.tag.startswith('{%s}' % NS['m']))
+    if any(local(e) in MATH_STRUCT for e in om.iter()
+           if isinstance(e.tag, str) and e.tag.startswith('{%s}' % NS['m'])): return False
+    for typed in mathspeech.unclear([om]):
+        ctx.review.append(f'{ctx.notes.where}: "{typed}" stays an equation, since it could mean '
+                          f'"{typed[0]} of ..." or "{typed[0]} times ..."; write the words if it '
+                          'should be read in the sentence')
+        return False
+    return True
 
 def math_words(om, where):
     '''Short math as words, read by mathspeech.py ("beta sub 0"); a symbol in a sentence's own
@@ -80,6 +86,41 @@ def not_a_power(before, after):
     would say something else.'''
     if re.match('[⁺⁻]', after): return True
     return bool(re.search(r'(?:^|[\s(])$', before) and re.match(r'[^\W\d_]', after))
+
+def typed_powers(line, before, said, kept):
+    '''A line with the superscript numbers typed as characters (x², 10⁻¹²) in words, and whether it
+    ends on such words. before: the text before the line. said(typed, words) records each;
+    kept(typed) flags one that isn't a power (not_a_power), which stays as typed.'''
+    worded = False
+    def words_for(m):
+        nonlocal worded
+        ahead, rest = before + line[:m.start()], line[m.end():]
+        if not_a_power(ahead, rest):
+            kept(m.group(0) + re.match('[⁺⁻]?', rest).group(0)); return m.group(0)
+        words = superscript_words(m.group(0).translate(SUP_DIGITS), ahead)
+        sym = (re.findall(r'\S+$', line[:m.start()]) or [''])[0]
+        said(sym + m.group(0), sym + words)
+        if not rest: worded = True
+        return words + (' ' if re.match(r'\w', rest) else '')
+    return SUP_CHARS_RE.sub(words_for, line), worded
+
+def join_exponents(pieces, raised):
+    '''A line's pieces, (text, formatting) pairs, with a superscript number typed in several pieces
+    made one: a minus, 1 and 2 after 10 are −12, never "negative 1 squared". raised(piece) says
+    whether a piece is superscript text.'''
+    out, k = [], 0
+    while k < len(pieces):
+        end = k
+        if raised(pieces[k]) and re.fullmatch(r'\s*[-−–]?\s*\d*', pieces[k][0]):
+            end = k + 1
+            while (end < len(pieces) and raised(pieces[end])
+                   and re.fullmatch(r'\d+\s*', pieces[end][0])): end += 1
+        text = ''.join(t for t, _ in pieces[k:end])
+        if end - k > 1:
+            out.append((re.sub(r'^\s*[-−–]\s*', '−', text), pieces[k][1])); k = end
+        else:
+            out.append(pieces[k]); k += 1
+    return out
 
 SUB_RUN_RE = re.compile(r'\s*\(?([\w,]{1,4})\)?\s*')    # a subscript run: i, j1, (i)
 

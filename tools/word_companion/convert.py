@@ -27,7 +27,8 @@ from .output_tables import output_tables
 from .document import Notes, classify_alt, figure_content, flush_number, flush_symbol
 from .text import flush_label, key_text, para_key
 from .headings import agenda_items, agenda_plan, close_titles, front_matter, is_title_slide, join_lines, norm_title, slide_heading, title_slide_lines
-from .tables import carry_notes, drop_filled_tables, drop_step_lines, grid_table, looks_like_grid
+from .tables import carry_notes, drop_filled_tables, drop_step_lines, grid_table, keep_rows_whole
+from .tables import looks_like_grid
 from .tables import point_to_filled_tables, related, table_axes, table_data, table_notes
 from .labels import collect_figures, place_trailing_narration, touched
 from .walk import drop_named_symbol, walk
@@ -238,9 +239,10 @@ def repeats_marked_decorative(slide, before):
     '''For REPEATS_IN_FULL: the shapes on a slide marked decorative that repeat something heard on
     the slide before, so that they can be written again. A logo or a footer that is decorative
     everywhere never counts. before: {what was heard or repeated there: the slide that describes
-    it}. Returns (the shapes; those that are figures with no description left, or only a file name
-    or placeholder -> that slide; the same dict for this slide).'''
-    again, back, now = set(), {}, {}
+    it}. Returns (the shapes; the decorative groups they are in; those that are figures with no
+    description left, or only a file name or placeholder -> that slide; the same dict for this
+    slide).'''
+    again, opened, back, now = set(), set(), {}, {}
     number, title = ctx.notes.number_now, slide.shapes.title
     def keys(el):
         if local(el) == 'graphicFrame' and el.find('.//' + q('a', 'tbl')) is not None:
@@ -249,28 +251,53 @@ def repeats_marked_decorative(slide, before):
                 for ap in el.iter(q('a', 'p')) if para_key(ap).strip('|')]
         if local(el) == 'grpSp' and not descr(el):   # its pieces are looked at one by one, unless
             key = f'FIG|{figure_content(el)}'        # they were in a described figure, unheard
-            return [key] if key in before and not all(k in before for k in text) else []
+            return [key] if key in before and not (text and all(k in before for k in text)) else []
         if local(el) == 'sp' and text: return text
         content = figure_content(el)
         return [f'FIG|{content}' if content else f'FIG|{descr(el)}'] if content or descr(el) else []
+    def whole(el):
+        '''A key for all of a group's text, so that a group shown again is known as a whole.'''
+        text = [para_key(ap) for ap in el.iter(q('a', 'p')) if para_key(ap).strip('|')]
+        return 'GROUP|' + '\n'.join(text) if local(el) == 'grpSp' and text else None
     def look(container, hidden):
         for el in map(unwrap, container):
             if el is None or title is not None and el is title._element or local(el) not in SHAPES:
                 continue
             if local(el) == 'sp' and (ph_info(el) or ('', ''))[0] in SKIP_PH: continue
-            deco, mine = hidden or ooxml.is_decorative(el), keys(el)
+            deco, mine, group = hidden or ooxml.is_decorative(el), keys(el), whole(el)
+            if group and not deco: now[group] = number
             if deco and mine and all(k in before for k in mine):
                 figure, d = mine[0].startswith('FIG|'), descr(el)
                 if figure and (not d or classify_alt(d, '') in ('FILENAME', 'GENERIC')):
                     back[el] = before[mine[0]]
                 else: again.add(el)
                 now.update({k: before[k] if el in back else number for k in mine})
-                again.update(a for a in el.iterancestors() if local(a) == 'grpSp'
-                             and ooxml.is_decorative(a))
+                groups = [a for a in el.iterancestors() if local(a) == 'grpSp']
+                if any(a in again for a in groups): continue       # all of it is written again
+                outer = max((k for k, a in enumerate(groups) if ooxml.is_decorative(a)), default=-1)
+                opened.update(groups[:outer + 1])
             elif mine and not deco: now.update({k: number for k in mine})
+            elif deco and group in before:
+                pieces = [d for d in el.iterdescendants() if local(d) in SHAPES]
+                if any(k in before for d in pieces for k in keys(d)): again.add(el)
+                else: back[el] = before[group]      # only the figure's description was heard
+                now[group] = before[group] if el in back else number
             if local(el) == 'grpSp' and not descr(el) and el not in back: look(el, deco)
     look(slide.shapes._spTree, False)
-    return again, back, now
+    return again, opened, back, now
+
+def left_in_groups():
+    '''For REPEATS_IN_FULL: the text and described figures left out because their group is marked
+    decorative, where another piece of the group is a repeat that is written again.'''
+    n, left = ctx.notes, []
+    for group in n.opened:
+        for el in map(unwrap, group):
+            if el is None or local(el) not in SHAPES or el in n.said_again or el in n.opened \
+                    or el in n.point_back or ooxml.is_decorative(el): continue
+            text = ''.join(t.text or '' for t in el.iter(q('a', 't')))
+            said = ' '.join(text.split()) or descr(el)
+            if said: left.append(clip(said, 60))
+    return left
 
 SHAPES = ('sp', 'pic', 'graphicFrame', 'grpSp', 'cxnSp')
 
@@ -410,8 +437,13 @@ class SlideWriter:
         if ctx.S.REPEATS_IN_FULL:               # nothing carries over from the slide before
             ctx.notes.same_title = False
             ctx.notes.prev_slide = set(); ctx.notes.prev_tables = []
-            ctx.notes.said_again, ctx.notes.point_back, self.heard = \
+            ctx.notes.said_again, ctx.notes.opened, ctx.notes.point_back, self.heard = \
                 repeats_marked_decorative(s, self.heard)
+            left = left_in_groups()
+            if left:
+                ctx.review.append(f'{where}: left out, since it is in a group marked decorative, '
+                                  'though part of that group is written again: '
+                                  f'"{"; ".join(left)}"')
             more = len(ctx.notes.said_again) + len(ctx.notes.point_back)
             if more:
                 stats_inc('repeats marked decorative written again', more)
@@ -745,6 +777,7 @@ def document_passes(failures):
               ('letter case', lambda: letter_case_pass(doc, code), True),
               ('large numbers', lambda: number_pass(doc, code), ctx.S.NUMBER_RULE != 'off'),
               ('spaces in parentheses', lambda: paren_pass(doc, code), True),
+              ('table rows', lambda: keep_rows_whole(doc), True),
               ('nested lists', lambda: list_pass(doc), ctx.S.REAL_BULLETS),
               ('equations', lambda: equation_pass(doc), True), ('spaces', lambda: keep_spaces(doc), True)]
     for name, run, wanted in passes:

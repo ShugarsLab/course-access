@@ -8,9 +8,9 @@
 |---|---|
 | untouched copy | The file as given; never changed |
 | review copy | Your pass, with notes on every slide; the exact file you hand back is the *copy sent* |
-| copy with the notes | The reviewed copy, kept as the record of the review |
-| finished teaching copy | Notes cleared, builds and animated GIFs kept; the PDF is exported from it, unless there is a copy for the PDF |
-| copy for the PDF | Only if a still picture has to stand in for an animated GIF |
+| instructor's reviewed copy | The review copy as the instructor sent it back, with their replies. They keep it as the record of the review; don't hand it back |
+| finished teaching copy | Notes cleared, builds, animated GIFs and videos kept; the PDF is exported from it, unless there is a copy for the PDF |
+| copy for the PDF | Only if a still picture has to stand in for an animated GIF or video |
 | copy to post | Only if the PowerPoint file itself is posted (`post_copy.py`) |
 
 ## 1. What to read first
@@ -45,6 +45,7 @@ Before the pass, read each of these in full, one file per command. Read slides, 
 - text that fits its box: if the render shows text touching or crossing the edge of its colored box, widen the box or make it an OPEN item, even if it fits in PowerPoint, since the PDF export can replace a font with a wider one;
 - fractions and equations drawn from text boxes and lines, rebuilt as live equations ([E2](../guide/equations.md#e2)), and a table with no headers whose rows are separate sets, offered as a list for the Word version ([F11](../guide/figures.md#f11)), each an OPEN item;
 - animated GIFs, which `alt_audit.py` lists and which stay in the teaching copy: open the GIF itself, since the picture sheet shows one frame, and compare the first frame, which the PDF likely shows, with the rest. If it carries the point, say so in the GIF's ALTTEXT item. If it doesn't, propose a still picture that does, in one OPEN item with the GIF's description, for the PDF only ("If no reply, ASSISTANT will use it in the PDF; the deck you teach from keeps the GIF") ([Plan](../guide/slides.md#2-plan));
+- videos, which `alt_audit.py` lists and which stay in the teaching copy: describe each as [Plan](../guide/slides.md#2-plan) says. If the slides don't say why it is there, ask in its ALTTEXT item;
 - symbols the slides never name, as one OPEN item for the whole deck ([The review notes](#3-the-review-notes));
 - possible errors in the content: typos, and numbers that disagree with each other, on one slide or between a slide and its chart, each an OPEN item that keeps the original ([Plan](../guide/slides.md#2-plan));
 - the document title and language; the tagged PDF comes after the review ([section 7](#7-the-pdf)).
@@ -122,17 +123,17 @@ Wait. Record partial replies, including answers in the notes, and keep the revie
 
 Only when they say they're done, even if there were no OPEN items:
 
-1. Save the reviewed copy as the copy with the notes, the only record of the review, and work in a second copy of it, so changes they made by hand carry over.
+1. Leave the instructor's reviewed copy as it is, and work in a second copy of it, so changes they made by hand carry over.
 2. In that second copy, carry out their answers, including each reply `review_notes.py read --sent` lists as still to read. Ask about any you can't place. An unfinished reply ("OK and") approves nothing yet: ask what it means before you change anything it could cover. Apply the defaults to anything unanswered.
 3. Run `read --sent` once more and check that each approved change is in the slides: `clear` doesn't check. (Changes approved only for the Word companion wait for step 7.) Then run `clear` on that copy, never on one rebuilt from the untouched copy, with `--sent`, the copy sent and, if there were replies to read, `--handled`. It writes a new file, the finished teaching copy.
 4. Check that the instructor's own notes remain.
 5. Run `check_deck.py` on the finished teaching copy and review anything new. Compare each contrast pair with the untouched copy. Undo any change that made a pair worse, and note any pair still failing, by slide.
 6. From the same run, recheck each `alt_audit.py` finding other than groups kept for a build: fix what the instructor's answers leave open, keep their decisions (a skipped item stays as they left it), and note what is still open and its count.
 7. If the instructor asked for a text-only version, or the house style calls for one, build the [Word companion](../guide/word-companion.md) from the finished teaching copy, make the changes approved for it, and check it with `companion_check.py`. Then read it from start to finish without the slides. Where a line makes sense only with the slide in view (an arrow, "these", "the next label"), fix the description in the deck, run `check_deck.py` again, build the companion again, and list the fix. After each rebuild, reapply all approved Word changes, including lists and expanded terms. Check each one against the review notes, then run `companion_check.py` on the final file and read the changed passages in context. Hand it back with the deck. Follow the house style in anything you fix by hand, list each hand fix, and add no sentence the instructor hasn't approved.
-8. If the house style says the .pptx is posted, or the instructor asks, also make a copy to post with `post_copy.py` ([Ship](../guide/slides.md#ship) step 7), and replace each animated GIF it lists with a still picture. If a still picture stands in for a GIF in the PDF, make a copy for the PDF from the finished teaching copy, with the picture in place, and give both files' names in step 9: the one to teach from, and the one to export.
+8. If the house style says the .pptx is posted, or the instructor asks, also make a copy to post with `post_copy.py` ([Ship](../guide/slides.md#ship) step 7), and replace each animated GIF and stored video it lists with a still picture. If a still picture stands in for a GIF or video in the PDF, make a copy for the PDF from the finished teaching copy, with the picture in place, and give both files' names in step 9: the one to teach from, and the one to export.
 9. Hand back the finished teaching copy. In the same message, name any pair still failing contrast and what is still open, with its count. Hand over the instructor's PowerPoint steps and ask for the PDF. Tell them what you expect Check Accessibility to flag, distinguishing deliberate choices from unresolved findings. Use the counts and explanations for their deck, leaving out anything that doesn't apply. Name the file in every step that opens one, and say which file to keep. For example:
 
-> Here's the finished copy, lecture5_finished.pptx. Please open that file in PowerPoint (lecture5_notes.pptx is the record of the review, to keep) and check that the slide titles and tables look right, since my preview can show them differently. Then run Check Accessibility (Review › Check Accessibility, or Tools › Check Accessibility on a Mac) and tell me what it lists (a screenshot is fine).
+> Here's the finished copy, lecture5_finished.pptx. Please open that file in PowerPoint (your reviewed copy, lecture5_review.pptx, is the record of the review, so keep it) and check that the slide titles and tables look right, since my preview can show them differently. Then run Check Accessibility (Review › Check Accessibility, or Tools › Check Accessibility on a Mac) and tell me what it lists (a screenshot is fine).
 >
 > I expect it to flag 12 items [the count from alt_audit.py] as missing alt text. All 12 [the number of groups kept for animations, if any] are groups of text I've deliberately kept together for animations, since giving those groups descriptions would hide their text in the PDF.
 >

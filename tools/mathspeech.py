@@ -27,7 +27,8 @@ equation-reading rules in the guide's equations chapter:
 - "end of the square root" only when nothing else marks where the radical stops;
 - a group in parentheses marked only where the order of operations doesn't give it already:
   "v sub i minus mu, all squared", "1 minus all of a plus b";
-- implied multiplication read as "times";
+- implied multiplication read as "times", but "P of A" and "P of A, given B" for a probability;
+  other letters before brackets, as in f(x) or c(age), could be either: unclear() lists them;
 - a bar changes the symbol: mu bar, mu bar sub i.
 
 '''
@@ -52,8 +53,10 @@ OPS = {
     '+': 'plus', '−': 'minus', '-': 'minus', '±': 'plus or minus', '×': 'times', '·': 'times',
     '⋅': 'times', '∗': 'times', '/': 'divided by', '÷': 'divided by', '∈': 'is an element of',
     '∞': 'infinity', '→': 'goes to', '∝': 'is proportional to', '~': 'is distributed as',
-    '∼': 'is distributed as', '%': 'percent',
+    '∼': 'is distributed as',
 }
+UNITS = {'%': 'percent', '!': 'factorial'}      # said after what they follow
+BARS = '|∣'                                     # P(A|B), or one side of |x|
 RELATIONS = {'=', '≠', '<', '>', '≤', '≥', '≈', '∈', '→', '~', '∼', '∝'}
 NARY = {'∑': 'sum', '∏': 'product', '∫': 'integral'}
 FUNCS = {'min': 'the minimum of', 'max': 'the maximum of', 'log': 'the log of',
@@ -62,15 +65,24 @@ ACCENTS = {'̂': 'hat', '̃': 'tilde', '̇': 'dot', '⃗': 'vector',
            '̄': 'bar', '̅': 'bar'}
 
 
+# superscripts and subscripts typed as characters (x², β₁)
+SUP_TYPED = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿⁱ'
+SUB_TYPED = '₀₁₂₃₄₅₆₇₈₉₊₋ₙᵢⱼₖₜ'
+# a letter that means a probability when brackets follow it: P, Pr, p, P sub e
+PROB_RE = re.compile(r'(?:P|Pr|Prob|prob|p)(?: sub \S+)?')
+
+
 def _norm(ch):
     n = unicodedata.normalize('NFKC', ch)
     return n if n else ch
 
 
 class Item:
-    '''One spoken piece: kind is "op" (operator/relation), "operand", or "open"/"close".'''
-    def __init__(self, text, kind='operand', simple=True):
-        self.text, self.kind, self.simple = text, kind, simple
+    '''One spoken piece. kind is "operand", "op" (operator/relation), "open"/"close", "comma",
+    "bar", "prefix" (a sum), "postfix" (a power of a group) or "unit" (percent, factorial). typed
+    marks characters typed one after another, so a number split over two runs can be rejoined.'''
+    def __init__(self, text, kind='operand', simple=True, typed=False):
+        self.text, self.kind, self.simple, self.typed = text, kind, simple, typed
 
 
 def _local(e):
@@ -83,18 +95,30 @@ def _children(e, name):
 
 def _run_items(text):
     '''Characters of an m:r -> items. Letters and digits group into operands.'''
-    items, buf = [], ''
+    items, buf, spaced = [], '', False
 
     def flush():
-        nonlocal buf
+        nonlocal buf, spaced
         if buf:
-            items.append(Item(buf))
+            items.append(Item(buf, typed=not spaced))
             buf = ''
-    for ch in text:
+            spaced = False
+    for ch in re.findall(f'[{SUP_TYPED}]+|[{SUB_TYPED}]+|.', text, re.S):
         c = _norm(ch)
-        if c in OPS:
+        if ch[0] in SUP_TYPED or ch[0] in SUB_TYPED:
+            flush()
+            said = _join(_run_items(c))
+            if ch[0] in SUB_TYPED: said = f'sub {said}'
+            elif c[-1] not in '+−': said = _power(said)          # not a charge, Ca²⁺
+            if items and items[-1].kind == 'operand' and not spaced: items[-1].text += f' {said}'
+            else: items.append(Item(said, 'postfix'))
+        elif c in OPS:
             flush()
             items.append(Item(c, 'op'))
+        elif c in UNITS:
+            flush(); items.append(Item(UNITS[c], 'unit'))
+        elif c in BARS:
+            flush(); items.append(Item(c, 'bar'))
         elif c in GREEK:
             flush()
             items.append(Item(GREEK[c]))
@@ -105,7 +129,7 @@ def _run_items(text):
         elif c == ',':
             flush(); items.append(Item(',', 'comma'))
         elif c.isspace():
-            flush()
+            flush(); spaced = True
         elif c in NARY:
             flush(); items.append(Item(f'the {NARY[c]} of', 'prefix'))
         else:
@@ -155,6 +179,35 @@ def _closing(items, i):
     return len(items)
 
 
+def _rejoin(items):
+    '''Items with what a formatting change split put back together: a number (0. and 05), or a
+    letter and the number typed after it (C and 1 sub Yes).'''
+    out = []
+    for it in items:
+        last = out[-1] if out else None
+        if (last is not None and last.kind == it.kind == 'operand' and last.typed and it.typed
+                and re.match(r'[\d.]', it.text) and re.fullmatch(r'[\d.]+|[A-Za-z]', last.text)):
+            out[-1] = Item(last.text + it.text, typed=True)
+        else:
+            out.append(it)
+    return out
+
+
+def _is_function(prev, inside):
+    '''Whether the brackets after the item prev hold what it is a function of, as in P(A), rather
+    than something multiplied by it. inside: the items in the brackets.
+
+    - One bar in them, a condition, always does: P(visit|women), odds(visit|men).
+    - After P, Pr or p, so does a relation, P(Y = k), and anything with no sum in it, P(A).
+      p(p + 1) and p(2) are products.'''
+    if sum(x.kind == 'bar' for x in inside) == 1: return True
+    if not PROB_RE.fullmatch(prev.text) or not inside: return False
+    ops = [x.text for x in inside if x.kind == 'op']
+    if any(o in RELATIONS for o in ops): return True
+    if prev.text[0] == 'p' and re.fullmatch(r'[\d.]+', inside[0].text): return False
+    return not ops
+
+
 def _group(items, i, prev):
     '''How the group in brackets that opens at items[i] is marked aloud: (the words before it,
     whether a comma closes it). prev is the item before it.
@@ -190,14 +243,36 @@ def _group(items, i, prev):
         divides = prev is not None and prev.kind == 'op' and prev.text in '/÷'
         return ('all of' if divides and re.search(r'\s(?:times|divided)\s', inside) else ''), False
     multiplied = after is not None and (after.kind in ('operand', 'open', 'prefix')
-                                        or after.kind == 'op' and after.text in '×·⋅∗/÷')
+                                        or after.kind == 'op' and after.text in '×·⋅∗/÷'
+                                        or after.kind == 'unit')
     if not multiplied and (starts or prev.kind == 'op' and prev.text == '+'):
         return '', after is not None
     return 'all of', True
 
 
+def _bar_words(items):
+    '''How each bar in a list of items is said, by its place: one on its own in a group is a
+    condition ("given"; "such that" in braces), and two are an absolute value.'''
+    groups, said = [('', [])], {}
+
+    def close():
+        opened, at = groups.pop()
+        if len(at) == 1 and at[0] > 0:
+            said[at[0]] = ', such that' if opened == '{' else ', given'
+        elif len(at) == 2:
+            said[at[0]], said[at[1]] = 'the absolute value of', ','
+    for k, it in enumerate(items):
+        if it.kind == 'open': groups.append((it.text, []))
+        elif it.kind == 'close' and len(groups) > 1: close()
+        elif it.kind == 'bar': groups[-1][1].append(k)
+    while groups: close()
+    return said
+
+
 def _join(items):
     '''Items -> text: operators spelled out, unary minus as "negative", juxtaposed operands as "times".'''
+    items = _rejoin(items)
+    bars = _bar_words(items)
     out, prev = [], None
     commas = []       # for each group still open, whether a comma closes it
     dist = 0          # after ~: 1, then 2 at the distribution's name, 3 inside its brackets
@@ -220,7 +295,7 @@ def _join(items):
                     depth -= 1
                 elif later.kind == 'comma' and depth == 0:
                     it.nargs = 2; break
-    for it in items:
+    for i, it in enumerate(items):
         if prev is not None and getattr(prev, 'rad', False) and getattr(prev, 'multi', False) \
                 and not prev.text.endswith('square root,'):
             out.append(', end of the square root,')   # a multi-term radical followed by more math
@@ -250,8 +325,19 @@ def _join(items):
                 out.append('of'); prev = it; commas.append(True)
                 fn_args = 'chars' if not hasattr(it, 'args') else 'list'   # typed brackets: commas are items
                 continue
-            lead, comma = _group(items, items.index(it), prev)
-            if prev is not None and prev.kind in ('operand', 'close', 'postfix'):
+            end = _closing(items, i)
+            inside = items[i + 1:end]
+            if len(inside) == 1: inside = getattr(inside[0], 'inside', inside)
+            after = items[end + 1] if end + 1 < len(items) else None
+            if (prev is not None and prev.kind == 'operand' and out and out[-1] == prev.text
+                    and _is_function(prev, inside)):
+                # P(A), P(visit|women): "P of A", "P of visit, given women"; a comma closes it only
+                # where what comes next could be taken as part of it
+                ends = after is None or after.kind == 'op' and after.text in RELATIONS
+                out.append('of'); commas.append(not (len(inside) == 1 and ends)); prev = it
+                continue
+            lead, comma = _group(items, i, prev)
+            if prev is not None and prev.kind in ('operand', 'close', 'postfix', 'unit'):
                 out.append('times')
             out.append(lead); commas.append(comma)
         elif it.kind == 'close':
@@ -260,8 +346,17 @@ def _join(items):
             dist = 0
         elif it.kind == 'comma':
             out.append('and' if fn_args == 'chars' else ',')
+        elif it.kind == 'unit':
+            out.append(it.text)
+        elif it.kind == 'bar':
+            first = bars.get(i) == 'the absolute value of'
+            if first and prev is not None and prev.kind in ('operand', 'close', 'postfix', 'unit'):
+                out.append('times')
+            out.append(bars.get(i, 'vertical bar'))
+            prev = Item('', 'close' if bars.get(i) == ',' else 'op')
+            continue
         elif it.kind == 'prefix':
-            if prev is not None and prev.kind in ('operand', 'close', 'postfix'):
+            if prev is not None and prev.kind in ('operand', 'close', 'postfix', 'unit'):
                 out.append(', times' if prev.kind == 'postfix' else 'times')
             out.append(it.text)
             prev = Item('', 'op'); prev.in_sum = True
@@ -274,7 +369,10 @@ def _join(items):
                 out[-1] = 'S' + it.text
                 prev = Item(out[-1])
                 continue
-            if prev is not None and prev.kind in ('operand', 'close', 'postfix'):
+            if (prev is not None and prev.kind == 'operand' and out and out[-1] == prev.text
+                    and prev.text in ('log', 'ln', 'exp', 'sin', 'cos')):
+                out[-1] = FUNCS[prev.text]            # log typed as letters: "the log of price"
+            elif prev is not None and prev.kind in ('operand', 'close', 'postfix', 'unit'):
                 out.append(', times' if prev.kind == 'postfix' else 'times')
             txt = it.text
             if txt in ('...', '…', '⋯'):
@@ -359,11 +457,12 @@ def _node(e):
             return base_items + [Item(_power(_seq(sup)), 'postfix')]   # (a minus b) split as ( ... )^2
         base = _join(base_items)
         text = base
+        typed = len(base_items) == 1 and base_items[0].typed
         if sub is not None:
             text += f' sub {_seq(sub)}'
         if sup is not None:
             text += f' {_power(_seq(sup))}'
-        return [Item(text)]
+        return [Item(text, typed=typed)]
     if tag in ('bar', 'acc'):                       # a bar or accent: "mu bar", "y hat"
         word = 'bar'
         if tag == 'acc':
@@ -401,10 +500,19 @@ def _node(e):
         parts = [_seq(x) for x in e.findall(M + 'e')]
         if b == '|' and en == '|':
             return [Item(f'the absolute value of {" , ".join(parts)}')]
+        inside = [_items(x) for x in e.findall(M + 'e')]
+        sep = e.find(M + 'dPr/' + M + 'sepChr')
+        if len(parts) == 2 and sep is not None and (sep.get(M + 'val') or '') in BARS and b != '|':
+            inside = [inside[0] + [Item('|', 'bar')] + inside[1]]      # P(A|B), built as two parts
+            parts = [_join(inside[0])]
+        elif len(parts) == 1 and b == '{' and sum(x.kind == 'bar' for x in inside[0]) == 1:
+            parts = [parts[0].replace(', given', ', such that')]
         inner = ', '.join(parts)
         if not b: return [Item(inner)]
         op = Item(b, 'open'); op.nargs = len(parts); op.args = parts
-        return [op, Item(inner), Item(en, 'close')]
+        held = Item(inner)
+        if len(parts) == 1: held.inside = _rejoin(inside[0])
+        return [op, held, Item(en, 'close')]
     if tag == 'func':                               # a named function: log, min, max …
         name = _seq(_children(e, 'fName')).strip()
         arg_el = _children(e, 'e')
@@ -440,6 +548,16 @@ def _node(e):
     for c in e:
         items.extend(_node(c))
     return items
+
+
+def unclear(math):
+    '''Letters before brackets that could be a function or a product, in a list of m:oMath elements:
+    f(x) is f of x, and c(age) may be c times age. As typed, for a person to decide; speak() reads
+    them as products, except p(x), which it reads as a probability. P(A) is clear enough to leave
+    out, and so are a sum in the brackets, a condition and a list.'''
+    text = ''.join(_norm(c) for m in math for t in m.iter(M + 't') for c in t.text or '')
+    return [m.group(0) for m in re.finditer(r'(?<![A-Za-z])[A-Za-z]\(([^()]+)\)', text)
+            if m.group(0)[0] != 'P' and not any(c in OPS or c in BARS or c == ',' for c in m[1])]
 
 
 def speak(math):

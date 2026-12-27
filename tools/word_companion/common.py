@@ -154,9 +154,13 @@ def lower_first(t):
 
 def is_decorative(el):
     '''PowerPoint's decorative flag on the shape's cNvPr. Not for a repeat that is written again all
-    the same (REPEATS_IN_FULL): it was marked only because the slide before says it.'''
-    again = ctx.notes.said_again if ctx.notes is not None else ()
-    return ooxml.is_decorative(el) and el not in again
+    the same (REPEATS_IN_FULL): it was marked only because the slide before says it. What else is in
+    a decorative group with such a repeat stays decorative.'''
+    if ctx.notes is None or not (ctx.notes.said_again or ctx.notes.opened):
+        return ooxml.is_decorative(el)
+    if el in ctx.notes.said_again or el in ctx.notes.opened: return False
+    group = next(el.iterancestors(q('p', 'grpSp')), None)
+    return ooxml.is_decorative(el) or group is not None and group in ctx.notes.opened
 
 def descr(el):
     cnv = el.find('.//' + q('p', 'cNvPr'))

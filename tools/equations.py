@@ -20,7 +20,8 @@ Usage:
     python3 equations.py lecture.pptx --pdf lecture.pdf
 
 The expected count goes to pdf_audit.py --check --expect-formulas N. The drafted reading is
-mathspeech.py's, for comparison; nested equations are marked "check" (nested()).
+mathspeech.py's, for comparison; nested equations, and ones
+with a letter that could be a function or a product, are marked "check" (doubtful()).
 '''
 import argparse, os, re, sys, zipfile
 from collections import Counter
@@ -130,6 +131,12 @@ def nested(om):
     return sum(1 for e in om.iter() if isinstance(e.tag, str) and e.tag.split('}')[-1] in STRUCTURAL) >= NESTED
 
 
+def doubtful(om):
+    '''Whether an equation's draft reading needs a check: it is nested, or a letter before brackets
+    could be a function or a product (mathspeech.unclear()).'''
+    return nested(om) or bool(mathspeech.unclear([om]))
+
+
 def draft(om):
     '''mathspeech.py's reading of an equation, for comparison with PowerPoint's.'''
     try:
@@ -165,7 +172,8 @@ def count(path, listing=False):
               'Greek letter, not the italic one an equation holds (E15, E16)')
     if listing:
         for n, kind, om in rows:
-            flag = 'E15' if kind == 'inline' and lone_symbol(om) else 'check' if nested(om) else ''
+            flag = ('E15' if kind == 'inline' and lone_symbol(om)
+                    else 'check' if doubtful(om) else '')
             print(f'  slide {n:<3} {kind:<10} {flag:<5} {text_of(om)[:50]}')
             if kind != 'decorative': print(f'      draft: {draft(om)}')
     return expect
@@ -200,7 +208,7 @@ def compare(path, pdf_path):
         for k in range(max(len(eqs), len(got))):
             om = eqs[k] if k < len(eqs) else None
             print(f'    {k + 1}. {text_of(om)[:60] if om is not None else "(none in the deck)"}' +
-                  ('   [check]' if om is not None and nested(om) else ''))
+                  ('   [check]' if om is not None and doubtful(om) else ''))
             print(f'       PDF:   {got[k] if k < len(got) else "(none in the PDF)"}')
             if om is not None: print(f'       draft: {draft(om)}')
     print(f'  slides whose counts differ: {off}')

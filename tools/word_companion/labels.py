@@ -10,7 +10,7 @@ from .common import EMU_PT, NARRATION_GEOMS, RELATION_RE, SHAPE
 from .common import abs_box, clean_text, descr, is_decorative, is_mono, local
 from .common import lower_first, ph_info, q, stats_inc, unwrap
 from .mathtext import math_text, math_words
-from .text import autonum_of, bullet_info, para_key
+from .text import bullet_info, para_key
 from .tables import add_cell_words, add_to_pointer, text_boxes
 from .equation_groups import has_omath, leaf_text, leaves
 
@@ -324,7 +324,7 @@ def label_text(el, paras, math_els, text_only, info, quiet=False):
                 return None
     if not re.search(r'[A-Za-z]', text_only) and not re.fullmatch(r'\$?[\d.,]+%?', text_only): return None
     tb = el.find(q('p', 'txBody'))
-    if is_mono(paras[0], tb) or bullet_info(paras[0], el)[0] != 'none' or autonum_of(paras[0]) is not None: return None
+    if is_mono(paras[0], tb) or bullet_info(paras[0], el)[0] != 'none': return None
     return text_only
 
 def label_joins(lab_box, el, paras, tb):
@@ -350,7 +350,7 @@ def label_joins(lab_box, el, paras, tb):
             if peer and min(ox + ow, x + w) - max(ox, x) >= 0.5 * ow:
                 stats_inc('labels not joined to a line under their row'); return None
     first = paras[0]
-    if bullet_info(first, el)[0] != 'none' or autonum_of(first) is not None or is_mono(first, tb): return None
+    if bullet_info(first, el)[0] != 'none' or is_mono(first, tb): return None
     rel = [ap for ap in paras if re.match(r'\s*\w{1,3}\s*[=<>≤≥]', ''.join(x.text or '' for x in ap.iter(q('a', 't'))))]
     if len(paras) > 1 and len(rel) == len(paras):
         return None                              # a list of definitions (x = 0 when ..., x = 1 when ...), not the label's value

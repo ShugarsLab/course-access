@@ -19,8 +19,8 @@ alt text, sorted by what to do about each, with the number it should list in all
 descriptions of lines, arrows and circles that name the drawing rather than its meaning
 (describe_the_drawing()), and decorative boxes that single out part of a table or of code
 (highlight_boxes()), and animated GIFs, which a picture sheet or a PDF shows as one still frame
-(animated_gifs()), and lines whose bullet is a picture (picture_bullets()). It reports; it doesn't
-change the deck.
+(animated_gifs()), and videos (videos()), and lines whose bullet is a picture (picture_bullets()).
+It reports; it doesn't change the deck.
 
 How it decides (see audit() below):
   1. Each picture gets a verdict from its alt text (classify()), unless it is
@@ -441,17 +441,39 @@ def animated_gifs(prs):
     return found
 
 
+def videos(prs):
+    '''The videos on the slides, as (slide counted from 1, hidden, object name, object id, its web
+    address, or '' for one stored in the deck). A PDF shows each as a still picture.'''
+    found = []
+    for n, slide in enumerate(prs.slides, 1):
+        for el in slide.shapes._spTree.iter(qn('p:pic')):
+            video = el.find(qn('p:nvPicPr') + '/' + qn('p:nvPr') + '/' + qn('a:videoFile'))
+            if video is None: continue
+            rel = slide.part.rels.get(video.get(qn('r:link')))
+            url = rel.target_ref if rel is not None and rel.is_external else ''
+            c = ooxml.cnvpr(el)
+            found.append((n, ooxml.is_hidden(slide), c.get('name') or 'a video', c.get('id'),
+                          url if re.match(r'https?:', url) else ''))
+    return found
+
+
 def picture_bullets(prs):
     '''Lines of text whose bullet is a picture, set on the line or in its text box, as (slide
     counted from 1, hidden, object id, the picture's file name in the deck, the line's text). A
     bullet can't hold a description, so a check mark beside the right answer reaches no listener. A
     picture bullet that comes from the slide's layout looks the same on every line, and isn't
-    listed.'''
+    listed. In a table, the object is the table, and the file name says which cell.'''
     found = []
     for n, slide in enumerate(prs.slides, 1):
-        for el in slide.shapes._spTree.iter(qn('p:sp')):
-            styles = el.find(qn('p:txBody') + '/' + qn('a:lstStyle'))
-            for para in el.iter(qn('a:p')):
+        bodies = [(el, el.find(qn('p:txBody')), '') for el in slide.shapes._spTree.iter(qn('p:sp'))]
+        for el in slide.shapes._spTree.iter(qn('p:graphicFrame')):
+            bodies += [(el, tc.find(qn('a:txBody')), f', table row {i}, column {j}')
+                       for i, tr in enumerate(el.iter(qn('a:tr')), 1)
+                       for j, tc in enumerate(tr.findall(qn('a:tc')), 1)]
+        for el, body, cell in bodies:
+            if body is None: continue
+            styles = body.find(qn('a:lstStyle'))
+            for para in body.iter(qn('a:p')):
                 text = ''.join(t.text or '' for t in para.iter() if ooxml.local(t) == 't').strip()
                 if not text: continue
                 props = para.find(qn('a:pPr'))
@@ -464,7 +486,8 @@ def picture_bullets(prs):
                 rel = slide.part.rels.get(blip.get(qn('r:embed'))) if blip is not None else None
                 name = ('a linked picture' if rel is None or rel.is_external
                         else os.path.basename(str(rel.target_part.partname)))
-                found.append((n, ooxml.is_hidden(slide), ooxml.cnvpr(el).get('id'), name, text))
+                found.append((n, ooxml.is_hidden(slide), ooxml.cnvpr(el).get('id'), name + cell,
+                              text))
     return found
 
 
@@ -547,6 +570,13 @@ def main():
                   'and so does the picture sheet; open each and check that frame shows its point')
             for slide, name, sid in gifs:
                 print(f'    slide {slide:>3}  id {sid}  {name[:30]!r}')
+        played = videos(Presentation(deck))
+        if played:
+            print(f'\n  VIDEOS ({len(played)}): the PDF shows each as a still picture; its '
+                  'description should name the video and say why it is in the lecture')
+            for slide, hidden, name, sid, url in played:
+                where = f"slide {slide:>3}{' (hidden)' if hidden else ''}  id {sid}"
+                print(f"    {where}  {name[:30]!r}  {url or 'stored in the deck'}")
         bullets = picture_bullets(Presentation(deck))
         if bullets:
             print(f'\n  PICTURE BULLETS ({len(bullets)}): a bullet can\'t hold a description, so '

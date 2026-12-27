@@ -127,6 +127,17 @@ class ReuseTest(unittest.TestCase):
             rows = list(csv.DictReader(fh))
         self.assertEqual([r['status'] for r in rows], ['reused', 'new'])
 
+    def test_two_earlier_decks_with_one_file_name(self):
+        '''A reused slide is found whichever of the two is named first.'''
+        paths = []
+        for year, slides in (('2024', [REGRESSION]), ('2025', [SURVEYS])):
+            os.mkdir(self.path(year)); paths.append(deck(self.path(f'{year}/week1.pptx'), slides))
+        new = deck(self.path('week5.pptx'), [REGRESSION])
+        for first, second in (paths, paths[::-1]):
+            done = run(new, '--prior', first, '--prior', second)
+            self.assertIn('2024/week1 slide 1', done.stdout, done.stderr)
+            self.assertIn('1 reused, 0 reused with edits', done.stdout)
+
     def test_more_than_two_prior_decks_in_one_group_is_an_error(self):
         done = run(self.shipped, '--prior', self.untouched, self.shipped, self.shipped)
         self.assertEqual(done.returncode, 2)

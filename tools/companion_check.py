@@ -15,7 +15,8 @@ What it flags (see check()):
                    under it; a slide number missing or out of order ("Slide 7" after "Slide 5")
     text           an empty paragraph (NVDA says "blank"); a line break inside a paragraph; text or
                    an equation that isn't left aligned; a figure with no description
-    tables         no header row marked; an empty table
+    tables         no header row marked; an empty table; merged cells; rows that can split over two
+                   pages
     equations      one with nothing in it
     house style    quote marks, signs or negative numbers the house style writes another way
 
@@ -142,14 +143,21 @@ def check(path, settings):
             continue
         under = True
         if name != 'code': check_text(el, where, settings, flag, usual)
+    split = [tr for tr in body.iter(qn('w:tr')) if not is_on(tr, 'w:cantSplit')]
+    if split:
+        n = len({next(tr.iterancestors(qn('w:tbl'))) for tr in split})
+        flag('the document', f'rows that can split over two pages, in {n} table{"s"[:n > 1]}: in '
+             'Word, select the table, then Table Properties > Row, and turn off "Allow row to '
+             'break across pages"')
     if not under: flag(where, 'a heading with nothing under it')
     if tops != 1: flag('the document', f'{tops} top headings (Heading 1); it should have one')
     return found
 
 
-def is_header_row(row):
-    '''Whether a table row is marked as a header row. The mark can be there and switched off.'''
-    mark = row.find(qn('w:trPr') + '/' + qn('w:tblHeader'))
+def is_on(row, name):
+    '''Whether a table row has a setting such as w:tblHeader (a header row) or w:cantSplit. The mark
+    can be there and switched off.'''
+    mark = row.find(qn('w:trPr') + '/' + qn(name))
     return mark is not None and mark.get(qn('w:val')) not in ('0', 'false', 'off')
 
 
@@ -162,11 +170,11 @@ RUN_IN_RE = re.compile(r'(?<!\bvs)(?<!\bal)(?<!\bie)(?<!\beg)(?<!\betc)(?<!\bi\.
 
 
 def check_table(tbl, where, flag):
-    '''A table's own problems: no header row marked, or nothing in it.'''
+    '''A table's own problems: no header row marked, nothing in it, or merged cells.'''
     rows = tbl.findall(qn('w:tr'))
     if not text_of(tbl).strip() and not any(True for _ in tbl.iter(M + 'oMath')):
         flag(where, 'an empty table')
-    elif len(rows) > 1 and not is_header_row(rows[0]):
+    elif len(rows) > 1 and not is_on(rows[0], 'w:tblHeader'):
         flag(where, f'a table with no header row marked (it starts "{text_of(rows[0])[:30]}")')
     elif len(rows) > 1:
         cells = [text_of(c).strip() or c.find('.//' + M + 'oMath') is not None
@@ -175,6 +183,10 @@ def check_table(tbl, where, flag):
             if not c:
                 before = str(cells[k - 2])[:30]
                 flag(where, f'column {k} of a table has no header (after "{before}")')
+    if any(int(x.get(qn('w:val'), '1')) > 1 for x in tbl.iter(qn('w:gridSpan'))) \
+            or any(True for _ in tbl.iter(qn('w:vMerge'))):
+        flag(where, f'a table with merged cells (it starts "{text_of(rows[0])[:30]}"): repeat the '
+             'value in each cell it covers, so every row reads complete')
 
 
 def check_text(p, where, settings, flag, usual, in_table=False):

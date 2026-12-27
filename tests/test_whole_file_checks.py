@@ -2,7 +2,8 @@
 deck, and companion_check.py, which looks at a finished Word companion. Also every script started in
 Python's isolated mode, order.py's check for text read before what sits above it and its list of
 text covered since an earlier copy, contrast.py's reading of a label wider than its shape, and
-alt_audit.py's lists of real tables that have alt text, animated GIFs and picture bullets.'''
+alt_audit.py's lists of real tables that have alt text, animated GIFs, videos and picture
+bullets.'''
 import os, shutil, subprocess, sys, tempfile, unittest
 from PIL import Image
 from docx import Document
@@ -10,6 +11,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from pptx import Presentation
+from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.oxml import parse_xml
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
@@ -19,7 +21,9 @@ from pptx.util import Inches, Pt
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
 sys.path.insert(0, HERE); sys.path.insert(0, TOOLS)
-from decks import basics_deck, describe
+from decks import A, basics_deck, describe
+
+R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 
 
 def run(script, *args, tools=TOOLS):
@@ -129,6 +133,9 @@ class CompanionCheck(Files):
         def letter(d): para(d, 'The first idea').add_run(' with n-1')
         def runs_in(d): para(d, 'The first idea').add_run(' ends here. and this runs on')
         def column(d): d.tables[0].cell(0, 1).paragraphs[0].runs[0].text = ''
+        def merged(d): t = d.tables[0]; t.cell(1, 0).merge(t.cell(1, 1))
+        def split(d):
+            props = d.tables[0].rows[1]._tr.trPr; props.remove(props.find(qn('w:cantSplit')))
         def equation(d):                                          # Word centers one that doesn't say
             jc = d.settings.element.find('.//' + qn('m:defJc'))
             if jc is not None: jc.getparent().remove(jc)
@@ -148,6 +155,8 @@ class CompanionCheck(Files):
                              (letter, 'a sign or range as typed'),
                              (runs_in, 'a sentence that runs into the next'),
                              (column, 'column 2 of a table has no header'),
+                             (merged, 'a table with merged cells'),
+                             (split, 'rows that can split over two pages, in 1 table:'),
                              (half, 'a sign or range as typed'), (equation, 'not left aligned')):
             with self.subTest(change=change.__name__):
                 done = self.problems(change)
@@ -222,6 +231,48 @@ class PictureBullets(Files):
         self.assertIn("'Median'", out.split('PICTURE BULLETS')[1])
         self.assertNotIn("'Mean'", out.split('PICTURE BULLETS')[1])
 
+    def test_one_in_a_table_cell(self):
+        prs = Presentation(); s = prs.slides.add_slide(prs.slide_layouts[5])
+        Image.new('RGB', (8, 8), 'green').save(self.path('check.png'))
+        _, rid = s.part.get_or_add_image_part(self.path('check.png'))
+        size = Inches(1), Inches(2), Inches(6), Inches(1)
+        table = s.shapes.add_table(2, 2, *size).table
+        table.cell(1, 0).text = 'Median'
+        table.cell(1, 0).text_frame.paragraphs[0]._p.insert(0, parse_xml(
+            f'<a:pPr xmlns:a="{A}" xmlns:r="{R}"><a:buBlip><a:blip r:embed="{rid}"/></a:buBlip>'
+            '</a:pPr>'))
+        prs.save(self.path('t.pptx'))
+        out = run('alt_audit.py', self.path('t.pptx')).stdout.split('PICTURE BULLETS (1)')[1]
+        self.assertIn("table row 2, column 1  'Median'", out)
+
+
+def add_video(folder, prs, slide):
+    '''A stand-in for a video stored in the deck: PowerPoint would not play it, but it is saved the
+    same way.'''
+    clip, poster = os.path.join(folder, 'clip.mp4'), os.path.join(folder, 'poster.png')
+    with open(clip, 'wb') as fh: fh.write(b'not a real video')
+    Image.new('RGB', (8, 8), 'gray').save(poster)
+    return slide.shapes.add_movie(clip, Inches(1), Inches(3), Inches(3), Inches(2), poster,
+                                  'video/mp4')
+
+
+class Videos(Files):
+    def test_a_stored_video_is_listed_and_so_is_an_online_one(self):
+        prs = Presentation()
+        for url in ('', 'https://example.org/clip'):
+            s = prs.slides.add_slide(prs.slide_layouts[5]); s.shapes.title.text = 'Clip'
+            film = add_video(self.tmp.name, prs, s)
+            if url:
+                video = film._element.find('.//' + '{%s}videoFile' % A)
+                rid = s.part.relate_to(url, RT.VIDEO, is_external=True)
+                video.set('{%s}link' % R, rid)
+        prs.save(self.path('v.pptx'))
+        out = run('alt_audit.py', self.path('v.pptx')).stdout.split('VIDEOS (2)')[1]
+        self.assertIn('stored in the deck', out); self.assertIn('https://example.org/clip', out)
+        done = run('post_copy.py', self.path('v.pptx'))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn('videos stored in this copy, on slide(s) 1:', done.stdout)
+
 
 class CoveredText(Files):
     def deck(self, name, *order, turned=False):
@@ -271,6 +322,33 @@ class CoveredText(Files):
         out, ids = self.covered(('box', 'text', 'picture'), ('text', 'box', 'picture'), turned=True)
         self.assertIn(f'shape {ids["box"]} now covers', out)
         self.assertEqual(out.count('now covers'), 1, out)
+
+    def test_text_on_its_side_is_placed_as_drawn(self):
+        '''A box turned a quarter turn: its words run down the slide, above and below its own
+        numbers, and a rectangle over the upper part covers them.'''
+        for name, over_first in (('before.pptx', True), ('after.pptx', False)):
+            prs = Presentation(); s = prs.slides.add_slide(prs.slide_layouts[6])
+            text = s.shapes.add_textbox(Inches(2), Inches(3), Inches(4), Inches(0.5))
+            text.text_frame.text = 'What do you enjoy most about fall?'
+            text.rotation = 90
+            over = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(3.5), Inches(1.2), Inches(1),
+                                      Inches(1.5))
+            over.fill.solid()
+            if over_first: s.shapes._spTree.append(text._element)
+            prs.save(self.path(name))
+        out = run('order.py', 'covered', self.path('before.pptx'), self.path('after.pptx')).stdout
+        self.assertIn('now covers', out)
+
+    def test_what_it_cannot_compare_is_named(self):
+        self.deck('before.pptx', 'text')
+        prs = Presentation(self.path('before.pptx'))
+        prs.slides[0].shapes[0].rotation = 30
+        for s in prs.slides[0].shapes:
+            if s.has_text_frame and s.text_frame.text: s.rotation = 30
+        prs.slides.add_slide(prs.slide_layouts[6]); prs.save(self.path('after.pptx'))
+        out = run('order.py', 'covered', self.path('before.pptx'), self.path('after.pptx')).stdout
+        self.assertIn('not checked: slide(s) 2, not in the earlier copy', out)
+        self.assertIn('estimated only: slide(s) 1, with text at a slant', out)
 
     def test_it_needs_two_decks(self):
         self.deck('before.pptx', 'text')

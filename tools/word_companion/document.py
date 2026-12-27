@@ -53,6 +53,7 @@ class Notes:
         self.last_title = None; self.section_heading = None
         self.same_title = False     # this slide's title is the slide before's: a repeat on it is a build's
         self.said_again = set()     # its decorative repeats written again (REPEATS_IN_FULL)
+        self.opened = set()         # decorative groups looked into only to reach those repeats
         self.point_back = {}        # those with no description of their own -> the slide with it
         self.in_full = False        # this slide is being written again in full, since it isn't a build
         self.number_now = 0         # this slide's number in the companion
@@ -63,6 +64,8 @@ class Notes:
         self.step_lines = {}        # a table -> the line before it saying what it adds
         self.axis_lines = {}        # a table -> the line before it naming its columns and rows
         self.shown = {}             # a table -> (its data, its cells as written, whether headed)
+        self.kept_rows = {}         # a Word table -> the slide table's row behind each of its rows
+        self.cell_words = {}        # a Word table -> [(row, column, words)]: symbols added to it
         self.looks = {}             # a table's key -> (header marked, cell fills) when last shown
         self.table_rows = {}        # a table's key -> its data, to tell whether two are related
         self.labels_on = {}         # a table's key -> (slide, its labels) when last said
@@ -207,7 +210,7 @@ class Notes:
     def new_slide(self, where=''):
         self.prev_slide = self.this_slide; self.this_slide = set()
         self.prev_tables = self.this_slide_tables; self.this_slide_tables = []
-        self.where = where; self.said_again = set(); self.point_back = {}
+        self.where = where; self.said_again = set(); self.opened = set(); self.point_back = {}
         self.reset_slide_state()
 
     def reset_slide_state(self, held=False):

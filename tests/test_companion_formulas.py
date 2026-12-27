@@ -68,5 +68,13 @@ class NotPowers(unittest.TestCase):
             text, report = companion(*runs)
             self.assertEqual(text, want); self.assertNotIn('not a power', report)
 
+    def test_an_exponent_in_several_runs(self):
+        '''Never "negative 1 squared": the minus and each digit are one number.'''
+        for runs in ((('−12', 'sup'),), (('−', 'sup'), ('1', 'sup'), ('2', 'sup')),
+                     (('−1', 'sup'), ('2', 'sup')), (('−', 'sup'), ('12', 'sup'))):
+            with self.subTest(runs):
+                self.assertEqual(companion(('Under 10', ''), *runs, (' here.', ''))[0],
+                                 'Under 10 to the power of negative 12 here.')
+
 
 if __name__ == '__main__': unittest.main()

@@ -11,7 +11,9 @@ from docx.shared import Pt
 import mathspeech
 from . import context as ctx
 from .common import BULLET_STYLES, CODE_QUOTES, RELATION_START_RE, SHAPE, abs_box, clean_chars, clean_math, is_mono, local, lower_first, q, run_face, shape_of, stats_inc, unwrap
-from .mathtext import ACCENTED_RE, SUB_RUN_RE, SUP_CHARS_RE, SUP_DIGITS, is_short_math, math_words, merge_split_math, not_a_power, subscript_said, subscripted_symbol, superscript_words
+from .mathtext import ACCENTED_RE, SUB_RUN_RE, SUP_CHARS_RE, is_short_math, join_exponents
+from .mathtext import math_words, merge_split_math, not_a_power, subscript_said, subscripted_symbol
+from .mathtext import superscript_words, typed_powers
 
 SAME_LEVEL_EMU = 274320          # 0.3 inch: margins this close are one list level (Keynote's hand-set margins drift)
 
@@ -89,16 +91,23 @@ def bullet_info(ap, sp):
     the master's placeholder, the master's text styles. A text box that isn't a placeholder has
     no bullets unless it says so.'''
     lvl = para_level(ap)
-    k = _bu_kind(ap.find(q('a', 'pPr')))
-    if k: return k, lvl
+    ppr = _bullet_source(ap, sp)
+    return (_bu_kind(ppr) or 'none'), lvl
+
+def _bullet_source(ap, sp):
+    '''The paragraph properties that decide a slide paragraph's bullet or number: the first of the
+    places in bullet_info()'s order that says. None if none does.'''
+    lvl = para_level(ap)
+    ppr = ap.find(q('a', 'pPr'))
+    if _bu_kind(ppr): return ppr
     tb = sp.find(q('p', 'txBody')) if sp is not None else None
-    k = _bu_kind(_lvl_ppr(tb.find(q('a', 'lstStyle')) if tb is not None else None, lvl))
-    if k: return k, lvl
+    ppr = _lvl_ppr(tb.find(q('a', 'lstStyle')) if tb is not None else None, lvl)
+    if _bu_kind(ppr): return ppr
     ph = sp.find('.//' + q('p', 'ph')) if sp is not None else None
     slide = ctx.notes.slide if ctx.notes is not None else None
-    if ph is None or slide is None: return 'none', lvl
+    if ph is None or slide is None: return None
     typ, idx = ph.get('type', 'body'), ph.get('idx')
-    if typ in ('title', 'ctrTitle', 'sldNum', 'dt', 'ftr', 'hdr'): return 'none', lvl
+    if typ in ('title', 'ctrTitle', 'sldNum', 'dt', 'ftr', 'hdr'): return None
     master_typ = 'body' if typ in ('obj', 'body') else typ
     layout = slide.slide_layout; master = layout.slide_master
     lay_ph = _ph_match(layout._element, typ, idx, True)
@@ -108,19 +117,18 @@ def bullet_info(ap, sp):
     for base in chain:
         if base is None: continue
         btb = base.find(q('p', 'txBody'))
-        k = _bu_kind(_lvl_ppr(btb.find(q('a', 'lstStyle')) if btb is not None else None, lvl))
-        if k: return k, lvl
+        ppr = _lvl_ppr(btb.find(q('a', 'lstStyle')) if btb is not None else None, lvl)
+        if _bu_kind(ppr): return ppr
     styles = master._element.find('.//' + q('p', 'txStyles'))
     body = styles.find(q('p', 'bodyStyle')) if styles is not None else None
-    k = _bu_kind(_lvl_ppr(body, lvl))
-    return (k or 'none'), lvl
+    return _lvl_ppr(body, lvl)
 
-def autonum_of(ap):
-    '''(type, startAt) for a paragraph PowerPoint numbers automatically, else None.'''
-    ppr = ap.find(q('a', 'pPr'))
-    if ppr is None or ppr.find(q('a', 'buNone')) is not None: return None
+def autonum_of(ap, sp):
+    '''(type, startAt) for a paragraph PowerPoint numbers automatically, whether the paragraph says
+    so or the text box, layout or master it is in does (_bullet_source); else None.'''
+    ppr = _bullet_source(ap, sp)
+    if _bu_kind(ppr) != 'auto': return None
     an = ppr.find(q('a', 'buAutoNum'))
-    if an is None: return None
     return an.get('type', 'arabicPeriod'), int(an.get('startAt', '1'))
 
 def para_level(ap):
@@ -324,19 +332,10 @@ def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, 
                     ctx.notes.changes.append((ctx.notes.where, 'times sign', line.strip(), new_line.strip()))
                     line = new_line; stats_inc('times signs as words')
                 if ctx.S.SUPERSCRIPTS_AS_WORDS and SUP_CHARS_RE.search(line):
-                    def sup(m):             # ² typed as a character: its word, as for a superscript run
-                        nonlocal worded
-                        rest = line[m.end():]
-                        if not_a_power(p.text + line[:m.start()], rest):
-                            flag_not_a_power(m.group(0) + (re.match('[⁺⁻]?', rest).group(0)))
-                            return m.group(0)
-                        words = superscript_words(m.group(0).translate(SUP_DIGITS), p.text + line[:m.start()])
-                        sym = (re.findall(r'\S+$', line[:m.start()]) or [''])[0]
-                        ctx.notes.changes.append((ctx.notes.where, 'superscript', sym + m.group(0), sym + words))
+                    def said(typed, words):     # ² typed as a character
+                        ctx.notes.changes.append((ctx.notes.where, 'superscript', typed, words))
                         stats_inc('superscripts as words')
-                        if not rest: worded = True
-                        return words + (' ' if re.match(r'\w', rest) else '')
-                    line = SUP_CHARS_RE.sub(sup, line)
+                    line, worded = typed_powers(line, p.text, said, flag_not_a_power)
                 if base > 0 and ctx.S.SUPERSCRIPTS_AS_WORDS and re.fullmatch(r'\s*[−-]?\d+\s*', line):
                     before = p.text
                     if not_a_power(before, after):
@@ -379,11 +378,9 @@ def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, 
         else:
             segs.append((run_text, run_rpr)); run_text, run_rpr = ch, rpr
     segs.append((run_text, run_rpr if run_rpr != 'unset' else None))
-    def up(seg): return seg[0] and seg[1] is not None and int(seg[1].get('baseline', '0')) > 0
-    for k in range(len(segs) - 2, -1, -1):      # a superscript minus typed apart from its number
-        if up(segs[k]) and up(segs[k + 1]) and re.fullmatch(r'\s*[-−–]\s*', segs[k][0]) \
-                and re.match(r'\d', segs[k + 1][0]):
-            segs[k:k + 2] = [('−' + segs[k + 1][0], segs[k + 1][1])]
+    if style != 'Code':
+        segs = join_exponents(segs, lambda s: s[0] and s[1] is not None
+                              and int(s[1].get('baseline', '0')) > 0)
     def lifted(seg):
         '''The start of the next run, with a superscript + or - as its character (Ca, 2, + in three runs).'''
         text, rpr = seg
@@ -461,9 +458,10 @@ def continues(a, b, tb, placeholder_body, bu_a=None, bu_b=None):
     The rules come from an instructor's hand edits of generated Word versions.'''
     if is_mono(a, tb) or is_mono(b, tb): return False
     if ellipsis_continues(a, b) and (bu_a is None or bu_a == bu_b): return True   # "... values of y…" / "…that are"
-    if lead_into_relation(a, b) and (bu_a is None or bu_a == bu_b) and autonum_of(b) is None: return True
+    numbered = autonum_of(b, tb.getparent()) is not None
+    if lead_into_relation(a, b) and (bu_a is None or bu_a == bu_b) and not numbered: return True
     if colon_pair(a, b, tb, bu_a, bu_b): return True
-    if autonum_of(b) is not None: return False                 # a numbered step starts its own line
+    if numbered: return False                                  # a numbered step starts its own line
     if bu_a is not None and bu_b is not None:
         if bu_b[0] != 'none' or bu_a != bu_b: return False     # a bulleted item starts its own line
     elif bullet_level(a, placeholder_body) != bullet_level(b, placeholder_body): return False
@@ -555,7 +553,7 @@ def emit_textbody(sp, placeholder_body=False):
             keep.add(id(paras[i]))
     for ap in tb.findall(q('a', 'p')):
         if not para_key(ap).strip('|'): continue
-        lvl, an, num = para_level(ap), autonum_of(ap), None
+        lvl, an, num = para_level(ap), autonum_of(ap, sp), None
         for L in list(counters):            # a shallower paragraph, or an unnumbered one at the
             if L > lvl or (L == lvl and an is None): del counters[L]   # same level, ends a sequence
         if an is not None:

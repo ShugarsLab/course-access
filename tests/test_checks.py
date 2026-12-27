@@ -246,6 +246,21 @@ class ContrastInheritanceTest(Decks):
         self.assertEqual(fails, 1, out)
         self.assertIn('not checked: 2 run(s) of text', out)
 
+    def test_see_through_text_passes_nothing(self):
+        '''It is fainter than its color: not checked if the color passes, a failure if it fails.'''
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        for y, color, alpha in ((1, '000000', '10000'), (2, 'DDDDDD', '50000'),
+                                (3, '000000', None)):
+            box = s.shapes.add_textbox(Inches(1), Inches(y), Inches(6), Inches(0.6))
+            r = box.text_frame.paragraphs[0].add_run(); r.text = f'Line {y}'
+            r.font.color.rgb = RGBColor.from_string(color)
+            if alpha: etree.SubElement(r._r.find('.//{%s}srgbClr' % A), '{%s}alpha' % A, val=alpha)
+        out, fails = self.check(prs, 'faint.pptx')
+        self.assertEqual(fails, 1, out)
+        self.assertIn("'Line 2'", out)
+        self.assertIn("not checked: see-through text on slide 1 (such as 'Line 1')", out)
+
     def test_text_not_checked_is_listed_by_color(self):
         prs = Presentation()
         s = prs.slides.add_slide(prs.slide_layouts[6])

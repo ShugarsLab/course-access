@@ -77,7 +77,7 @@ class Settings:
     SHORT_MATH_CHARS = 6                # an inline equation this short, with no structure, is short math
     SOFT_BREAKS_AS_SPACES = True        # line breaks inside a prose paragraph become spaces
     JOIN_FRAGMENTS = True               # a sentence Keynote split over two paragraphs becomes one
-    BODY_FONT, CODE_FONT, CODE_SIZE = 'Times New Roman', 'Consolas', 10.5
+    BODY_FONT, CODE_FONT, CODE_SIZE = 'Arial', 'Consolas', 10.5
 
     # the settings that take one of a fixed set of values
     CHOICES = {'NUMBER_RULE': ('digits', 'words', 'off'), 'BUILD_JOIN': ('all kept', 'same title'),
@@ -319,8 +319,7 @@ def _hs_closeness(t, set_):
         for k, v in CLOSE.items(): set_(k, v)
     if said == ['reads on its own']:
         set_('BUILD_RANGES', True); set_('BUILD_JOIN', 'same title')
-        return ('slides with the same title share a heading; connecting sentences are written by '
-                'hand, and the instructor approves each')
+        return 'connecting sentences are written by hand, and the instructor approves each'
     return True
 
 # entry heading (lowercase) -> reader(text, set_[, raw]); the other entries guide descriptions and slide text
@@ -356,7 +355,7 @@ def read_house_style(path):
     its own, not its default, wins.'''
     st = Settings(); st.read_from = path
     with open(path, encoding='utf-8') as fh: entries = parse_house_style(fh.read())
-    seen, together, chosen = set(), {}, set()     # what the closeness sets; what an entry chose
+    seen, together, chosen = set(), {}, {}        # what the closeness sets; what an entry chose
     for name, fields in entries.items():
         key = name.lower().replace('’', "'")
         seen.add(key)
@@ -395,12 +394,15 @@ def read_house_style(path):
         elif isinstance(got, str):
             st.read_flags.append(f'house style: "{name}": {got}')
         st.read_notes.append(f'{name}{" (" + how + ")" if how else ""}: {said}')
-    for k, v in together.items():
-        if k not in chosen: setattr(st, k, v)
-    kept = sorted(set(together) & chosen)
+    # Last, whatever order the entries are in: the closeness, then an entry's own choice.
+    for k, v in {**together, **chosen}.items(): setattr(st, k, v)
+    kept = sorted(set(together) & set(chosen))
     if kept:
         st.read_notes.append('How close to the slides: set by their own entries instead: '
                              + ', '.join(f'{k} = {getattr(st, k)!r}' for k in kept))
+    if together.get('BUILD_JOIN') == 'same title' == st.BUILD_JOIN and st.BUILD_RANGES:
+        st.read_flags.append('house style: "How close to the slides": slides with the same title '
+                             'share a heading')
     if st.REPEATS_IN_FULL and st.BUILD_RANGES:
         st.read_flags.append('house style: a build can\'t share one heading when every slide is '
                              'written in full; each slide keeps its own heading')

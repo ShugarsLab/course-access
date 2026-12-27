@@ -548,6 +548,33 @@ class CloseToTheSlides(unittest.TestCase):
         for n in (2, 3):
             self.assertEqual(self.section(d, n), ['Score 1', 'Score 2', 'Score 3', f'Answer {n}'])
 
+    def test_a_repeated_group_of_pictures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Deck()
+            for n in (1, 2):
+                s = d.slide('Two maps'); group = s.shapes.add_group_shape()
+                for k, rgb in enumerate(((0, 114, 178), (230, 159, 0))):
+                    image = png(os.path.join(tmp, f'{k}.png'), rgb=rgb)
+                    describe(group.shapes.add_picture(image, Inches(1 + 3 * k), Inches(2)), None)
+                if n == 1: describe(group, 'Two maps, side by side.')
+                else: mark_decorative(group)
+                place(s, f'Answer {n}', 1, 5)
+            self.assertEqual(self.section(d, 2), ['Figure. The same as on slide 1.', 'Answer 2'])
+
+    def test_only_the_repeat_comes_back_from_a_changed_group(self):
+        '''One label of a decorative group repeats and the other is new: the new one may have been
+        left out on purpose, so it stays out, and is listed.'''
+        d = Deck()
+        for n, other in ((1, 'Below'), (2, 'Above')):
+            s = d.slide('Labels'); group = s.shapes.add_group_shape()
+            for k, text in enumerate(('Value', other)):
+                box = group.shapes.add_textbox(Inches(1 + 3 * k), Inches(2), Inches(2), Inches(1))
+                box.text_frame.text = text
+            if n == 2: mark_decorative(group)
+            place(s, f'Answer {n}', 1, 5)
+        self.assertEqual(self.section(d, 2), ['Value', 'Answer 2'])
+        self.assertIn('part of that group is written again: "Above"', d.report)
+
 
 if __name__ == '__main__':
     unittest.main()

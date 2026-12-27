@@ -8,7 +8,8 @@ from lxml import etree
 from docx.oxml.ns import qn
 from . import context as ctx
 from .common import EMU_PT, LONE_NUMBER_RE, SKIP_PH, abs_box, clean_math, clean_text, descr, is_decorative, is_mono, local, ph_info, q, shape_of, stats_inc, unwrap
-from .mathtext import is_short_math, math_words, not_a_power, superscript_words
+from .mathtext import SUP_CHARS_RE, is_short_math, join_exponents, math_words, not_a_power
+from .mathtext import superscript_words, typed_powers
 from .document import flush_number, flush_symbol, same_as_before
 from .text import flush_label
 
@@ -213,6 +214,12 @@ def mark_header_row(t):
     '''Mark a Word table's first row as a header row that repeats.'''
     h = etree.SubElement(t.rows[0]._tr.get_or_add_trPr(), qn('w:tblHeader')); h.set(qn('w:val'), 'true')
 
+def keep_rows_whole(doc):
+    '''Every table row stays on one page. A row split over two pages reads as two rows.'''
+    for tr in doc.element.body.iter(qn('w:tr')):
+        props = tr.get_or_add_trPr()
+        if props.find(qn('w:cantSplit')) is None: etree.SubElement(props, qn('w:cantSplit'))
+
 # ------------------------------------------------------------------ marks and their notes
 NOTE_MARKS = '*∗†‡§'                    # what a table's note is keyed to (* p < .05)
 NOTE_LABEL_RE = re.compile(r'^\s*notes?\s*[.:]\s*', re.I)      # "Note. * p < .05"
@@ -225,6 +232,17 @@ def _note_mark(el):
     '''The mark a table note explains, its "Table notes." label left out; None if it isn't one.'''
     m = NOTE_RE.match(_said(el).replace('Table notes. ', '', 1))
     return m[1] if m else None
+
+def _relabel(el, label):
+    '''Start a note with label in place of its own ("Note."), which may be typed in several runs.'''
+    said = _said(el)
+    m = NOTE_LABEL_RE.match(said)
+    start = m.end() if m else len(said) - len(said.lstrip())
+    texts = [x for x in el.iter(qn('w:t')) if x.text]
+    for x in texts:
+        cut = min(start, len(x.text)); start -= cut
+        x.text = x.text[cut:]
+    texts[0].text = label + texts[0].text
 
 def table_notes(where):
     '''After a slide is written: a note that explains a table's marks is moved from after the table to
@@ -265,10 +283,7 @@ def table_notes(where):
         notes = [e for e in notes if e not in shared]
         for k, e in enumerate(notes):
             if k == 0:
-                texts = [x for x in e.iter(qn('w:t')) if (x.text or '').strip()]
-                rest = NOTE_LABEL_RE.sub('', texts[0].text, count=1).lstrip()
-                if not rest and len(texts) > 1: texts[1].text = texts[1].text.lstrip()
-                texts[0].text = 'Table notes. ' + rest
+                _relabel(e, 'Table notes. ')
             _lead(tbl).addprevious(e)
         if notes:
             ctx.notes.table_notes[tbl] = ctx.notes.table_notes.get(tbl, []) + notes
@@ -602,6 +617,23 @@ def cell_pieces(tc):
             elif c.tag != q('mc', 'Fallback'): yield from walk_(c)
     yield from walk_(tc)
 
+def _raised(piece):
+    '''Whether one of a cell's text runs is a superscript: (text, its a:r).'''
+    rpr = piece[1].find(q('a', 'rPr')) if piece[1].tag == q('a', 'r') else None
+    return rpr is not None and int(rpr.get('baseline', '0')) > 0
+
+def cell_lines(tc):
+    '''A cell's pieces (cell_pieces) as (kind, text, element), with a superscript number typed in
+    several runs joined into one.'''
+    out, runs = [], []
+    def flush():
+        out.extend(('run', text, r) for text, r in join_exponents(runs, _raised)); runs.clear()
+    for kind, el in cell_pieces(tc):
+        if kind == 'run': runs.append((''.join(x.text or '' for x in el.iter(q('a', 't'))), el))
+        else: flush(); out.append((kind, '', el))
+    flush()
+    return out
+
 def cell_text(tc):
     '''A table cell's text on one line, a space between its lines: its runs and fields, and its
     equations' text; not an equation's fallback.'''
@@ -732,8 +764,15 @@ def emit_table(gf, where):
         for j, tc in enumerate(src[i]):
             par = t.cell(k, j).paragraphs[0]
             worded = False      # whether the last piece was math or a power, written as words
-            sign = ''           # a superscript minus waiting for its number
-            for kind, ar in cell_pieces(tc):
+            pieces = cell_lines(tc)
+            def not_a_power_here(typed):
+                ctx.review.append(f'{where}: "{typed.strip()}" in a table cell looks like a '
+                                  'charge, a mass number or a note number, not a power, so it is '
+                                  'left as typed (a screen reader may not say it; consider words)')
+            def power_said(typed, words):
+                ctx.notes.changes.append((where, 'superscript', typed, words))
+                stats_inc('superscripts as words')
+            for at, (kind, txt, ar) in enumerate(pieces):
                 if kind == 'line':
                     if any(par._p.find(tag) is not None for tag in (qn('w:r'), q('m', 'oMath'))):
                         par = t.cell(k, j).add_paragraph()
@@ -748,19 +787,12 @@ def emit_table(gf, where):
                     else:
                         par._p.append(clean_math(ar)); worded = False
                     continue
-                txt = ''.join(x.text or '' for x in ar.iter(q('a', 't')))
                 if not txt: continue
                 rpr = ar.find(q('a', 'rPr'))
                 base = int(rpr.get('baseline', '0')) if rpr is not None else 0
-                nxt = ar.getnext()
-                after, up = '', False           # the next run's text, and whether it's superscript
-                if nxt is not None:
-                    after = ''.join(x.text or '' for x in nxt.iter(q('a', 't')))
-                    nxt_rpr = nxt.find(q('a', 'rPr'))
-                    up = nxt_rpr is not None and int(nxt_rpr.get('baseline', '0')) > 0
-                if base > 0 and up and re.fullmatch(r'\s*[-−–]\s*', txt) and re.match(r'\d', after):
-                    sign = '−'; continue         # a superscript minus typed apart from its number
-                txt, sign = sign + txt, ''
+                # the next run's text, and whether it's superscript
+                nxt = pieces[at + 1] if at + 1 < len(pieces) else ('', '', None)
+                after = nxt[1]; up = nxt[0] == 'run' and _raised(nxt[1:])
                 if worded and re.match(r'\w', txt): txt = ' ' + txt
                 worded = False
                 if base > 0 and ctx.S.SUPERSCRIPTS_AS_WORDS and re.fullmatch(r'\s*[−-]?\d+\s*', txt):
@@ -769,14 +801,16 @@ def emit_table(gf, where):
                     if up: after = after.translate({ord('+'): '⁺', ord('-'): '⁻', ord('−'): '⁻'})
                     if not_a_power(par.text, after):
                         run = par.add_run(txt); run.font.superscript = True
-                        ctx.review.append(f'{where}: "{txt.strip()}" in a table cell looks like a charge, a mass number or a note number, not a power, so it is left as typed (a screen reader may not say it; consider words)')
+                        not_a_power_here(txt)
                         continue
                     words = superscript_words(txt.strip(), par.text)
                     sym = (re.findall(r'\S+$', par.text) or [''])[0]
-                    ctx.notes.changes.append((where, 'superscript', f'{sym}^{txt.strip()}', f'{sym}{words}'))
-                    run = par.add_run(words); stats_inc('superscripts as words'); worded = True
+                    power_said(f'{sym}^{txt.strip()}', f'{sym}{words}')
+                    run = par.add_run(words); worded = True
                     if i == 0 and has_header: run.bold = True
                     continue
+                if ctx.S.SUPERSCRIPTS_AS_WORDS and SUP_CHARS_RE.search(txt):     # typed as ² or ⁻¹²
+                    txt, worded = typed_powers(txt, par.text, power_said, not_a_power_here)
                 # the spaces around a run's text are kept: they may part it from a formatted word
                 edge = re.fullmatch(r'(\s*)(.*?)(\s*)', txt, re.S)
                 run = par.add_run(edge[1] + clean_text(edge[2]) + edge[3] if txt.strip() else txt)
@@ -795,12 +829,16 @@ def emit_table(gf, where):
     shown = {(i, j): cell_said(t.cell(k, j)._tc)
              for k, i in enumerate(keep) for j in range(len(src[i]))}
     ctx.notes.shown[t._tbl] = (data, shown, has_header or not data[0][0])
+    ctx.notes.kept_rows[t._tbl] = keep
     if axes: add_axis_line(t._tbl, axes, where)
     for old_el in steps: ctx.notes.filled_by[old_el] = t._tbl
     if steps and ctx.S.SLIDE_HEADINGS: add_step_line(t._tbl, steps[-1])
     if not ctx.S.SLIDE_HEADINGS: carry_notes(steps)
     for row, col, words in ctx.notes.header_math.pop(nv.get('id') if nv is not None else None, []):
         add_cell_words(t._tbl, row, col, words)
+    for old_el in steps:            # a symbol beside a cell of the copy this table replaces
+        for i, j, words in ctx.notes.cell_words.get(old_el, []):
+            if words not in shown.get((i, j), ''): add_cell_words(t._tbl, keep.index(i), j, words)
     say_edge_labels(gf, key, tbl=t._tbl)
     if box is not None:
         ctx.notes.slide_tables.append((box, heights, t._tbl))
@@ -849,3 +887,7 @@ def add_cell_words(tbl, row, col, words):
     t = etree.SubElement(r, qn('w:t')); t.text = (', ' if had else '') + words
     t.set('{http://www.w3.org/XML/1998/namespace}space', 'preserve')
     ctx.notes.changes.append((ctx.notes.where, 'symbol into a table cell', words, (had + ', ' + words) if had else words))
+    if tbl in ctx.notes.kept_rows:          # so that a line standing in for this table says it too
+        i, j = ctx.notes.kept_rows[tbl][trs.index(tr)], tcs.index(tc)
+        ctx.notes.shown[tbl][1][i, j] = cell_said(tc)
+        ctx.notes.cell_words.setdefault(tbl, []).append((i, j, words))

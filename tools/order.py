@@ -236,10 +236,34 @@ def _drawn_box(el, slide):
     return x + (w - h) / 2, y + (h - w) / 2, h, w
 
 
+def _turn(el):
+    '''How an object's words are turned: the object's rotation, in degrees clockwise from 0 to 360,
+    and the direction of the text inside it ('horz' unless it is a sideways label).'''
+    xf = el.find(P + 'spPr/' + A + 'xfrm')
+    props = el.find(P + 'txBody/' + A + 'bodyPr')
+    turned = int(xf.get('rot', '0')) / 60000 % 360 if xf is not None else 0
+    return turned, props.get('vert', 'horz') if props is not None else 'horz'
+
+
 def _words_box(el, slide):
-    '''About where an object's words are drawn, as (x, y, width, height): narrowed across to its
-    longest line (contrast.text_box()), and down to its lines, when it says where in the box they
-    sit. A table counts its whole box.'''
+    '''About where an object's words are drawn, as (x, y, width, height), turned with the object to
+    the nearest quarter turn. A sideways label (text turned inside its box) counts its whole box.'''
+    whole = contrast.box(el, slide)
+    turned, vert = _turn(el)
+    if vert != 'horz': return _drawn_box(el, slide)
+    area, quarters = _level_words_box(el, slide), round(turned / 90) % 4
+    if area is None or not quarters: return area
+    # The words' middle turns about the object's middle.
+    x, y, w, h = area
+    mx, my = whole[0] + whole[2] / 2, whole[1] + whole[3] / 2
+    dx, dy = x + w / 2 - mx, y + h / 2 - my
+    for _ in range(quarters): dx, dy, w, h = -dy, dx, h, w
+    return mx + dx - w / 2, my + dy - h / 2, w, h
+
+
+def _level_words_box(el, slide):
+    '''_words_box() before any turn: narrowed across to the longest line (contrast.text_box()), and
+    down to its lines, when it says where in the box they sit. A table counts its whole box.'''
     b = contrast.box(el, slide)
     body = el.find(P + 'txBody')
     if b is None or body is None: return b
@@ -303,6 +327,20 @@ def covered(before, after):
     return found
 
 
+def not_compared(before, after):
+    '''What covered() can't judge in the deck after: (slides with no match in the deck before,
+    slides with text at a slant), counted from 1.'''
+    old = {s.slide_id for s in Presentation(before).slides}
+    new, slanted = [], []
+    for n, slide in enumerate(Presentation(after).slides, 1):
+        if slide.slide_id not in old: new.append(n); continue
+        for el in slide.shapes._spTree.iter(P + 'sp'):
+            off = _turn(el)[0] % 90
+            if min(off, 90 - off) > 10 and any((t.text or '').strip() for t in el.iter(A + 't')):
+                slanted.append(n); break
+    return new, slanted
+
+
 def main():
     ap = argparse.ArgumentParser(description='Check reading order, or record it and see what changed.')
     ap.add_argument('mode', choices=['check', 'snapshot', 'diff', 'covered'])
@@ -337,6 +375,10 @@ def main():
             print(f'slide {n:>3}  {what} now covers about {share:.0%} of {words[:40]!r}')
         print(f'{len({n for n, *_ in found})} slide(s) to look at' if found
               else 'no text newly covered')
+        new, slanted = not_compared(a.first, a.second)
+        said = lambda ns: 'slide(s) ' + ', '.join(map(str, ns))
+        if new: print(f'not checked: {said(new)}, not in the earlier copy')
+        if slanted: print(f'estimated only: {said(slanted)}, with text at a slant')
         return
     report = diff(_load(a.first), _load(a.second))
     for label, lines in report:

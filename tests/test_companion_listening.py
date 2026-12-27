@@ -1,6 +1,7 @@
 '''Tests for what the Word companion changes for listening, and what it keeps from slide to slide:
 negative numbers and signs across formatting, equations, table notes, repeats under a repeated
-title, tables under a new title, and the flags for links, marks and fill-in lines.'''
+title, tables under a new title, steps numbered by their text box, and the flags for links, marks
+and fill-in lines.'''
 import contextlib, io, os, sys, tempfile, unittest
 from docx import Document
 from docx.oxml.ns import qn
@@ -13,7 +14,7 @@ from pptx.util import Inches
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
 sys.path.insert(0, TOOLS); sys.path.insert(0, HERE)
-from decks import M, describe, inline_math, mark_decorative, png
+from decks import A, M, describe, inline_math, mark_decorative, png
 from word_companion.convert import convert
 from word_companion.settings import Settings
 
@@ -310,6 +311,9 @@ class TableNotes(unittest.TestCase):
         d.box(('Note.', 'i'), ' * p < .05'); d.convert()            # the label in its own run
         self.assertEqual(d.lines[1], 'Table notes. * p less than .05')
         d = Deck(); d.slide('One'); d.table(*self.ROWS)
+        d.box(('Note', 'i'), '. * p < .05'); d.convert()            # the period apart from the word
+        self.assertEqual(d.lines[1], 'Table notes. * p less than .05')
+        d = Deck(); d.slide('One'); d.table(*self.ROWS)
         d.box('Note. Ages are in years'); d.convert()
         self.assertEqual(d.lines[2], 'Note. Ages are in years')
 
@@ -399,10 +403,51 @@ class TableCells(unittest.TestCase):
         self.assertEqual(up(('10', 0), ('−', 1), ('6', 1)), ['10 to the power of negative 6'])
         self.assertEqual(up(('Ca', 0), ('2', 1), ('+', 1)), ['Ca2+'])       # a charge, not a power
         self.assertEqual(up(('Cl', 0), ('−', 1)), ['Cl−'])
+        self.assertEqual(up(('10', 0), ('−', 1), ('1', 1), ('2', 1)),
+                         ['10 to the power of negative 12'])
+
+    def test_a_power_typed_as_a_character(self):
+        '''Read as in a sentence, unless the setting leaves powers as typed.'''
+        for typed, heard in (('R²', 'R-squared'), ('10⁻¹²', '10 to the power of negative 12'),
+                             ('Ca²⁺', 'Ca²⁺')):
+            with self.subTest(typed):
+                self.assertEqual(self.cell(lambda f, t=typed: setattr(f, 'text', t)), [heard])
+        d = Deck(); d.slide('One'); d.table(('Term', 'Fit'), ('Model', 'R²'))
+        self.assertEqual(d.convert(SUPERSCRIPTS_AS_WORDS=False).lines[1][1][1], 'R²')
+
+    def test_no_row_splits_over_two_pages(self):
+        d = Deck(); d.slide('One'); d.table(('Term', 'Slope'), ('Age', '0.32')); d.convert()
+        for row in d.doc.tables[0].rows:
+            self.assertIsNotNone(row._tr.find(qn('w:trPr') + '/' + qn('w:cantSplit')))
 
     def test_a_letter_after_a_power(self):
         self.assertEqual(self.runs(('x', ''), ('2', 'sup'), ('y', '')), ['x squared y'])
         self.assertEqual(self.runs(('10', ''), ('4', 'sup'), (' people', '')), ['10 to the power of 4 people'])
+
+
+class NumberedSteps(unittest.TestCase):
+    def test_numbers_set_on_the_text_box(self):
+        '''Numbers that come from the text box's list style, not from each line, starting at 5.'''
+        d = Deck(); d.slide('Steps'); box = d.box('Draw a sample')
+        box.text_frame.add_paragraph().text = 'Take its mean'
+        style = box._element.find('.//' + '{%s}lstStyle' % A)
+        level = etree.SubElement(style, '{%s}lvl1pPr' % A)
+        etree.SubElement(level, '{%s}buAutoNum' % A, type='arabicPeriod', startAt='5')
+        d.convert()
+        steps = [p for p in d.doc.paragraphs if p.text in ('Draw a sample', 'Take its mean')]
+        self.assertEqual([p.style.name for p in steps], ['List Number'] * 2)
+        starts = [x.get(qn('w:val')) for x in
+                  d.doc.part.numbering_part.element.iter(qn('w:startOverride'), qn('w:start'))]
+        self.assertIn('5', starts)
+
+
+class UnclearLetters(unittest.TestCase):
+    def test_f_of_x_stays_an_equation_and_is_flagged(self):
+        d = Deck(); d.slide('One'); d.math(RUN % 'f(x)', 'Here is '); d.convert()
+        self.assertEqual(sum(1 for _ in d.doc.element.body.iter('{%s}oMath' % M)), 1)
+        self.assertIn('"f(x)" stays an equation', d.report)
+        d = Deck(); d.slide('One'); d.math(RUN % 'P(A)', 'Here is '); d.convert()
+        self.assertEqual(d.lines[1], 'Here is P of A')
 
 
 class ChangedFormulas(unittest.TestCase):
@@ -633,6 +678,18 @@ class TablesUnderTitles(unittest.TestCase):
             'Slide 2: Errors', 'Two', 'Added to the table: Control, Mean: 4.2.',
             'Slide 3: Errors', 'Three',
             'Added to the table: Treated, Mean: 5.1. The full table:', full])
+
+    def test_a_symbol_beside_a_table_that_is_filled_in(self):
+        '''A symbol just under a column belongs to its last cell, in the line for this step of the
+        table and in the full table.'''
+        d = Deck()
+        d.slide('Errors'); t = d.table(*self.FULL)
+        d.y = 1.5 + sum(row.height for row in t.rows) / 914400
+        box = d.math(RUN % 'μ=4'); box.left, box.width = Inches(4.5), Inches(1.5)
+        d.slide('Errors'); d.table(*self.FULL, ('Treated', '5.1')); d.convert()
+        self.assertIn('Control, Mean: 4.2, mu equals 4.', d.lines[1])
+        self.assertIn([['Group', 'Mean'], ['Control', '4.2, mu equals 4'], ['Treated', '5.1']],
+                      d.lines)
 
     def test_many_values_at_once_are_counted(self):
         d = Deck(); rows = [('Case', 'Rank')] + [(c, '') for c in 'ABCDEFGH']

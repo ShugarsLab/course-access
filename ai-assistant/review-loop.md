@@ -52,7 +52,7 @@ DONE
 - **The instructor's own notes are kept apart.** The block opens with a fixed header, so the assistant can find and remove its own text, and text below a `***` line is the instructor's and never changed.
 - **Objects are named by labels both sides can see.** Short labels such as [a] and [b] are written into the objects' names, which the Reading Order Pane shows, so a finding and the pane point at the same object. Never refer to an object by an internal id: PowerPoint shows it nowhere.
 - **A copy handed back during the review shows where things stand:** replies already carried out become DONE items saying what was done, the rest stay OPEN, and the hand-back says which copy to keep reviewing in.
-- **Keep a copy with the notes, then clear the review blocks before shipping** (screen readers read speaker notes), along with the labels in the object names. The copy is the only record of the review. Speaker notes kept for teaching stay.
+- **Clear the review blocks before shipping, in a second copy of the instructor's reviewed copy** (screen readers read speaker notes), along with the labels in the object names. The instructor keeps the reviewed copy as the record of the review; decisions they gave in the chat go in the summary. Speaker notes kept for teaching stay.
 
 In a multi-stage review ([slides](../guide/slides.md)), each stage's block lists that stage's proposals as OPEN items whose default is to carry them out, except a correction, whose default is the original; saying "done" accepts every default not skipped. In a [single-stage review](../guide/slides.md#single-stage-review), most items are already DONE, and only what needs direction is OPEN.
 

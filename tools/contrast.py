@@ -435,22 +435,35 @@ def drawn(spTree, scheme, part=None, skip_placeholders=False):
     return out
 
 
-def run_color(r, para, body, sp, scheme, inherited, fallback=None):
-    '''A run's text color, looked for as PowerPoint does: the run, its paragraph, the text box's list
-    style, the placeholder's on the layout and master and the master's text styles (inherited), a
-    table style's text color (fallback), and otherwise the theme's text color, tx1. None, for a
-    color that can't be worked out, if the first fill found holds no color.'''
-    of_fill = lambda fill: color_of(fill[0], scheme) if len(fill) else None
+def run_fill(r, para, body, inherited):
+    '''The fill that gives a run its text color, looked for as PowerPoint does: the run, its
+    paragraph, the text box's list style, then the placeholder's on the layout and master and the
+    master's text styles (inherited). None if none of them says.'''
     rp = r.find(A + 'rPr')
     for src in (rp, para.find(A + 'pPr/' + A + 'defRPr')):
         if src is not None and src.find(A + 'solidFill') is not None:
-            return of_fill(src.find(A + 'solidFill'))
+            return src.find(A + 'solidFill')
     lvl = int(para.find(A + 'pPr').get('lvl', '0')) if para.find(A + 'pPr') is not None else 0
     lst = body.find(A + 'lstStyle') if body is not None else None
     for st in ([lst] if lst is not None else []) + inherited:
         d = st.find(A + f'lvl{lvl + 1}pPr/' + A + 'defRPr') if st is not None else None
         if d is not None and d.find(A + 'solidFill') is not None:
-            return of_fill(d.find(A + 'solidFill'))
+            return d.find(A + 'solidFill')
+    return None
+
+
+def see_through(fill):
+    '''Whether a text color is see-through, partly or fully: its contrast isn't its color's.'''
+    alpha = fill.find('.//' + A + 'alpha') if fill is not None else None
+    return alpha is not None and int(alpha.get('val', '100000')) < 100000
+
+
+def run_color(r, para, body, sp, scheme, inherited, fallback=None):
+    '''A run's text color: its fill's (run_fill()), else a table style's text color (fallback), else
+    the theme's text color, tx1. None, for a color that can't be worked out, if the fill holds no
+    color.'''
+    fill = run_fill(r, para, body, inherited)
+    if fill is not None: return color_of(fill[0], scheme) if len(fill) else None
     if fallback is not None: return fallback          # a table style's text color
     return color_of(etree.fromstring(f'<a:schemeClr xmlns:a="{A[1:-1]}" val="tx1"/>'), scheme)
 
@@ -691,8 +704,10 @@ def check(path, show_all=False, wcag_large=False):
     A picture fill close to one color (a paper or linen texture) counts as its average color, and
     the report says so. An equation's text is checked like any other run. Theme colors go through
     the slide's own master's theme and color map, with their modifiers. A run with no color of its
-    own takes one as PowerPoint does (run_color()). The background is the shape under the middle of
-    the text, so text that runs partly over another color is judged by its middle.
+    own takes one as PowerPoint does (run_color()). See-through text is fainter than its color, so
+    it fails if the color does, and is listed as not checked otherwise. The background is the shape
+    under the middle of the text, so text that runs partly over another color is judged by its
+    middle.
 
     Slides count from 1. With show_all, passing pairs are printed too.
     '''
@@ -703,6 +718,7 @@ def check(path, show_all=False, wcag_large=False):
                               # and each kind of text with that pair (where it's drawn, role, size)
     hidden = set()
     unresolved = {}           # slide -> runs whose text color couldn't be worked out
+    clear = {}                # slide -> the start of the first run whose text is see-through
     print(f'===== {path}' + (f'   (font sizes scaled by {scale:.2f} to a 13.33-inch slide)' if abs(scale - 1) > 0.01 else ''))
     for n, slide in enumerate(prs.slides, 1):
         if slide._element.get('show') in ('0', 'false'): hidden.add(n)
@@ -806,6 +822,8 @@ def check(path, show_all=False, wcag_large=False):
                         else:
                             if worst is not None: run_bg = worst
                             cr = ratio(fg, run_bg) if over is None else over[1]
+                            if cr >= need and see_through(run_fill(r, para, body, inherited)):
+                                clear.setdefault(n, text.strip()); continue   # fainter than this
                             if cr >= need and not show_all: continue
                             verdict = 'FAIL' if cr < need else 'ok'
                             if over is None:
@@ -874,6 +892,9 @@ def check(path, show_all=False, wcag_large=False):
     if unresolved:
         print(f'  not checked: {sum(unresolved.values())} run(s) of text whose color couldn\'t be worked out, on '
               f'{on(sorted(unresolved))}; check by eye')
+    if clear:
+        print(f'  not checked: see-through text on {on(sorted(clear))} (such as '
+              f'{clear[min(clear)][:40]!r}); check by eye, or make the text solid')
     return fails
 
 

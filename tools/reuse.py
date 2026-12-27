@@ -151,6 +151,19 @@ def match_pictures(new_path, shipped_paths):
     return out
 
 
+def deck_names(paths):
+    '''A name for each earlier deck, all different: its file name, with as many of the folders above
+    it as it takes to tell two decks apart (2024/Week1 and 2025/Week1).'''
+    parts = [Path(p).resolve().with_suffix('').parts for p in paths]
+    names = []
+    for k, own in enumerate(parts):
+        others = [p for j, p in enumerate(parts) if j != k and p != own]
+        n = next((n for n in range(1, len(own)) if all(p[-n:] != own[-n:] for p in others)),
+                 len(own))
+        names.append('/'.join(own[-n:]))
+    return names
+
+
 def main():
     ap = argparse.ArgumentParser(description='Find slides and pictures already remediated in an earlier deck.')
     ap.add_argument('deck', help='the new deck')
@@ -162,10 +175,9 @@ def main():
     if a.csv:
         ooxml.check_output(a.csv, [a.deck] + [d for group in a.prior for d in group])
     prior, shipped_paths = {}, {}
-    for files in a.prior:
-        if len(files) > 2:
-            ap.error('--prior takes one or two decks: the untouched copy and the shipped deck')
-        name = Path(files[-1]).stem
+    if any(len(files) > 2 for files in a.prior):
+        ap.error('--prior takes one or two decks: the untouched copy and the shipped deck')
+    for files, name in zip(a.prior, deck_names([files[-1] for files in a.prior])):
         shipped = slides(files[-1])
         prior[name] = (slides(files[0]) if len(files) == 2 else shipped, shipped)
         shipped_paths[name] = files[-1]

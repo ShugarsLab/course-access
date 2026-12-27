@@ -805,6 +805,9 @@ class HouseStyle(unittest.TestCase):
         self.assertEqual(self.changed(st), {k: v for k, v in sets.items() if k != 'JOIN_LABELS'})
         self.assertIn('How close to the slides: set by their own entries instead: '
                       'JOIN_LABELS = True', st.read_notes)
+        # the entry's own choice wins in either order
+        self.assertEqual(self.changed(self.read(labels.format('join them') + close)),
+                         self.changed(st))
 
     def test_how_close_other_choices(self):
         entry = '### How close to the slides\n- **My choice:** {}\n'
@@ -812,6 +815,11 @@ class HouseStyle(unittest.TestCase):
         st = self.read(entry.format('Reads on its own'))
         self.assertEqual(self.changed(st), {'BUILD_RANGES': True, 'BUILD_JOIN': 'same title'})
         self.assertTrue(any('connecting sentences are written by hand' in f for f in st.read_flags))
+        self.assertTrue(any('same title share a heading' in f for f in st.read_flags))
+        st = self.read(entry.format('Reads on its own') + '### Slide numbers and headings\n'
+                       '- **My choice:** every slide; a build shares one heading\n')
+        if st.BUILD_JOIN != 'same title':
+            self.assertFalse(any('same title share a heading' in f for f in st.read_flags))
         st = self.read(entry.format('balanced, or close to the slides'))
         self.assertEqual(self.changed(st), {})
         self.assertTrue(any('could not be read' in f for f in st.read_flags))
