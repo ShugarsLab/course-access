@@ -3,6 +3,7 @@
     the title slide's lines (is_title_slide, front_matter)
     each slide's numbered heading (slide_heading)'''
 import difflib, re
+import ooxml
 from . import context as ctx
 from .common import clean_text, clean_title, is_decorative, q, stats_inc
 from .text import _lvl_ppr, _ph_match, para_level
@@ -11,7 +12,7 @@ def agenda_items(slide, emphasis=False):
     '''An agenda slide's items: (level, text), or (level, text, bold) with emphasis.'''
     items = []
     for sh in slide.shapes:
-        if not sh.has_text_frame or sh == slide.shapes.title: continue
+        if not sh.has_text_frame or sh == ooxml.title_shape(slide): continue
         for para in sh.text_frame.paragraphs:
             t = ''.join(r.text for r in para.runs).strip()
             if t: items.append((para.level, t, is_bold(para._p, sh._element, slide)) if emphasis else (para.level, t))
@@ -121,7 +122,7 @@ def agenda_plan(slides, agendas):
             if first[k][0] < lvl: break
             if first[k][0] == lvl: sibs.insert(0, first[k][1])
         between = [j for j in range(agendas[0] + 1, sec[0]) if j not in agendas]
-        titles = {j: slides[j].shapes.title.text_frame.text if slides[j].shapes.title is not None else '' for j in between}
+        titles = {j: ooxml.title_text(slides[j]) for j in between}
         named = {v[1] for v in out.values()}
         sibs = [t for t in sibs if t not in named and not any(close_titles(t, tt) for tt in titles.values())]
         if sibs:

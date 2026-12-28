@@ -122,7 +122,8 @@ def join_exponents(pieces, raised):
             out.append(pieces[k]); k += 1
     return out
 
-SUB_RUN_RE = re.compile(r'\s*\(?([\w,]{1,4})\)?\s*')    # a subscript run: i, j1, (i)
+# a subscript run: i, j1, (i), or a word (Y with "predicted" under it)
+SUB_RUN_RE = re.compile(r'\s*\(?([\w,]{1,4}|[A-Za-z]{5,15})\)?\s*')
 
 POWER_END_RE = re.compile(r'(?: squared| cubed| to the power of (?:negative )?\d+)$')
 

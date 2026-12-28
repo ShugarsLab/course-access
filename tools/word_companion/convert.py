@@ -201,7 +201,7 @@ def slide_text(slide):
     described figures, as two dicts of {paragraph key: its text}: what is read, and what is marked
     decorative.'''
     shown, decorative = {}, {}
-    title = slide.shapes.title._element if slide.shapes.title is not None else None
+    title = getattr(ooxml.title_shape(slide), '_element', None)
     def collect(container, hidden):
         for child in container:
             el = unwrap(child)
@@ -243,7 +243,7 @@ def repeats_marked_decorative(slide, before):
     description left, or only a file name or placeholder -> that slide; the same dict for this
     slide).'''
     again, opened, back, now = set(), set(), {}, {}
-    number, title = ctx.notes.number_now, slide.shapes.title
+    number, title = ctx.notes.number_now, ooxml.title_shape(slide)
     def keys(el):
         if local(el) == 'graphicFrame' and el.find('.//' + q('a', 'tbl')) is not None:
             return ['TBL|' + repr(table_data(el.find('.//' + q('a', 'tbl'))))]
@@ -324,8 +324,7 @@ def links_lost(slides):
     from the same slide, or from the slide before with the same title (a build, whose repeated
     lines are written once).'''
     from .text import R_ID
-    titles = [norm_title(s.shapes.title.text_frame.text) if s.shapes.title is not None else ''
-              for s in slides]
+    titles = [norm_title(ooxml.title_text(s)) for s in slides]
     listed = set()
     for i, s in enumerate(slides):
         for h in s._element.iter(q('a', 'hlinkClick')):
@@ -352,7 +351,7 @@ class SlideWriter:
     def __init__(self, slides, ts, title):
         self.ts, self.title = ts, title
         self.failures = []                          # (what was skipped, traceback): slide numbers, step names
-        agendas = [i for i, s in enumerate(slides) if s.shapes.title is not None and ctx.S.AGENDA_RE.match(s.shapes.title.text_frame.text)]
+        agendas = [i for i, s in enumerate(slides) if ctx.S.AGENDA_RE.match(ooxml.title_text(s))]
         try:
             self.plan = agenda_plan(slides, agendas)
         except Exception as e:                      # the deck is still converted, without section headings
@@ -373,7 +372,7 @@ class SlideWriter:
         has_sections = any(k == 'section' for k, _ in self.plan.values())
         # Without agendas, slides titled "Part 1: ..." (two or more) head the slides after them.
         parts = [] if has_sections else [i for i, s in enumerate(slides)
-                                         if s.shapes.title is not None and ctx.S.PART_RE.match(s.shapes.title.text_frame.text)]
+                                         if ctx.S.PART_RE.match(ooxml.title_text(s))]
         if len(parts) < 2: parts = []
         self.parts = parts
         self.title_level = 3 if has_sections or parts else 2   # slide titles sit under the section headings
@@ -405,7 +404,7 @@ class SlideWriter:
         ctx.notes.reset_slide_state(held=True)
         ctx.notes.this_slide = set(); ctx.notes.this_slide_tables = []
         ctx.notes.last_title = None; self.run = None
-        try: tt = ' '.join(s.shapes.title.text_frame.text.replace('\x0b', ' ').split()) if s.shapes.title is not None else ''
+        try: tt = ' '.join(ooxml.title_text(s).replace('\x0b', ' ').split())
         except Exception: tt = ''
         ctx.notes.doc.add_heading(slide_heading(n, n, tt), level=self.title_level if self.in_section else 2)
         ctx.notes.doc.add_paragraph(SKIPPED_LINE)
@@ -427,8 +426,8 @@ class SlideWriter:
         if self.early and self.early[0] == i:
             h = clean_title(self.early[1])
             ctx.notes.doc.add_heading(h, level=2); ctx.notes.section_heading = h; self.in_section = True
-        t_el = s.shapes.title._element if s.shapes.title is not None else None
-        tt = ' '.join(s.shapes.title.text_frame.text.replace('\x0b', ' ').split()) if t_el is not None else ''
+        t_el = getattr(ooxml.title_shape(s), '_element', None)
+        tt = ' '.join(ooxml.title_text(s).replace('\x0b', ' ').split())
         # Repeats are skipped only within a build: a slide with the slide before's title (or both
         # untitled). Under a new title, a repeated line is kept, or the new slide loses it
         # (an equation, or a symbol's meaning, repeated on a new slide).
@@ -520,7 +519,8 @@ class SlideWriter:
         '''The title slide: with slide headings, "Slide 1: " and its title, then its other lines;
         then everything on it that isn't a text box.'''
         if ctx.S.SLIDE_HEADINGS:                  # title slide: "Slide 1: " and its title, then its other lines
-            tl = join_lines([' '.join(p.text.replace('\x0b', ' ').split()) for p in s.shapes.title.text_frame.paragraphs
+            paras = ooxml.title_shape(s).text_frame.paragraphs if t_el is not None else []
+            tl = join_lines([' '.join(p.text.replace('\x0b', ' ').split()) for p in paras
                              if p.text.strip()]) if t_el is not None else ''
             ctx.notes.doc.add_heading(slide_heading(1, 1, tl), level=2); stats_inc('slide headings')
             front_matter(self.ts, self.title, skip=t_el, keep_all=True)

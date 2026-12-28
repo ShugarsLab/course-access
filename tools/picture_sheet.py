@@ -18,8 +18,13 @@ It writes a folder:
     crops/          each placement as shown on its slide (s08-id368.png, ...)
     images/         each image file once, however often it is used (named by a short fingerprint)
 
+With --one-file it writes a single page instead (deck_pictures.html), with the images inside it as
+JPEGs, so it can be sent or put in a shared folder. An assistant that needs the images as files, or
+pictures.json, uses the folder.
+
 Usage:
     python3 picture_sheet.py deck.pptx [-o deck_pictures]
+    python3 picture_sheet.py deck.pptx --one-file              # deck_pictures.html
     python3 picture_sheet.py deck.pptx --render deck.pdf       # a PDF exported from this deck
     python3 picture_sheet.py deck.pptx --render slide_pngs/    # one PNG per slide
 
@@ -40,9 +45,9 @@ don't, and the sheet says which.
 
 Shape ids are the ones `alt_audit.py` and the other tools print, and the ones `decorate.py` takes;
 pictures inside groups count. It reports; it doesn't change the deck. The output folder must not
-exist yet, and the page needs the folders beside it: share the whole folder.
+exist yet, and the page needs the folders beside it: share the whole folder, or use --one-file.
 '''
-import argparse, glob, hashlib, html, io, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, base64, glob, hashlib, html, io, json, os, re, shutil, subprocess, sys, tempfile
 from datetime import date
 try:
     from pptx import Presentation
@@ -58,6 +63,7 @@ A = ooxml.A
 R = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}'
 WIDTH = 1600            # pixels across a rendered slide
 IMAGE_MAX = 800         # longest side of an image written to images/
+ONE_FILE_QUALITY = 80   # JPEG quality of the images inside a one-file sheet
 OFF_SLIDE = 0.95        # note a picture when less than this share of it is on the slide
 LIBREOFFICE = ('soffice', 'libreoffice', '/Applications/LibreOffice.app/Contents/MacOS/soffice',
                r'C:\Program Files\LibreOffice\program\soffice.exe',    # Windows' usual places
@@ -333,8 +339,42 @@ def build(deck, out, given=None):
     return meta, rows
 
 
-def page_html(meta, rows):
-    '''The sheet as one page: a table per slide; each picture as shown, on its own, described.'''
+def inside(path):
+    '''An image file as a data: address, to put it in the page itself: a JPEG, on white where it is
+    see-through.'''
+    with Image.open(path) as im:
+        im = im.convert('RGBA')
+        flat = Image.new('RGB', im.size, 'white')
+        flat.paste(im, mask=im.getchannel('A'))
+    buf = io.BytesIO()
+    flat.save(buf, 'JPEG', quality=ONE_FILE_QUALITY)
+    return 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode('ascii')
+
+
+def to_share(source, given=None):
+    '''Where the crops come from, for a page that may be sent on: a render's name without its path,
+    and no message from LibreOffice, which can name files on this computer.'''
+    if source.startswith('none: LibreOffice failed'):
+        return 'none: the slides couldn\'t be rendered'
+    return source.replace(given, os.path.basename(os.path.normpath(given))) if given else source
+
+
+def one_file(deck, out, given=None):
+    '''Write the sheet for deck as a single page, out. Returns (meta, rows), as build() does, with
+    the full message about the render, for whoever runs this.'''
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = os.path.join(tmp, 'sheet')
+        meta, rows = build(deck, folder, given)
+        shared = {**meta, 'crops_from': to_share(meta['crops_from'], given)}
+        with open(out, 'w', encoding='utf-8') as f:
+            f.write(page_html(shared, rows, folder))
+    return meta, rows
+
+
+def page_html(meta, rows, folder=None):
+    '''The sheet as one page: a table per slide; each picture as shown, on its own, described. With
+    folder, the images there go inside the page. An image used again isn't put in twice: the row
+    points to the first. Following an image's link then shows it larger, in place.'''
     e = html.escape
     css = ('body{font-family:system-ui,sans-serif;margin:2em;max-width:72em}'
            'table{border-collapse:collapse;width:100%;margin-bottom:2em}'
@@ -343,6 +383,18 @@ def page_html(meta, rows):
            'th[scope=row] small{font-weight:normal;overflow-wrap:anywhere}'
            '@media (max-width:900px){body{margin:1em}table,tbody,tr,th,td{display:block}'
            'thead{display:none}td img{max-width:100%}tr{margin-bottom:1em}}')
+    if folder:
+        css += ('td a:target img{max-width:none;max-height:none}summary{cursor:pointer}'
+                'details img{max-width:100%}')
+    placed = {}                             # an image's path: the id of its place in the page
+    def picture(path, alt, key):
+        if not folder:
+            return f'<a href="{e(path)}"><img src="{e(path)}" alt="{alt}"></a>'
+        if path in placed:
+            return f'<a href="#{placed[path]}">Shown above</a>'
+        placed[path] = key
+        return (f'<a id="{key}" href="#{key}"><img src="{inside(os.path.join(folder, path))}" '
+                f'alt="{alt}"></a>')
     out = ['<!DOCTYPE html>', '<html lang="en"><head><meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width, initial-scale=1">',
            f'<title>Pictures in {e(meta["deck"])}</title>', f'<style>{css}</style></head><body>',
@@ -360,19 +412,21 @@ def page_html(meta, rows):
     for n, items in by_slide.items():
         hidden = ' (hidden)' if items[0]['hidden_slide'] else ''
         out.append(f'<h2 id="slide-{n}">Slide {n}{hidden}</h2>')
-        if items[0]['slide_image']:
+        if items[0]['slide_image'] and folder:
+            whole = inside(os.path.join(folder, items[0]['slide_image']))
+            out.append('<details><summary>The whole slide</summary>'
+                       f'<img alt="Slide {n}" src="{whole}"></details>')
+        elif items[0]['slide_image']:
             out.append(f'<p><a href="{e(items[0]["slide_image"])}">The whole slide</a></p>')
         out.append('<table><thead><tr><th scope="col">Picture</th><th scope="col">On the slide</th>'
                    '<th scope="col">The image on its own</th><th scope="col">Description</th>'
                    '</tr></thead><tbody>')
         for r in items:
             sid = f'slide {n}, picture {r["shape_id"]}'
-            crop = (f'<a href="{e(r["crop"])}"><img src="{e(r["crop"])}" '
-                    f'alt="Crop of {sid} as shown"></a>' if r['crop']
-                    else '<span class="missing">no crop</span>')
-            image = (f'<a href="{e(r["image"])}"><img src="{e(r["image"])}" '
-                     f'alt="Image file of {sid}"></a>' if r['image']
-                     else '<span class="missing">not shown</span>')
+            crop = (picture(r['crop'], f'Crop of {sid} as shown', f's{n}-{r["shape_id"]}-crop')
+                    if r['crop'] else '<span class="missing">no crop</span>')
+            image = (picture(r['image'], f'Image file of {sid}', f's{n}-{r["shape_id"]}-image')
+                     if r['image'] else '<span class="missing">not shown</span>')
             if r['decorative']:
                 desc = '<strong>Marked decorative</strong>'
                 if r['description']:
@@ -399,15 +453,22 @@ def main():
     ap = argparse.ArgumentParser(description='Every picture in a deck, as shown and on its own, '
                                              'beside its description.')
     ap.add_argument('deck')
-    ap.add_argument('-o', '--out', help='output folder (default: <deck>_pictures beside the deck)')
+    ap.add_argument('-o', '--out', help='output folder, or page with --one-file (default: '
+                                        '<deck>_pictures beside the deck)')
     ap.add_argument('--render', help='a PDF exported from the deck, or a folder of slide PNGs')
+    ap.add_argument('--one-file', action='store_true',
+                    help='write one page with the images inside it, instead of a folder')
     args = ap.parse_args()
-    out = args.out or os.path.splitext(args.deck)[0] + '_pictures'
+    out = args.out or (os.path.splitext(args.deck)[0] + '_pictures'
+                       + ('.html' if args.one_file else ''))
     if os.path.exists(out):
         sys.exit(f'{out} already exists; choose another folder with -o')
-    meta, rows = build(args.deck, out, args.render)
+    meta, rows = (one_file if args.one_file else build)(args.deck, out, args.render)
     print(f'{out}: {meta["pictures"]} pictures on {meta["slides"]} slides; '
           f'{meta["both_views"]} with both views; crops from {meta["crops_from"]}')
+    if args.one_file:
+        print(f'{os.path.getsize(out) / 1e6:.1f} MB; open it in a browser')
+        return
     print(f'open {os.path.join(out, "index.html")} (keep the folder together: the page uses its '
           f'subfolders)')
 

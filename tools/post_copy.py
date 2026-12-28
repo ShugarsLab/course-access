@@ -13,7 +13,7 @@ decorative (a callout box), listing each by slide, gives every object a short na
 comments. Screen readers read speaker notes too, but only the instructor knows which are meant for
 students, so the slides with notes are listed; --drop-notes removes them, with everything their
 notes pages hold (a link's target too). An animated GIF would keep moving for anyone who opens
-the file, so each is listed, to be made a still picture, and so is each video stored in the deck. A
+the file, so each is listed, to be made a still picture, and so is each video that isn't online. A
 hidden slide is left out of the exported
 PDF but stays in a posted PowerPoint file, where a student can open it (an answer key, say), so a
 deck with hidden slides is copied only once the instructor has chosen: --hidden keep, or --hidden
@@ -267,7 +267,7 @@ def post_copy(deck, out, drop_notes=False, hidden=None):
     every object is given a short name (short_name()); then the comments are removed
     (drop_comments()), and the slide titles stored in the file's properties
     (stored_titles()). Speaker notes are listed, or their pages removed with drop_notes, and
-    animated GIFs and the videos stored in the deck are listed (animated_gifs(), videos()), since
+    animated GIFs and the videos that aren't online are listed (animated_gifs(), videos()), since
     choosing the frame takes a look; a video that is a link to a website stays. Hidden
     slides are kept (hidden='keep') or removed ('drop'); with hidden slides and no choice, the
     script stops before writing anything. Slide numbers printed are the deck's own, with the copy's
@@ -297,7 +297,8 @@ def post_copy(deck, out, drop_notes=False, hidden=None):
             print(f'{said(n)}: group {gid} kept: {why}')
         totals['named'] += short_name(slide)
     gifs = [(n, name) for n, name, _ in animated_gifs(prs) if n not in gone]
-    played = [(n, name) for n, _, name, _, url in videos(prs) if n not in gone and not url]
+    played = [(n, name + (f' ({url})' if url else '')) for n, _, name, _, url in videos(prs)
+              if n not in gone and not url.startswith('http')]
     # A removed slide's comments and notes go with it, so only the other slides are listed.
     commented = [n for n in drop_comments(prs) if n not in gone]
     notes = [n for n in notes_slides(prs) if n not in gone]
@@ -324,7 +325,7 @@ def post_copy(deck, out, drop_notes=False, hidden=None):
               'this copy; before posting, replace it with a still picture that shows its point:')
         for n, name in gifs: print(f'  {said(n)}: {name}')
     if played:
-        print(f'videos stored in this copy, on slide(s) {on(sorted({n for n, _ in played}))}: '
+        print(f'videos that aren\'t online, on slide(s) {on(sorted({n for n, _ in played}))}: '
               'before posting, replace each with a still picture:')
         for n, name in played: print(f'  {said(n)}: {name}')
     for n, name in links:

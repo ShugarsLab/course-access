@@ -84,12 +84,14 @@ These rules apply to any material.
 **Details:**
 
 - **In PowerPoint, type the LaTeX into the equation tool.** PowerPoint's equation editor accepts LaTeX (Equation tab, LaTeX format), so the source behind a LaTeX screenshot can usually be pasted in and converted to a live equation.
+- **Leave room for it.** A live equation is often wider than the typed one it replaces, and some programs' previews can't draw it, so look at it in PowerPoint.
+- **When a script or an assistant makes the change,** use `tools/live_equation.py`, which takes everyday LaTeX and builds the equation as PowerPoint does. An equation written into the file by hand opened in PowerPoint, and then the deck couldn't be saved.
 - **An equation built from text boxes and a drawn line** (a fraction, often) is a picture of one too: make it a live equation.
 - **From Keynote,** equations written in LaTeX with Keynote's equation tool came through our exports to PowerPoint as live PowerPoint equations (re-save the export first: [before you start](slides.md#before-you-start)).
 - **For scans and PDFs,** math OCR tools such as MathPix can turn a page into editable math, which can then go into Word or PowerPoint.
 - **If a picture can't be converted,** write a reading for its alt text (E7 to E11).
 
-**Evidence:** our practice; PowerPoint's LaTeX input from published documentation (Microsoft).
+**Evidence:** our practice; PowerPoint's LaTeX input from published documentation (Microsoft); the deck that couldn't be saved, and equations that broke onto a second line, found by opening assistants' copies in PowerPoint for Mac (one lecture, December 2026).
 
 ---
 

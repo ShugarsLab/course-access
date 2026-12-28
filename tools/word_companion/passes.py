@@ -118,8 +118,12 @@ def number_pass(doc, code_id):
                     ctx.notes.changes.append((where[0], 'left as a year', m.group(0), m.group(0)))
                     return m.group(0)
                 if in_table and ',' not in digits: return m.group(0)
-                # A number in arithmetic (next to =, +, −, ×, /, < or >) stays digits, as in a table.
-                sums = bool(re.search(r'[=+−×÷/<>≤≥]', old[max(0, m.start() - 3):m.start()] + old[m.end():m.end() + 3]))
+                # A number in arithmetic (next to =, +, −, ×, /, < or >, or a sign signs_said() has
+                # already made a word) stays digits, as in a table.
+                before, after = old[:m.start()], old[m.end():]
+                sums = bool(re.search(r'[=+−×÷/<>≤≥]', before[-3:] + after[:3])
+                            or '=' in old and (re.search(r'\b(?:minus|times) $', before)
+                                               or re.match(r' (?:minus|times)\b', after)))
                 said = number_said(whole, frac, bool(dollar), in_table or sums, bool(APPROX_RE.search(old[:m.start()])))
                 if said is None or said == m.group(0): return m.group(0)
                 if re.search(r'[.!?]\s+$', old[:m.start()]) or (not seen and not old[:m.start()].strip()):
@@ -239,6 +243,27 @@ SIGN_RULES = [
                          + r'%?k?)(?![\w.]*[-–]\d)(?![\w])'), r'\1 to \2'),
 ]
 
+# In a line with an equals sign, a minus with a space on each side, or an asterisk, between two
+# numbers: 29.5 - 49.4 = -19.9, (-1.24 * 30) = -37.2. A hyphen with no spaces (5-2 = 3) stays, and
+# so does a star against the number before it only, which marks significance: b = 0.45* (0.12).
+WORKED_RE = re.compile(r'(?<=[\d)%])(?:\s+([−–-])\s+|\s+\*\s+|\*)(?=[(\$]?[−–-]?\.?\d)')
+SUM_PART = r'[\d.,%$()\s+*/×÷−–-]*'
+
+def subtracts(m, s):
+    '''Whether a hyphen between two numbers (a WORKED_RE match in s) is a minus. The line's equals
+    sign may belong to something else, and the hyphen to a range: n = 40, ages 18 - 24; or
+    0.2 - 0.5 = small. It is a minus when the calculation it is in gives a number, or follows an
+    equals sign and takes away the smaller number or a term (0.5 - 1.2x).'''
+    if m.group(1) == '−': return True
+    before, after = s[:m.start()], s[m.end():]
+    if re.match(SUM_PART + r'=\s*(?:$|(?:negative )?[($]?[−–-]?\.?\d)', after): return True
+    if not re.search('=' + SUM_PART + '$', before): return False
+    a = re.search(r'[\d,]*\.?\d+$', before)
+    b = re.match(r'\$?([\d,]*\.?\d+)(?!\d|\.\d|[A-Za-z]\b|\()', after)
+    if not a or not b: return True
+    a, b = (float(x.replace(',', '')) for x in (a.group(0), b.group(1)))
+    return a >= b
+
 ARROW_RE = re.compile(r'([↑↓⬆⬇])\s*([A-Za-z][\w-]*)?')
 
 def signs_said(text, in_table, record, before='', signs=True, negatives=True):
@@ -310,6 +335,14 @@ def signs_said(text, in_table, record, before='', signs=True, negatives=True):
             record(kind, m.group(0).strip(), new.strip()); return new
         full = apply(rx, sub)
     if not signs: return full[cut:]
+    def worked(m):
+        if not in_sum(m, full) and not (in_table and '=' in full): return m.group(0)
+        if m.group(1) and not subtracts(m, full):
+            record('kept as typed, may be a range', m.group(0).strip(), m.group(0).strip())
+            return m.group(0)
+        new = 'minus' if m.group(1) else 'times'
+        record('sign', m.group(0).strip(), new); return f' {new} '
+    full = apply(WORKED_RE, worked)
     def plus_minus(m):
         record('sign', m.group(0).strip(), 'plus or minus'); return ' plus or minus '
     full = apply(re.compile(r'\s*±\s*'), plus_minus)                 # 190 ± 6.5: plus or minus
@@ -456,7 +489,8 @@ def put_text(ts, new):
         else: parts[owner[a - 1 if op == 'insert' and a else min(a, len(old) - 1)]] += new[c:d]
     for x, text in zip(ts, parts): x.text = text
 
-SIGN_CHARS_RE = re.compile(r'[<>≤≥≠~∼≈±→↑↓⬆⬇✓✔✗✘]|\d\s*[-–]\s*\$?\d|' + MINUS_RE.pattern)
+SIGN_CHARS_RE = re.compile(r'[<>≤≥≠~∼≈±→↑↓⬆⬇✓✔✗✘]|\d\s*[-–]\s*\$?\d|' + MINUS_RE.pattern
+                           + '|' + WORKED_RE.pattern)
 
 def signs_pass(doc, code_id):
     '''Ranges, signs and negative numbers as words in the companion's sentences and tables. Headings,

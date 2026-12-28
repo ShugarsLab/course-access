@@ -50,7 +50,7 @@ def slides(path):
     out = []
     for i, s in enumerate(Presentation(path).slides, 1):
         text = ' '.join(t.text for t in s._element.iter(A + 't') if t.text)
-        title = s.shapes.title.text_frame.text.strip() if s.shapes.title is not None else ''
+        title = ooxml.title_text(s).strip()
         cnv = list(s._element.iter(P + 'cNvPr'))
         out.append({'n': i, 'title': title, 'text': text, 'words': words(text),
                     'alts': sum(1 for c in cnv if (c.get('descr') or '').strip()),

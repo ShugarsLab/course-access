@@ -16,18 +16,19 @@ publisher's PDF of a reading. It reports; it changes nothing.
     python3 pdf_audit.py --check lecture.pdf [--expect-formulas 15]   # problems only; exit status 1 if any
 
 --check flags: not tagged, or a structure tree with no tags or only empty containers; text on a
-page outside every tag; no language; no title, or a title the
-viewer doesn't show; a figure or formula with no alt text, or a placeholder for one (a file name, "Image", "Line Line": alt_audit.py's
-rules; a formula PowerPoint read as just "equation,", which a one-symbol equation gets); alt text
-ending in a shape type PowerPoint added (" (Grouped Object)": pdf_alt.py strip removes these);
-a heading level skipped (H1 then H3); no text on any page (a scan or pictures of pages); and, with
---expect-formulas, a formula count
-that doesn't match (the deck's equation count). It also notes, without counting them as problems,
-pages with a picture and no text, and links to one place sitting side by side, which a screen reader
-may announce twice (PowerPoint makes one for a bullet and another for its text). It ends by saying
-what it doesn't check: contrast, clipped text, reading order, and whether text inside an embedded
-drawing (a form XObject) is tagged. The judgment calls stay with a
-person: whether a reading is right, whether an undescribed figure is an artifact.
+page, or in a drawing the page embeds, outside every tag; no language; no title, or a title the
+viewer doesn't show; a figure or formula with no alt text, or a placeholder for one (a file name,
+"Image", "Line Line": alt_audit.py's rules; a formula PowerPoint read as just "equation,", which a
+one-symbol equation gets); alt text ending in a shape type PowerPoint added (" (Grouped Object)":
+pdf_alt.py strip removes these); a heading level skipped (H1 then H3); no text on any page (a scan
+or pictures of pages); and, with --expect-formulas, a formula count that doesn't match (the deck's
+equation count). It also notes, without counting them as problems, pages with a picture and no text,
+and links to one place sitting side by side, which a screen reader may announce twice (PowerPoint
+makes one for a bullet and another for its text), and text in an embedded drawing where the file
+doesn't say whether a tag holds it (LibreOffice's PDFs, or a drawing used on several pages and
+tagged on one). It ends by saying what it doesn't check: contrast, clipped text and reading order.
+The judgment calls stay with a person: whether a reading is right, whether an undescribed figure is
+an artifact.
 
 Custom tags are counted as the standard tag the PDF's RoleMap maps them to. The summary also gives
 the PDF version and any PDF/UA claim in its metadata.
@@ -150,12 +151,15 @@ def formulas(path):
 
 
 def page_text(path):
-    '''[(page, has text, has a picture)] for each page, or None if pdfplumber isn't installed.'''
+    '''[(page, has text, has a picture)] for each page, or None if pdfplumber isn't
+    installed or can't read the file.'''
     try: import pdfplumber
     except ImportError: return None
-    with pdfplumber.open(path) as pl:
-        return [(i, any(c['text'].strip() for c in p.chars), bool(p.images))
-                for i, p in enumerate(pl.pages, 1)]
+    try:
+        with pdfplumber.open(path) as pl:
+            return [(i, any(c['text'].strip() for c in p.chars), bool(p.images))
+                    for i, p in enumerate(pl.pages, 1)]
+    except Exception: return None         # a damaged file, such as a drawing placed inside itself
 
 
 def twin_links(pdf):
@@ -185,9 +189,12 @@ def twin_links(pdf):
 
 
 def tagged_content(pdf):
-    '''{page: the ids (MCIDs) of the marked content on it that some tag holds}.'''
+    '''(held, whole, on). held: the ids (MCIDs) of the marked content that some tag holds, by where
+    they are: a page number, or the object number of the drawing (form XObject) a tag names as their
+    place. whole: the drawings a tag holds as one object. on: {drawing, or
+    (drawing, id): the pages its tags are for}, since one drawing can be placed on several.'''
     pages = {p.objgen: i for i, p in enumerate(pdf.pages, 1)}
-    held, seen = defaultdict(set), set()
+    held, whole, on, seen = defaultdict(set), set(), defaultdict(set), set()
     def go(node, page):
         if isinstance(node, pikepdf.Array):
             for child in node: go(child, page)
@@ -196,47 +203,84 @@ def tagged_content(pdf):
                 if node.objgen in seen: return
                 seen.add(node.objgen)
             if node.get('/Pg') is not None: page = pages.get(node.Pg.objgen, page)
-            if node.get('/MCID') is not None: held[page].add(int(node.MCID))
+            if node.get('/MCID') is not None:
+                place = node.get('/Stm')
+                held[place.objgen if place is not None else page].add(int(node.MCID))
+                if place is not None: on[place.objgen, int(node.MCID)].add(page)
+            elif node.get('/Type') == '/OBJR':
+                if node.get('/Obj') is not None:
+                    whole.add(node.Obj.objgen); on[node.Obj.objgen].add(page)
             elif node.get('/K') is not None: go(node.K, page)
         elif isinstance(node, int): held[page].add(node)
     root = pdf.Root.get('/StructTreeRoot')
     if root is not None: go(root.get('/K'), None)
-    return held
+    return held, whole, on
 
 
 def loose_text(pdf):
-    '''The pages with text that no tag holds and that isn't marked as decoration (an artifact). Text
-    can sit in marked content and still belong to no tag. Text inside a form XObject (a drawing the
-    page embeds) isn't looked at.'''
-    held, out = tagged_content(pdf), []
-    for n, page in enumerate(pdf.pages, 1):
-        named = (page.get('/Resources') or {}).get('/Properties') or {}
+    '''(loose, unsure). loose: the pages with text that no tag holds and that isn't marked as
+    decoration (an artifact). Text can sit in marked content and still belong to no tag.
+
+    Text inside a drawing the page embeds (a form XObject) is accounted for in three ways: the
+    drawing is placed inside tagged or decorative content, a tag holds the whole drawing, or tags
+    name the content inside it. unsure lists the pages where a drawing's content has an id that a
+    tag on the page also has, but no tag says that the id is in the drawing. LibreOffice writes
+    its files this way, so the text may be tagged or not. It also lists a page that shows a drawing
+    whose tags are all for other pages.'''
+    held, whole, on = tagged_content(pdf)
+    here = lambda what, page: 'yes' if on[what] & {page, None} else 'unsure'
+    def look(stream, resources, page, form, above):
+        '''What the text in one stream shows: a set holding "loose", "unsure", both or neither.'''
+        resources = resources if resources is not None else {}
+        named, drawings = resources.get('/Properties') or {}, resources.get('/XObject') or {}
+        found = set()
         inside = []        # for each marked content we are in, whether it accounts for its text
-        for operands, op in pikepdf.parse_content_stream(page):
+        for operands, op in pikepdf.parse_content_stream(stream):
             op = str(op)
             if op in ('BDC', 'BMC'):
-                fine = str(operands[0]) == '/Artifact'
+                fine = 'yes' if str(operands[0]) == '/Artifact' else ''
                 if op == 'BDC' and not fine:
                     props = operands[1]
                     if isinstance(props, pikepdf.Name): props = named.get(str(props)) or {}
                     mcid = props.get('/MCID')
-                    fine = mcid is not None and int(mcid) in held[n]
+                    if mcid is not None:
+                        if int(mcid) in held[form or page]:
+                            fine = here((form, int(mcid)), page) if form else 'yes'
+                        elif form and not held[form] and int(mcid) in held[page]: fine = 'unsure'
                 inside.append(fine)
             elif op == 'EMC':
                 if inside: inside.pop()
-            elif op in ('Tj', 'TJ', "'", '"') and not any(inside):
+            elif 'yes' in inside: continue
+            elif op == 'Do':
+                x = drawings.get(str(operands[0])) if operands else None
+                if x is None or x.get('/Subtype') != '/Form': continue
+                if x.objgen in above: continue
+                if x.objgen in whole and here(x.objgen, page) == 'yes': continue
+                own = x.get('/Resources')
+                result = look(x, own if own is not None else resources, page, x.objgen,
+                              above | {x.objgen})
+                doubt = 'unsure' in inside or x.objgen in whole
+                found |= {'unsure'} if result and doubt else result
+            elif op in ('Tj', 'TJ', "'", '"'):
                 shown = operands[-1] if operands else ''
                 pieces = shown if isinstance(shown, pikepdf.Array) else [shown]
-                if any(isinstance(x, pikepdf.String) and str(x).strip() for x in pieces):
-                    out.append(n); break
-    return out
+                if any(isinstance(p, pikepdf.String) and str(p).strip() for p in pieces):
+                    found.add('unsure' if 'unsure' in inside else 'loose')
+            if 'loose' in found: break
+        return found
+    loose, unsure = [], []
+    for n, page in enumerate(pdf.pages, 1):
+        found = look(page, page.get('/Resources'), n, None, frozenset())
+        if 'loose' in found: loose.append(n)
+        elif found: unsure.append(n)
+    return loose, unsure
 
 
 # Tags that only group other tags: a tree of nothing else holds no content.
 CONTAINERS = {'/Document', '/Part', '/Art', '/Sect', '/Div', '/NonStruct'}
 
 NOT_CHECKED = ('not checked here: contrast, clipped text and reading order (page through the PDF for '
-               'those), and whether text inside an embedded drawing (a form XObject) is tagged')
+               'those)')
 
 
 def check(path, expect_formulas=None):
@@ -245,7 +289,7 @@ def check(path, expect_formulas=None):
     from pdf_alt import SUFFIX_RE
     pdf = pikepdf.open(path)
     tagged, counts, items, heads = inventory(pdf)
-    probs, loose = [], loose_text(pdf)
+    probs, (loose, unsure) = [], loose_text(pdf)
     if not tagged:
         probs.append('not tagged: no structure tree (a screen reader gets no headings, figures or reading order)')
     elif not any(n for tag, n in counts.items() if tag not in CONTAINERS):
@@ -277,9 +321,15 @@ def check(path, expect_formulas=None):
         if SUFFIX_RE.search(text):
             probs.append(f'p{pg}: alt text ends in a shape type PowerPoint added: "...{text[-40:]}" (pdf_alt.py strip)')
     notes = []
+    if tagged and unsure:
+        notes.append('text in an embedded drawing, where the file doesn\'t say whether a tag '
+                     'holds it: ' + ', '.join(f'p{n}' for n in unsure)
+                     + ' (usual in a PDF made by LibreOffice, or for a drawing used on several '
+                     'pages)')
     pages = page_text(path)
     if pages is None:
-        notes.append('whether the pages have text was not checked (it needs pdfplumber)')
+        notes.append('whether the pages have text was not checked (it needs pdfplumber, '
+                     'and a file that pdfplumber can read)')
     elif not any(text for _, text, _ in pages):
         probs.append('no text on any page: a scan or pictures of pages, so there is nothing for a '
                      'screen reader to read (find the original, or run text recognition first)')

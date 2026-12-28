@@ -1,19 +1,22 @@
 '''Tests for make_title.py and title_first.py: a heading typed in a text box made the slide's title
 with its look kept, and the title put first in reading order, with the strip of a picture hidden
 behind the title bar cropped off, or the slide left as it is when something else would cover it. A
-decorative heading is never made the title, and slide 0 is refused.
+decorative heading is never made the title, and slide 0 is refused. A title the layout has no place
+for is still the title.
 
 Run from the repository's top folder: python3 -m unittest discover tests
 They need only the packages in tools/requirements.txt. Set COMPANION_TOOLS to test another copy
 of tools/.'''
 import os, subprocess, sys, tempfile, unittest
+from docx import Document
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.util import Inches, Pt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
-sys.path.insert(0, HERE)
+sys.path.insert(0, HERE); sys.path.insert(0, TOOLS)
+import ooxml
 from decks import A, mark_decorative, png
 
 P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
@@ -135,6 +138,33 @@ class MakeTitleTest(Titles):
         r = run('make_title.py', deck)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('exists; refusing to overwrite', r.stderr)
+
+
+class TitleWithNoPlaceTest(Titles):
+    '''A title the slide's layout has no place for, as a Keynote export writes it. python-pptx's own
+    shapes.title misses it.'''
+    def test_it_is_still_the_title(self):
+        prs = Presentation(); s = prs.slides.add_slide(prs.slide_layouts[6])
+        box = s.shapes.add_textbox(Inches(1), Inches(1), Inches(6), Inches(1))
+        box.text = 'Finding the residual'
+        ph = box._element.nvSpPr.nvPr.makeelement(ooxml.P + 'ph', {'type': 'title',
+                                                                   'idx': '4294967295'})
+        box._element.nvSpPr.nvPr.append(ph)
+        prs.save(self.path('k.pptx'))
+        s = Presentation(self.path('k.pptx')).slides[0]
+        self.assertIsNone(s.shapes.title)
+        self.assertEqual(ooxml.title_text(s), 'Finding the residual')
+        self.assertEqual(run('pptx2word.py', self.path('k.pptx')).returncode, 0)
+        heads = [p.text for p in Document(self.path('k.docx')).paragraphs
+                 if p.style.name.startswith('Heading')]
+        self.assertIn('Slide 1: Finding the residual', heads)
+
+    def test_a_title_slide_with_no_title(self):
+        prs = Presentation(); s = prs.slides.add_slide(prs.slide_layouts[6])
+        s.shapes.add_textbox(Inches(1), Inches(1), Inches(6), Inches(1)).text = 'Week 1'
+        prs.save(self.path('n.pptx'))
+        done = run('pptx2word.py', self.path('n.pptx'))
+        self.assertEqual(done.returncode, 0, done.stderr)
 
 
 class TitleFirstTest(Titles):

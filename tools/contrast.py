@@ -653,7 +653,7 @@ def text_box(b, body, el, inherited):
     widest, aligned = 0, set()
     for para in body.iter(A + 'p'):
         width = 0
-        for r in para.iter(A + 'r', M + 'r'):
+        for r in para.iter(A + 'r', A + 'fld', M + 'r'):
             text = ''.join(t.text or '' for t in r.iter(A + 't', M + 't'))
             width += 12700 * size_bold(r, para, inherited, body)[0] * text_width(text)
         if width: aligned.add(alignment(para, inherited, body))
@@ -788,7 +788,7 @@ def check(path, show_all=False, wcag_large=False):
                     if pixels: pixels = picture_effects(pic[0], pixels, sbg)
                     if pixels and fills: pixels = [over(c) for c in pixels]
                 for para in body.iter(A + 'p'):
-                    for r in para.iter(A + 'r', M + 'r'):          # text runs and equation runs
+                    for r in para.iter(A + 'r', A + 'fld', M + 'r'):     # text, fields, equations
                         text = ''.join(t.text or '' for t in r.iter(A + 't', M + 't'))
                         if not text.strip(): continue
                         fg = run_color(r, para, body, el, scheme, inherited, cell[0] if cell else None)

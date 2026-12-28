@@ -15,6 +15,8 @@ unless they say otherwise:
     is_hidden(slide)          a hidden slide (left out of the exported PDF)
     is_placeholder(el)        a placeholder (title, body, ...) rather than a free shape
     get_slide(prs, n)         slide n of a python-pptx Presentation, counted from 1, or a clear error
+    title_shape(slide)        a slide's title, also one its layout has no place for
+    title_text(slide)         that title's words, or ''
     walk(shapes)              every python-pptx shape, inside groups too
     own_box(el)               a shape's box from its own transform, in its parent's coordinates
     to_slide(el, box)         that box placed on the slide, through the groups around the shape
@@ -111,6 +113,27 @@ def get_slide(prs, n):
     if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= count:
         raise SystemExit(f'no slide {n}: slides are numbered 1 to {count}')
     return prs.slides[n - 1]
+
+
+def title_shape(slide):
+    '''A python-pptx slide's title shape, or None. python-pptx finds a title by its place on the
+    layout, so it misses one the layout has no place for (a Keynote export writes these), which
+    PowerPoint still treats as the title. One inside a group doesn't count, nor does an empty
+    one.'''
+    if slide.shapes.title is not None:
+        return slide.shapes.title
+    for sh in slide.shapes:
+        ph = sh._element.find('./*/' + P + 'nvPr/' + P + 'ph')
+        if ph is not None and ph.get('type') in ('title', 'ctrTitle') and sh.has_text_frame \
+                and sh.text_frame.text.strip():
+            return sh
+    return None
+
+
+def title_text(slide):
+    '''The words of a slide's title (title_shape()), or '' if it has none.'''
+    title = title_shape(slide)
+    return title.text_frame.text if title is not None else ''
 
 
 def walk(shapes):

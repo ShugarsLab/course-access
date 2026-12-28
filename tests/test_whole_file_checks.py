@@ -1,9 +1,10 @@
 '''Tests for the scripts that look at a whole file at once: check_deck.py, which runs every check on a
 deck, and companion_check.py, which looks at a finished Word companion. Also every script started in
 Python's isolated mode, order.py's check for text read before what sits above it and its list of
-text covered since an earlier copy, contrast.py's reading of a label wider than its shape, and
-alt_audit.py's lists of real tables that have alt text, animated GIFs, videos and picture
-bullets.'''
+text covered since an earlier copy, contrast.py's reading of a label wider than its shape and of a
+slide number, and alt_audit.py's lists of real tables that have alt text or no header row, animated
+GIFs, videos, picture bullets, text boxes filled with a picture, and descriptions that lead into the
+next words.'''
 import os, shutil, subprocess, sys, tempfile, unittest
 from PIL import Image
 from docx import Document
@@ -21,7 +22,7 @@ from pptx.util import Inches, Pt
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
 sys.path.insert(0, HERE); sys.path.insert(0, TOOLS)
-from decks import A, basics_deck, describe
+from decks import A, basics_deck, describe, mark_decorative
 
 R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 
@@ -37,21 +38,22 @@ class Files(unittest.TestCase):
 
 
 class CheckDeck(Files):
-    CHECKS = ('alt_audit.py', 'triage.py', 'order.py check', 'contrast.py', 'equations.py')
+    CHECKS = ('alt_audit.py', 'triage.py', 'order.py check', 'contrast.py', 'equations.py',
+              'file_check.py')
 
     def test_every_check_runs(self):
         done = run('check_deck.py', basics_deck(self.path('deck.pptx'), self.tmp.name))
         self.assertEqual(done.returncode, 0, done.stdout[-500:])
         for name in self.CHECKS: self.assertIn(f'##### {name}', done.stdout)
-        self.assertIn('5 of 5 checks ran', done.stdout)
+        self.assertIn('6 of 6 checks ran', done.stdout)
 
     def test_one_that_fails_does_not_stop_the_rest(self):
         tools = self.path('tools'); shutil.copytree(TOOLS, tools)
         with open(os.path.join(tools, 'triage.py'), 'w', encoding='utf-8') as fh: fh.write('raise ValueError("forced")\n')
         done = run('check_deck.py', basics_deck(self.path('deck.pptx'), self.tmp.name), tools=tools)
         self.assertEqual(done.returncode, 1)
-        self.assertIn('Formula tags to expect', done.stdout)              # the last check still ran
-        self.assertIn('4 of 5 checks ran; stopped with an error: triage.py', done.stdout)
+        self.assertIn('Not proof', done.stdout)                           # the last check still ran
+        self.assertIn('5 of 6 checks ran; stopped with an error: triage.py', done.stdout)
 
     def test_one_that_stops_with_a_message_is_not_counted(self):
         tools = self.path('tools'); shutil.copytree(TOOLS, tools)
@@ -59,7 +61,7 @@ class CheckDeck(Files):
             fh.write('import sys\nsys.exit("a package is missing")\n')  # status 1, no traceback
         done = run('check_deck.py', basics_deck(self.path('deck.pptx'), self.tmp.name), tools=tools)
         self.assertEqual(done.returncode, 1)
-        self.assertIn('4 of 5 checks ran; stopped with an error: alt_audit.py', done.stdout)
+        self.assertIn('5 of 6 checks ran; stopped with an error: alt_audit.py', done.stdout)
 
     def test_a_contrast_failure_is_still_a_check_that_ran(self):
         tools = self.path('tools'); shutil.copytree(TOOLS, tools)
@@ -67,7 +69,7 @@ class CheckDeck(Files):
             fh.write('\nif __name__ == "__main__": sys.exit(1)\n')
         done = run('check_deck.py', basics_deck(self.path('deck.pptx'), self.tmp.name), tools=tools)
         self.assertEqual(done.returncode, 0, done.stdout[-500:])
-        self.assertIn('5 of 5 checks ran', done.stdout)
+        self.assertIn('6 of 6 checks ran', done.stdout)
 
     def test_a_missing_deck(self):
         done = run('check_deck.py', self.path('none.pptx'))
@@ -271,7 +273,66 @@ class Videos(Files):
         self.assertIn('stored in the deck', out); self.assertIn('https://example.org/clip', out)
         done = run('post_copy.py', self.path('v.pptx'))
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn('videos stored in this copy, on slide(s) 1:', done.stdout)
+        self.assertIn('videos that aren\'t online, on slide(s) 1:', done.stdout)
+
+    def test_a_link_to_a_file_is_not_stored_in_the_deck(self):
+        prs = Presentation(); s = prs.slides.add_slide(prs.slide_layouts[5])
+        film = add_video(self.tmp.name, prs, s)
+        rid = s.part.relate_to('file:///Users/me/clip.mp4', RT.VIDEO, is_external=True)
+        film._element.find('.//' + '{%s}videoFile' % A).set('{%s}link' % R, rid)
+        prs.save(self.path('v.pptx'))
+        out = run('alt_audit.py', self.path('v.pptx')).stdout
+        self.assertIn('a file outside the deck', out); self.assertNotIn('stored in the deck', out)
+        self.assertNotIn('/Users/me', out)
+        self.assertIn('a file outside the deck', run('post_copy.py', self.path('v.pptx')).stdout)
+
+
+class WhatCheckAccessibilityLists(Files):
+    def test_a_text_box_filled_with_a_picture(self):
+        prs = Presentation(); s = prs.slides.add_slide(prs.slide_layouts[6])
+        Image.new('RGB', (8, 8), 'red').save(self.path('red.png'))
+        for _ in range(2):
+            s.shapes.add_textbox(Inches(1), Inches(1), Inches(3), Inches(1)).text = 'Residual'
+        _, rid = s.part.get_or_add_image_part(self.path('red.png'))
+        pr = s.shapes[0]._element.spPr
+        pr.replace(pr.find(qn('a:noFill')), parse_xml(
+            f'<a:blipFill xmlns:a="{A}" xmlns:r="{R}"><a:blip r:embed="{rid}"/></a:blipFill>'))
+        prs.save(self.path('t.pptx'))
+        out = run('alt_audit.py', self.path('t.pptx')).stdout
+        self.assertIn('text boxes filled with a picture or texture (1)', out)
+        self.assertIn('should list 1 as missing alt text', out)
+
+    def test_tables_with_no_header_row(self):
+        prs = Presentation(); s = prs.slides.add_slide(prs.slide_layouts[6])
+        frames = [s.shapes.add_table(2, 2, Inches(1), Inches(y), Inches(3), Inches(1))
+                  for y in (1, 3, 5)]
+        for f, top in zip(frames, ('Age', 'Vector', 'Backdrop')): f.table.cell(0, 0).text = top
+        for f in frames[1:]: f.table.first_row = False
+        mark_decorative(frames[2])
+        prs.save(self.path('t.pptx'))
+        out = run('alt_audit.py', self.path('t.pptx')).stdout.split('NO HEADER ROW (1)')[1]
+        self.assertIn('Vector', out); self.assertNotIn('Backdrop', out)
+
+    def test_a_description_is_read_with_the_words_after_it(self):
+        prs = Presentation(); s = prs.slides.add_slide(prs.slide_layouts[6])
+        for alt, text in (('x sub i means', 'Mean of x'), ('A bar chart of turnout.', 'Source')):
+            describe(s.shapes.add_shape(MSO_SHAPE.RIGHT_ARROW, *[Inches(1)] * 4), alt)
+            s.shapes.add_textbox(*[Inches(1)] * 4).text = text
+        prs.save(self.path('t.pptx'))
+        out = run('alt_audit.py', self.path('t.pptx')).stdout
+        out = out.split('LEAD INTO THE NEXT WORDS (1)')[1]
+        self.assertIn('x sub i means / Mean of x', out); self.assertNotIn('bar chart', out)
+
+
+class FieldContrast(Files):
+    def test_a_slide_number_is_checked(self):
+        prs = Presentation(); s = prs.slides.add_slide(prs.slide_layouts[6])
+        p = s.shapes.add_textbox(*[Inches(1)] * 4).text_frame.paragraphs[0]._p
+        p.append(parse_xml(f'<a:fld xmlns:a="{A}" id="{{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}}" '
+                           'type="slidenum"><a:rPr lang="en-US"><a:solidFill><a:srgbClr '
+                           'val="DDDDDD"/></a:solidFill></a:rPr><a:t>13</a:t></a:fld>'))
+        prs.save(self.path('f.pptx'))
+        self.assertIn("'13'", run('contrast.py', self.path('f.pptx')).stdout)
 
 
 class CoveredText(Files):

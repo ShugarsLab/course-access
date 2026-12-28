@@ -4,7 +4,7 @@ Run from the repository's top folder: python3 -m unittest discover tests
 They need only the packages in tools/requirements.txt. Set COMPANION_TOOLS to test another copy
 of tools/. The renders are PNGs made here, each slide a color of its own with a black mark where a
 picture sits, so a crop from the wrong slide or the wrong place fails; LibreOffice isn't needed.'''
-import json, os, shutil, stat, sys, tempfile, unittest
+import json, os, re, shutil, stat, subprocess, sys, tempfile, unittest
 from PIL import Image, ImageDraw
 from pptx import Presentation
 from pptx.util import Inches
@@ -234,6 +234,69 @@ class CantShow(unittest.TestCase):
         for start, kind in cases.items():
             with self.subTest(kind):
                 self.assertIn(f'it is {kind}', picture_sheet.cant_show(start + b'\x00' * 60))
+
+
+class OneFile(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = tmp.name
+        see_through = os.path.join(self.dir, 'icon.png')
+        Image.new('RGBA', (60, 40), (0, 114, 178, 128)).save(see_through)
+        prs = Presentation()
+        for _ in range(2):
+            s = prs.slides.add_slide(prs.slide_layouts[6])
+            s.shapes.add_picture(see_through, Inches(1), Inches(1))
+        self.deck = os.path.join(self.dir, 'deck & <notes>.pptx')
+        prs.save(self.deck)
+        self.renders = os.path.join(self.dir, 'renders')
+        os.makedirs(self.renders)
+        for n in (1, 2):
+            Image.new('RGB', (1600, 1200), 'white').save(os.path.join(self.renders, f'S{n}.png'))
+
+    def run_it(self, *more):
+        return subprocess.run([sys.executable, os.path.join(TOOLS, 'picture_sheet.py'), self.deck,
+                               '--render', self.renders, *more], capture_output=True, text=True)
+
+    def test_one_page_with_everything_in_it(self):
+        out = os.path.join(self.dir, 'sheet.html')
+        r = self.run_it('--one-file', '-o', out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(out, encoding='utf-8') as fh: page = fh.read()
+        for address in re.findall(r'(?:src|href)="([^"]*)"', page):
+            self.assertRegex(address, r'^(?:data:image/jpeg;base64,|#)')
+        for target in re.findall(r'href="#([^"]+)"', page):
+            self.assertIn(f'id="{target}"', page)
+        self.assertNotIn(self.dir, page)                # no path on the computer that made it
+        # two whole slides, two crops, and the image itself once
+        self.assertEqual(page.count('src="data:'), 5)
+        self.assertIn('Shown above', page)
+        self.assertEqual(page.count('<img'), len(re.findall(r'<img [^>]*alt="[^"]+"', page)))
+        self.assertFalse(os.path.exists(os.path.join(self.dir, 'images')))
+
+    def test_never_over_a_file_that_is_there(self):
+        out = os.path.join(self.dir, 'sheet.html')
+        with open(out, 'w', encoding='utf-8') as fh: fh.write('mine')
+        self.assertNotEqual(self.run_it('--one-file', '-o', out).returncode, 0)
+        with open(out, encoding='utf-8') as fh: self.assertEqual(fh.read(), 'mine')
+
+    def test_the_folder_still_links_to_its_files(self):
+        out = os.path.join(self.dir, 'sheet')
+        self.assertEqual(self.run_it('-o', out).returncode, 0)
+        with open(os.path.join(out, 'index.html'), encoding='utf-8') as fh: page = fh.read()
+        self.assertNotIn('data:', page)
+        for address in re.findall(r'src="([^"]*)"', page):
+            self.assertTrue(os.path.exists(os.path.join(out, address)))
+
+    def test_a_failed_render_leaves_no_path_in_the_page(self):
+        found = picture_sheet.render
+        picture_sheet.render = lambda *a: ([], f'none: LibreOffice failed (exit 3) {self.deck}')
+        out = os.path.join(self.dir, 'sheet.html')
+        try: meta, _ = picture_sheet.one_file(self.deck, out)
+        finally: picture_sheet.render = found
+        self.assertIn(self.dir, meta['crops_from'])         # still said to whoever runs it
+        with open(out, encoding='utf-8') as fh: page = fh.read()
+        self.assertNotIn(self.dir, page); self.assertIn('couldn&#x27;t be rendered', page)
 
 
 if __name__ == '__main__':

@@ -9,6 +9,7 @@ Each check is its own script and can be run alone:
     order.py check   reading order
     contrast.py      text contrast
     equations.py     equations, and the Formula tags to expect in the PDF
+    file_check.py    what may make PowerPoint repair the deck, or stop it from saving
 
 This runs them in that order and prints what each one says, unchanged. A check that stops with an
 error doesn't stop the others. A last line says which checks ran and which didn't: it isn't a
@@ -22,7 +23,8 @@ Exit status: 0 if every check ran, 1 if one couldn't, whatever they found.
 import argparse, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CHECKS = [['alt_audit.py'], ['triage.py'], ['order.py', 'check'], ['contrast.py'], ['equations.py']]
+CHECKS = [['alt_audit.py'], ['triage.py'], ['order.py', 'check'], ['contrast.py'], ['equations.py'],
+          ['file_check.py']]
 
 
 def run(deck):

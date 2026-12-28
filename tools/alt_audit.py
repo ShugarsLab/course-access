@@ -19,8 +19,10 @@ alt text, sorted by what to do about each, with the number it should list in all
 descriptions of lines, arrows and circles that name the drawing rather than its meaning
 (describe_the_drawing()), and decorative boxes that single out part of a table or of code
 (highlight_boxes()), and animated GIFs, which a picture sheet or a PDF shows as one still frame
-(animated_gifs()), and videos (videos()), and lines whose bullet is a picture (picture_bullets()).
-It reports; it doesn't change the deck.
+(animated_gifs()), and videos (videos()), and lines whose bullet is a picture (picture_bullets()),
+and tables with no header row (headerless_tables()). And it prints each description that leads into
+the words after it as one sentence (lead_ins()), so that two swapped ones show. It reports; it
+doesn't change the deck.
 
 How it decides (see audit() below):
   1. Each picture gets a verdict from its alt text (classify()), unless it is
@@ -38,9 +40,10 @@ How it decides (see audit() below):
      'NEEDS-DESCRIPTION'.
 
 The other objects are those directly on a slide, not inside a group, with no
-description and no decorative flag: a shape or line with no text, a group, and a
-chart or diagram. Text boxes, tables, placeholders and pieces inside a group
-aren't listed, since Check Accessibility doesn't list them. Groups are sorted by
+description and no decorative flag: a shape or line with no text, a group, a
+chart or diagram, and a text box filled with a picture or texture. Other text
+boxes, tables, placeholders and pieces inside a group aren't listed, since
+Check Accessibility doesn't list them. Groups are sorted by
 whether they hold text and have a build (see kind_of()). On the decks it was
 compared with, the count matched Check Accessibility's; charts and diagrams, and
 hidden slides, haven't been compared yet.
@@ -136,7 +139,7 @@ def covering_group(shape):
 
 def _title(slide):
     '''A slide's title, normalized, for telling which slides make up one build.'''
-    t = slide.shapes.title
+    t = ooxml.title_shape(slide)
     return ' '.join(t.text_frame.text.split()).lower() if t is not None and t.has_text_frame else ''
 
 
@@ -334,6 +337,9 @@ KINDS = {
                 'ungroup a callout box (stage 1); describe a figure whose labels are text'),
     'figure': ('groups with no text', 'describe each figure, or mark it decorative'),
     'chart': ('charts or diagrams', 'describe them'),
+    'textured': ('text boxes filled with a picture or texture',
+                 'expected: PowerPoint counts the fill as a picture, but the PDF reads the text. '
+                 'Don\'t let its Quick Fix mark one decorative unless its words can go'),
 }
 
 
@@ -351,11 +357,14 @@ def animated(slide_el):
 
 def kind_of(el, builds):
     '''What an undescribed object is, as a key of KINDS: a shape or line with no text, a group
-    (of text with a build, of text without one, or with no text: a figure), or a chart or
-    diagram. None for anything Check Accessibility doesn't list: text, tables, placeholders.'''
+    (of text with a build, of text without one, or with no text: a figure), a chart or
+    diagram, or a text box filled with a picture. None for anything Check Accessibility doesn't
+    list: other text, tables, placeholders.'''
     tag = ooxml.local(el)
     if tag in ('sp', 'cxnSp'):
-        return None if ooxml.is_placeholder(el) or has_text(el) else 'shape'
+        if ooxml.is_placeholder(el): return None
+        if not has_text(el): return 'shape'
+        return 'textured' if el.find(ooxml.P + 'spPr/' + ooxml.A + 'blipFill') is not None else None
     if tag == 'grpSp':
         if not has_text(el): return 'figure'
         return 'build' if ooxml.cnvpr(el).get('id') in builds else 'callout'
@@ -393,6 +402,59 @@ def described_tables(path):
             alt = (c.get('descr') or '').strip() if c is not None else ''
             if alt and any(True for _ in el.iter(qn('a:tbl'))):
                 out.append((n, ooxml.is_hidden(slide), c.get('id'), alt))
+    return out
+
+
+def headerless_tables(path):
+    '''Tables with no header row marked, which Check Accessibility lists as missing one: [(slide,
+    hidden, shape id, the first row's text)]. A table marked decorative isn't listed, but one in a
+    decorative group is, as in PowerPoint.'''
+    out = []
+    for n, slide in enumerate(Presentation(path).slides, 1):
+        for el in slide._element.iter(qn('p:graphicFrame')):
+            tbl = el.find('.//' + qn('a:tbl'))
+            if tbl is None or ooxml.is_decorative(el): continue
+            props = tbl.find(qn('a:tblPr'))
+            if props is not None and props.get('firstRow') in ooxml.TRUE: continue
+            row = tbl.find(qn('a:tr'))
+            cells = [''.join(t.text or '' for t in c.iter(qn('a:t'))).strip()
+                     for c in (row.findall(qn('a:tc')) if row is not None else [])]
+            out.append((n, ooxml.is_hidden(slide), ooxml.cnvpr(el).get('id'), ' | '.join(cells)))
+    return out
+
+
+# A description that runs on into the words after it: it ends in a verb, or belongs to a drawn mark
+# and has no full stop ("v sub i means").
+LEADS_ON = re.compile(r'\b(?:means?|is|are|equals|labell?ed|called|shows?|gives?)$', re.I)
+
+
+def lead_ins(path):
+    '''Descriptions that lead into the words read after them, as [(slide, hidden, shape id, the
+    description, those words)], in reading order. A swapped pair ("x sub i means" / "Mean of x")
+    passes every other check, and shows when the two are read together.'''
+    out = []
+    for n, slide in enumerate(Presentation(path).slides, 1):
+        read = []                               # (shape id, description or None, text or None)
+        def look(box):
+            for child in box:
+                el = ooxml.unwrap(child)
+                if el is None or ooxml.local(el) not in ('sp', 'cxnSp', 'pic', 'grpSp',
+                                                         'graphicFrame'): continue
+                if ooxml.is_decorative(el): continue
+                c = ooxml.cnvpr(el)
+                alt = ' '.join((c.get('descr') or '').split())
+                if alt:
+                    on = LEADS_ON.search(alt) or is_mark(el) and not re.search(r'[.!?]$', alt)
+                    read.append((c.get('id'), alt if on else None, None)); continue
+                if ooxml.local(el) == 'grpSp': look(el); continue
+                text = ' '.join(' '.join(t.text or '' for t in p.iter() if ooxml.local(t) == 't')
+                                for p in el.iter(qn('a:p')))
+                if text.strip(): read.append((c.get('id'), None, ' '.join(text.split())))
+        look(slide.shapes._spTree)
+        for (sid, alt, _), after in zip(read, read[1:] + [('', None, '(nothing after it)')]):
+            if alt:
+                out.append((n, ooxml.is_hidden(slide), sid, alt,
+                            after[2] or '(another description)'))
     return out
 
 
@@ -443,7 +505,8 @@ def animated_gifs(prs):
 
 def videos(prs):
     '''The videos on the slides, as (slide counted from 1, hidden, object name, object id, its web
-    address, or '' for one stored in the deck). A PDF shows each as a still picture.'''
+    address, 'a file outside the deck' for a link to one, or '' for one stored in the deck). A PDF
+    shows each as a still picture.'''
     found = []
     for n, slide in enumerate(prs.slides, 1):
         for el in slide.shapes._spTree.iter(qn('p:pic')):
@@ -451,9 +514,10 @@ def videos(prs):
             if video is None: continue
             rel = slide.part.rels.get(video.get(qn('r:link')))
             url = rel.target_ref if rel is not None and rel.is_external else ''
+            if url and not re.match(r'https?:', url): url = 'a file outside the deck'
             c = ooxml.cnvpr(el)
             found.append((n, ooxml.is_hidden(slide), c.get('name') or 'a video', c.get('id'),
-                          url if re.match(r'https?:', url) else ''))
+                          url))
     return found
 
 
@@ -545,6 +609,21 @@ def main():
                   'picture instead of a table (keep it only where the table just shows an idea)')
             for slide, hidden, sid, alt in tables:
                 print(f"    slide {slide:>3}{' (hidden)' if hidden else ''}  id {sid}  {alt[:50]!r}")
+        bare = headerless_tables(deck)
+        if bare:
+            print(f'\n  TABLES WITH NO HEADER ROW ({len(bare)}): Check Accessibility should list '
+                  'each. Mark the header row, unless the first row is data, as in a vector or '
+                  'matrix')
+            for slide, hidden, sid, row in bare:
+                print(f"    slide {slide:>3}{' (hidden)' if hidden else ''}  id {sid}  "
+                      f'it starts {row[:50]!r}')
+        leads = lead_ins(deck)              # descriptions read together with what follows
+        if leads:
+            print(f'\n  DESCRIPTIONS THAT LEAD INTO THE NEXT WORDS ({len(leads)}): read each as '
+                  'one sentence')
+            for slide, hidden, sid, alt, after in leads:
+                print(f"    slide {slide:>3}{' (hidden)' if hidden else ''}  id {sid}  "
+                      f'{alt[-80:]} / {after[:60]}')
         left = labels_left(deck)       # review labels still at the start of a description
         if left:
             print(f'\n  REVIEW LABELS LEFT IN DESCRIPTIONS ({len(left)}): remove each label')

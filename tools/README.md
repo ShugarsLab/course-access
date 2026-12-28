@@ -33,14 +33,16 @@ Report only: nothing they read is changed.
 
 | Script | When | What it does |
 |---|---|---|
-| `check_deck.py` | Before the pass, and again on the finished deck | Runs `alt_audit.py`, `triage.py`, `order.py check`, `contrast.py` and `equations.py`, one after another |
+| `check_deck.py` | Before the pass, and again on the finished deck | Runs `alt_audit.py`, `triage.py`, `order.py check`, `contrast.py`, `equations.py` and `file_check.py`, one after another |
 | `reuse.py` | [Before you start](../guide/slides.md#before-you-start) | Finds the slides and pictures in a new deck already remediated in an earlier one |
-| `alt_audit.py` | Before you start; stages 2 and 3 | Flags pictures with missing or placeholder alt text (a file name, "Image"), possible decoration, review labels left in descriptions, lines and arrows described as drawings, highlight boxes marked decorative, real tables with alt text, animated GIFs, videos, and bullets that are pictures |
-| `picture_sheet.py` | [Stage 3](../guide/slides.md#3-draft-and-review), before drafting and at review | Shows every picture as it looks on its slide and on its own, beside its description and decorative flag, in one page |
+| `alt_audit.py` | Before you start; stages 2 and 3 | Flags pictures with missing or placeholder alt text (a file name, "Image"), possible decoration, review labels left in descriptions, lines and arrows described as drawings, highlight boxes marked decorative, real tables with alt text or no header row, descriptions that lead into the next words, animated GIFs, videos, and bullets that are pictures |
+| `picture_sheet.py` | [Stage 3](../guide/slides.md#3-draft-and-review), before drafting and at review | Shows every picture as it looks on its slide and on its own, beside its description and decorative flag, in one page, which `--one-file` makes a single file to share |
 | `triage.py` | [Stage 1](../guide/slides.md#1-structure) | Lists slides needing a structural fix: a build that covers its own content, loose figure pieces, no title or one marked decorative |
 | `contrast.py` | [Stage 2](../guide/slides.md#2-plan) | Measures each piece of text's contrast against what is behind it (4.5:1 for all text, by default), and lists the failures by slide |
 | `order.py` | [Stage 4](../guide/slides.md#4-reading-order-and-decorative) | Checks reading order (title first, side-by-side panels left to right, text above before text below), records it to show what changed, and lists text that a change left covered |
 | `equations.py` | [Stage 2](../guide/slides.md#2-plan), and [Ship](../guide/slides.md#ship) before and after the export ([E19](../guide/equations.md#e19)) | Counts a deck's equations, which most checkers can't see; flags a lone symbol in a sentence stored as an equation ([E15](../guide/equations.md#e15)); compares their readings in the exported PDF with drafted ones |
+| `file_check.py` | After any script or assistant edits a deck | Looks for damage that makes PowerPoint repair a deck, or stops it from saving one, and that a render doesn't show |
+| `compare_deck_text.py` | Before each hand-back, and once the companion is built | Lists the words left out, changed or added between two copies of a deck, or between a deck and its Word companion |
 | `pdf_audit.py` | [Ship](../guide/slides.md#ship) | Lists what is tagged in a PDF (language, title, headings, figures and formulas, and their alt text), lists equation readings in full, and flags mechanical problems |
 
 ### Fix the accessibility of a file
@@ -51,9 +53,11 @@ Change a deck or PDF, or write a corrected copy. These scripts take shape ids, c
 |---|---|---|
 | `group.py` | [Stage 1](../guide/slides.md#1-structure) | Groups a figure's pieces under one description, or dissolves a group without losing its pieces' fill |
 | `make_title.py` | [Stage 1](../guide/slides.md#1-structure) | Turns a heading typed in a text box into the slide's title placeholder, keeping its look |
+| `live_equation.py` | [Stage 2](../guide/slides.md#2-plan) ([E2](../guide/equations.md#e2)) | Puts a live equation, written in LaTeX, in place of a typed or pictured one |
 | `cells.py` | [Stage 2](../guide/slides.md#2-plan) | Finds table cells hidden under a shape during a build, which a screen reader still reads, and empties them |
 | `decorate.py` | [Stage 4](../guide/slides.md#4-reading-order-and-decorative) | Marks shapes decorative without deleting their alt text (PowerPoint's checkbox deletes it) |
 | `title_first.py` | [Stage 4](../guide/slides.md#4-reading-order-and-decorative) | Puts each slide's title first in reading order, cropping the strip of a picture hidden behind the title bar so the title stays visible; leaves a slide it can't keep visible as it is |
+| `apply_edits.py` | Any stage, with an AI assistant | Makes a list of edits to a deck in one pass (descriptions, decorative flags, groups, titles, names, wording the instructor approved, colors, positions, reading order), or none if any can't be made |
 | `review_notes.py` | Reviewing any stage, in the [review loop](../ai-assistant/review-loop.md) | Writes, reads and clears the review blocks in a deck's speaker notes |
 | `post_copy.py` | [Ship](../guide/slides.md#ship) step 7, only when the PowerPoint file itself is posted | Makes a copy to post, once hidden slides are kept or removed as the instructor chooses: removes animations, transitions and comments, dissolves groups of text with no description, gives objects short names, and lists speaker notes, animated GIFs and videos |
 | `pdf_alt.py` | [Ship](../guide/slides.md#ship) (`strip`); [readings](../guide/readings.md#4-write-the-descriptions-and-the-language) (`write`) | Removes PowerPoint's " (Grouped Object)" and other shape types from a PDF's alt text, or writes approved alt text into a reading's figures |
@@ -75,10 +79,13 @@ Keep the scripts, and the `word_companion/` directory, together in one folder, s
 
 | Script | Needs |
 |---|---|
-| `alt_audit.py`, `cells.py`, `decorate.py`, `equations.py`, `group.py`, `make_title.py`, `order.py`, `pptx2word.py`, `reuse.py`, `title_first.py`, `triage.py` | `ooxml.py` |
+| `alt_audit.py`, `cells.py`, `compare_deck_text.py`, `decorate.py`, `equations.py`, `group.py`, `make_title.py`, `order.py`, `pptx2word.py`, `reuse.py`, `title_first.py`, `triage.py` | `ooxml.py` |
 | `pptx2word.py` | `word_companion/` (the converter's code), `mathspeech.py`, `alt_audit.py` |
 | `companion_check.py` | `word_companion/` |
-| `check_deck.py` | the five checks it runs |
+| `check_deck.py` | the six checks it runs |
+| `file_check.py` | `make_title.py`, `ooxml.py` |
+| `live_equation.py` | `contrast.py`, `mathspeech.py`, `ooxml.py` |
+| `apply_edits.py` | `contrast.py`, `decorate.py`, `group.py`, `make_title.py`, `order.py`, `ooxml.py` |
 | `equations.py` | `mathspeech.py`; `pdf_audit.py` for `--pdf` |
 | `cells.py`, `group.py`, `decorate.py` | `guard.py` |
 | `post_copy.py` | `group.py`, `ooxml.py`, `alt_audit.py` |
@@ -97,7 +104,7 @@ The checks change nothing they read; `--csv` writes their findings to a file, re
 
 `cells.py blank`, `group.py` and `decorate.py` edit the deck in place unless given `-o`, never while it is open in PowerPoint and always after saving a dated copy in `_snapshots/` (`guard.py`, which also keeps a small record of its writes in `_working/.a11y_state.json` beside the deck).
 
-`review_notes.py`, `make_title.py`, `title_first.py`, `post_copy.py`, `pdf_alt.py` and `rmd_pdf.py` write a new file, and stop rather than replace one; `picture_sheet.py` writes a new folder, and stops if it exists. The converter writes `<deck>.docx` beside the deck, but never over one already there, which it treats as the instructor's edited copy, and it stops if its change list is given that file's name ([its section](#word-companion) says more).
+`review_notes.py`, `make_title.py`, `title_first.py`, `live_equation.py`, `apply_edits.py`, `post_copy.py`, `pdf_alt.py` and `rmd_pdf.py` write a new file, and stop rather than replace one; `picture_sheet.py` writes a new folder, or one page with `--one-file`, and stops if it exists. The converter writes `<deck>.docx` beside the deck, but never over one already there, which it treats as the instructor's edited copy, and it stops if its change list is given that file's name ([its section](#word-companion) says more).
 
 <a id="alt-text-audit"></a>
 
@@ -120,21 +127,23 @@ It lists descriptions of lines, arrows and circles that name the drawing ("an ar
 
 It lists boxes and circles with no fill, marked decorative, that are drawn over part of a table or of code. One that singles out a row is usually the point of the slide, so describe it.
 
-It lists real tables that have alt text, too. When we gave a table a description, PowerPoint exported it to PDF as a picture, with no rows or cells ([F11](../guide/figures.md#f11)), so empty the alt text, unless the table only illustrates an idea and is described as a figure.
+It lists real tables that have alt text, too. When we gave a table a description, PowerPoint exported it to PDF as a picture, with no rows or cells ([F11](../guide/figures.md#f11)), so empty the alt text, unless the table only illustrates an idea and is described as a figure. And it lists tables with no header row marked, which Check Accessibility lists too. Mark the row, unless the first row is data, as in a vector or a matrix ([stage 2](../guide/slides.md#2-plan)).
+
+It prints each description that leads into the words after it as one sentence ("x sub i means / Mean of x"), in reading order. Two swapped descriptions pass every other check, and show here.
 
 It lists animated GIFs. A picture sheet or a PDF shows only one frame of each, so open the GIF itself and check whether that frame shows its point ([stage 2](../guide/slides.md#2-plan)).
 
-It lists videos, with the web address of each that is online. The PDF shows a still picture in place of a video, so its description should say what the video is and why it is in the lecture ([stage 2](../guide/slides.md#2-plan)).
+It lists videos, with the web address of each that is online, and says which are links to a file outside the deck. The PDF shows a still picture in place of a video, so its description should say what the video is and why it is in the lecture ([stage 2](../guide/slides.md#2-plan)).
 
 It lists lines whose bullet is a picture, by slide and picture, in table cells too. A bullet can't hold a description, so if the picture says something, such as a check mark beside the right answer, it has to be said in words.
 
-It ends with the number of items Check Accessibility should list as missing alt text, and the objects other than pictures behind that number: those directly on a slide with no description and no decorative flag, sorted by what to do. A shape or line with no text is usually decoration to mark (or a pointer to describe); a group of text kept for a build is expected; a group of text with no build is a callout box to ungroup, or a figure whose labels are text, to describe; a group with no text is a figure that needs a description or a decorative flag. Text boxes, tables and pieces inside a group aren't counted, since Check Accessibility doesn't list them. On the decks it was compared with, the number matched Check Accessibility's; charts, diagrams and hidden slides haven't been compared yet.
+It ends with the number of items Check Accessibility should list as missing alt text, and the objects other than pictures behind that number: those directly on a slide with no description and no decorative flag, sorted by what to do. A shape or line with no text is usually decoration to mark (or a pointer to describe); a group of text kept for a build is expected; a group of text with no build is a callout box to ungroup, or a figure whose labels are text, to describe; a group with no text is a figure that needs a description or a decorative flag. A text box filled with a picture or texture counts too; that is expected, and marking it decorative would hide its words. Other text boxes, tables and pieces inside a group aren't counted, since Check Accessibility doesn't list them. On the decks it was compared with, the number matched Check Accessibility's; charts, diagrams and hidden slides haven't been compared yet.
 
 <a id="covered-cells"></a>
 
 ## check_deck.py: every check at once
 
-Runs the five checks on a deck in turn and prints what each one says: `alt_audit.py`, `triage.py`, `order.py check`, `contrast.py` and `equations.py`. A check that stops with an error doesn't stop the others, and the last line says which ones ran. It isn't a verdict on the deck: read what each check found.
+Runs the six checks on a deck in turn and prints what each one says: `alt_audit.py`, `triage.py`, `order.py check`, `contrast.py`, `equations.py` and `file_check.py`. A check that stops with an error doesn't stop the others, and the last line says which ones ran. It isn't a verdict on the deck: read what each check found.
 
 ```
 python3 check_deck.py lecture.pptx
@@ -157,7 +166,31 @@ python3 companion_check.py lecture.docx
 python3 companion_check.py lecture.docx --house-style ../house-style.md
 ```
 
-It can't tell whether the text matches the slides, or how it sounds: listen to part of it.
+It can't tell how the companion sounds, so listen to part of it. Whether its text matches the slides is `compare_deck_text.py`'s question.
+
+## compare_deck_text.py: is every word still there?
+
+A check on a finished file can't see a sentence that isn't there. This reads a deck and its Word companion, or two copies of a deck, and lists by slide what was left out, changed or added. It reads the companion with a small reader of its own, apart from the converter's, so a mistake in the converter doesn't hide itself.
+
+```
+python3 compare_deck_text.py lecture.pptx lecture.docx       # the deck and its companion
+python3 compare_deck_text.py untouched.pptx finished.pptx    # two copies of one deck
+```
+
+What the companion writes its own way on purpose counts as the same: "less than" for <, "mu" for μ, "18 to 44" for 18–44. Tables are compared cell by cell, and a table the companion has in another form is named, to compare by eye. Between two decks, it also lists slides now hidden or shown, and text a screen reader read before and now skips. A lost root or bracket in an equation shows only between two decks. `--all` lists the usual differences too.
+
+Each line is a place to look, since the instructor may have asked for the change. It doesn't read text in a chart, a SmartArt diagram or a picture, and doesn't compare the order of the lines, descriptions or speaker notes. It exits with status 1 if it lists a difference.
+
+## file_check.py: will PowerPoint open and save it?
+
+A script that edits a deck's XML can leave something PowerPoint can't use, while every other program draws the slide without complaint. PowerPoint then offers to repair the file, which can remove content, or opens it and can't save it. This lists two fills where there can be one, parts out of order, a letter and a sign in one piece of an equation, a doubled id, a build that points to nothing, and missing parts.
+
+```
+python3 file_check.py lecture_review.pptx
+python3 file_check.py lecture_review.pptx --original lecture.pptx   # only what is new since it
+```
+
+A clean result isn't proof, so someone has to open and save each deck in PowerPoint before it is relied on.
 
 ## cells.py: does a table build give away the answer?
 
@@ -256,6 +289,17 @@ python3 make_title.py lecture.pptx                          # every slide with n
 
 Without `--ids`, the heading is a guess, the text shape with the largest font, the topmost on a tie, and it can be a caption or the slide's first sentence: list the guesses with `--dry-run` and check each, or name the shape. A slide whose likeliest heading is marked decorative is skipped and listed. It lists what it wrote on each slide and anything to check, such as a layout with no title placeholder of its own. Then run `title_first.py`, since the new title keeps its place in the reading order.
 
+## live_equation.py: a typed equation made live
+
+An equation typed as ordinary text, or pasted as a picture, holds no math for a screen reader ([E2](../guide/equations.md#e2)). Write it in LaTeX, and this puts a live one in the same place, in the text's size and color, built the way PowerPoint builds its own.
+
+```
+python3 live_equation.py lecture.pptx --slide 5 --id 12 --latex '\bar{x} = \frac{1}{n} \sum_{i=1}^{n} x_i'
+python3 live_equation.py lecture.pptx --slide 5 --id 12 --latex '...' --size 32 --color FFFFFF
+```
+
+It takes everyday LaTeX: letters and Greek letters, `^` and `_`, fractions, roots, bars and hats, sums and integrals, brackets, named functions such as `\log`, and `\text{...}`. Put a power or subscript of two digits or more in braces, `x^{12}`: in LaTeX, `x^12` raises only the 1. For anything else, a matrix for one, it stops and says so: use PowerPoint's own equation tool. It prints the text it replaced and a drafted reading of the new equation, so compare the two, and it says when the box looks too small. It writes a new file. Then open the deck in PowerPoint, look at the equation, and save.
+
 ## title_first.py: the title first, and still visible
 
 In PowerPoint, reading order is drawing order, so putting the title first sends it to the back, and a picture that overlaps the title bar then covers it. For a plain picture whose top strip sat behind the bar, this script crops that strip off, so the slide looks the same. A slide where anything else would end up over the title is left as it is and listed; `order.py check` keeps flagging it, for a fix by hand.
@@ -303,7 +347,7 @@ A screen reader reads a PDF through its tags. This lists them: whether the PDF i
 
 - `--headings` lists the headings in order (it needs `pdfplumber`).
 - `--formulas` gives each equation's reading in full, for checking against what the equation says.
-- `--check` lists only what is mechanically wrong, and exits with status 1 if anything is: not tagged, or tagged with nothing in the tags; text on a page that no tag holds and that isn't marked as decoration, which a screen reader skips; no text on any page (a scan); no language; no title, or one the viewer doesn't show; a figure or formula without alt text, or with a placeholder (a file name, "Image"); alt text ending in a shape type PowerPoint added (`pdf_alt.py strip` removes these); a skipped heading level; and, with `--expect-formulas N` (from `equations.py`), a formula count that doesn't match the deck. It also notes pages with a picture and no text, and links to the same place side by side, which may be announced twice (PowerPoint makes one for a bullet and one for its text); notes don't change the exit status. Its last line says what it doesn't check: contrast, clipped text, reading order, and whether text inside an embedded drawing (a form XObject) is tagged.
+- `--check` lists only what is mechanically wrong, and exits with status 1 if anything is: not tagged, or tagged with nothing in the tags; text on a page, or in a drawing the page embeds, that no tag holds and that isn't marked as decoration, which a screen reader skips; no text on any page (a scan); no language; no title, or one the viewer doesn't show; a figure or formula without alt text, or with a placeholder (a file name, "Image"); alt text ending in a shape type PowerPoint added (`pdf_alt.py strip` removes these); a skipped heading level; and, with `--expect-formulas N` (from `equations.py`), a formula count that doesn't match the deck. It also notes pages with a picture and no text, and links to the same place side by side, which may be announced twice (PowerPoint makes one for a bullet and one for its text), and text in an embedded drawing where the file doesn't say whether a tag holds it (usual in LibreOffice's PDFs); notes don't change the exit status. Its last line says what it doesn't check: contrast, clipped text and reading order.
 
 ```
 python3 pdf_audit.py lecture.pdf
@@ -321,9 +365,10 @@ A description written from a whole rendered slide can end up on the wrong pictur
 ```
 python3 picture_sheet.py lecture.pptx                      # writes lecture_pictures/
 python3 picture_sheet.py lecture.pptx --render lecture.pdf # crops from a PDF exported from the deck
+python3 picture_sheet.py lecture.pptx --one-file           # writes lecture_pictures.html
 ```
 
-The folder holds `index.html`, one page by slide for looking through (in a browser), `pictures.json` with the same rows for an assistant, and the slides, crops and images. Without `--render`, the slides are rendered with LibreOffice if it is installed (found on the path, or in its usual place on a Mac or on Windows); a PDF exported from PowerPoint, or a folder of one PNG per slide, matches what students see more closely. Reading a PDF, whether given or made by LibreOffice, needs `pdfplumber` (in `requirements.txt`) or poppler's `pdftoppm`; PNGs exported from PowerPoint (File › Export) need neither. PNGs are matched to slides by the last number in each name (`Slide1.png` to `Slide12.png`, as PowerPoint names them), and a missing or repeated number stops the crops rather than guessing. A render that leaves out hidden slides is matched to the visible slides. Without any render, the sheet still shows each picture's own image and description. Images are read straight from the deck, so formats python-pptx won't open (TIFF from a Keynote export) still show; EMF, WMF and some TIFFs (16-bit color, for one) don't, and the row says which kind it is. The crops show each slide's final state, with every build step showing. Run it before drafting descriptions, and again on the review copy, which is the version to share with the instructor: share the whole folder, since the page uses the folders beside it. The summary line says how many pictures have both views, and why any crops are missing.
+The folder holds `index.html`, one page by slide for looking through (in a browser), `pictures.json` with the same rows for an assistant, and the slides, crops and images. Without `--render`, the slides are rendered with LibreOffice if it is installed (found on the path, or in its usual place on a Mac or on Windows); a PDF exported from PowerPoint, or a folder of one PNG per slide, matches what students see more closely. Reading a PDF, whether given or made by LibreOffice, needs `pdfplumber` (in `requirements.txt`) or poppler's `pdftoppm`; PNGs exported from PowerPoint (File › Export) need neither. PNGs are matched to slides by the last number in each name (`Slide1.png` to `Slide12.png`, as PowerPoint names them), and a missing or repeated number stops the crops rather than guessing. A render that leaves out hidden slides is matched to the visible slides. Without any render, the sheet still shows each picture's own image and description. Images are read straight from the deck, so formats python-pptx won't open (TIFF from a Keynote export) still show; EMF, WMF and some TIFFs (16-bit color, for one) don't, and the row says which kind it is. The crops show each slide's final state, with every build step showing. Run it before drafting descriptions, and again on the review copy, which is the version to share with the instructor: share the whole folder, since the page uses the folders beside it, or make it with `--one-file`, a single page with the pictures inside it. It shows whole slides, so share it as you would the deck. The summary line says how many pictures have both views, and why any crops are missing.
 
 <a id="word-companion"></a>
 
@@ -365,7 +410,7 @@ The table gives each setting and its default, the template's; the house-style en
 | `REMOVE_QUOTES`, `COLONS_TO_COMMAS` [Quote marks and colons] | Both kept as typed. With `REMOVE_QUOTES`, quote marks are removed from text and each pair is listed, since it can carry meaning, with no space left before a question mark (many??). With `COLONS_TO_COMMAS`, colons in sentences become commas, and a common word after one loses its capital ("Note, you'll …"; a name keeps it). A title on two lines, the first ending in a colon, keeps the colon ("Stat 101: Data, Models, …") |
 | `CODE_MARKERS` [Code in the companion document] | Code marked "Begin code block." and "End code block."; a house style can name the language ("Begin R code block.") |
 | `FIGURE_PREFIX` [Figures in the companion document] | "Figure. " before each description, a line's or arrow's that ends with a period included, unless it follows a short label it belongs to ("Human-entered text: The person types through the letter g."). One with no period ("v sub i means") is a lead-in, and the text after it follows on the same line, with the rest of a short label, unless that text is far from both ends of the arrow |
-| `SIGNS_AS_WORDS` [Short math and signs in the companion's text] | In sentences and tables, ranges with "to" (18 to 44, $35k to $75k, between 16 and 35), a number subtracted from a lone letter (n minus 1), and comparison signs, plus or minus, the tilde, arrows and check marks as words ($34999 or less, 190 plus or minus 6.5, less than 5, about 13%, safety up, H1 supported; "≈ 0.64" after a number is "is about 0.64", or ", about 0.64" when the sentence already has "is"); a comparison after a variable keeps it in front (p less than 0.05, p less than or equal to 0.05, age greater than or equal to 18, 0 less than p less than 1); not in headings, code, equations, R output tables, or a sum with an equals sign; a hyphen between numbers that is a subtraction, or may be one (5-2 = 3, x = 2 + 5-3, (5-3)/2, df = (10-1)), is kept as typed and listed, and so is x<-2, which may be R's arrow |
+| `SIGNS_AS_WORDS` [Short math and signs in the companion's text] | In sentences and tables, ranges with "to" (18 to 44, $35k to $75k, between 16 and 35), a number subtracted from a lone letter (n minus 1), a spaced minus or an asterisk in a worked calculation (29.5 minus 49.4 = negative 19.9), and comparison signs, plus or minus, the tilde, arrows and check marks as words ($34999 or less, 190 plus or minus 6.5, less than 5, about 13%, safety up, H1 supported; "≈ 0.64" after a number is "is about 0.64", or ", about 0.64" when the sentence already has "is"); a comparison after a variable keeps it in front (p less than 0.05, p less than or equal to 0.05, age greater than or equal to 18, 0 less than p less than 1); not in headings, code, equations, R output tables, or a sum with an equals sign, where only a spaced minus and an asterisk become words (a spaced hyphen that may be a range, 0.2 - 0.5 = small, is kept as typed and listed, and a star for significance, 0.45* (0.12), is kept as typed); a hyphen between numbers that is a subtraction, or may be one (5-2 = 3, x = 2 + 5-3, (5-3)/2, df = (10-1)), is kept as typed and listed, and so is x<-2, which may be R's arrow |
 | `NEGATIVES_AS_WORD` [same] | In sentences and tables, tables made from program output included, a negative number gets its word (negative 0.32), whether typed with a hyphen, a minus sign or an en dash, in an interval too ([-2,-1]). After a number, a capital other than N or the letter a (5 -3, B -1) it may be a subtraction, so it stays as typed and is listed, and so does a time (2pm -4pm) |
 | `JOIN_LABELS` [Labels and values] | A short label in its own box just above or left of a sentence or value is joined to it on one line ("H1. More frequent contact …", "Example, Black vs White …", "38.78% of adults …"); not a label laid over other text, a list item, one of a row of headings of one size, or one leading into an equation. A question's label (Q2) is joined only to a question just to its right, and one read after its question is flagged. A short first line ending in a colon is joined to the one line under it in its box ("Step 1: Extract patterns from data"). A letter tile beside the word it starts is joined to it, in a group too ("G, Generative"). A symbol beside its meaning is joined with "means" either way. A short equation alone on a described figure, or just above it ("μ = 190" over a curve), is the figure's label: left out when the description already says it, otherwise written as words; either way it is on the review list |
 | `TABLE_PALETTE` [Table palette] | None: table cells set apart by a fill other than white are flagged, since the color may carry a meaning their text doesn't say; the palette's header, body and total fills aren't. Whole rows or columns in one color (banding, emphasis) and colors that match their cells' words (Higher, Lower) aren't flagged either |
@@ -438,6 +483,17 @@ python3 rmd_pdf.py check worksheet.pdf worksheet_pdf_config.json --rmd worksheet
 4. `check` (also run at the end of `fix`) exits with status 1 if anything fails: text outside the tags, text in the body of a page marked as decoration (Autotag does this to a line of code or output now and then), the approved texts, the headings against the .Rmd, title and language, links (and link tags with no link behind them, or whose link is gone from the page), reading order (it says where a block jumps, for the file's `merge_ranges`), page numbers, and every page rendering as the Autotagged file did. Then run Acrobat's accessibility checker.
 
 Not handled: a whole page Autotag tagged as one paragraph (the headings check flags it). It needs `pdfplumber` and poppler's `pdftoppm`, and can take a few minutes on a long worksheet.
+
+## apply_edits.py: a list of edits in one pass
+
+An AI assistant makes the same few kinds of edits on every slide. This makes them from a list, so it doesn't need a script of its own each time, and the list says what was done.
+
+```
+python3 apply_edits.py lecture.pptx edits.json --dry-run     # what it would do
+python3 apply_edits.py lecture.pptx edits.json -o lecture_review.pptx
+```
+
+The top of the script shows each kind of edit. If any can't be made, it says why for each and writes nothing. A change to a slide's words has to name the reply where the instructor agreed ("OK 2, slide 7"), and is refused if it runs across a change of formatting or a link. The script can't tell whether that reply is real, so check it against the notes. A new reading order keeps a decorative cover over what it hides, and is refused if it can't. Afterward the script lists text that is newly covered or no longer covered, and any words that changed without an edit that says so. It doesn't make equations, tables from pictures, builds or speaker notes.
 
 ## triage.py: what needs a structural fix
 

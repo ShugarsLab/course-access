@@ -236,7 +236,6 @@ class PdfAuditTest(unittest.TestCase):
     def test_it_says_what_it_does_not_check(self):
         done = run('--check', self.pdf('clean.pdf', [('H1', None, 'Turnout', None)]))
         self.assertIn('not checked here: contrast, clipped text and reading order', done.stdout)
-        self.assertIn('an embedded drawing', done.stdout)
 
 
 if __name__ == '__main__':

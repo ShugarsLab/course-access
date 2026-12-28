@@ -33,7 +33,7 @@ class Deck:
         return self.s
 
     def box(self, *runs, x=1.0):
-        '''A text box on one line: strings, or (string, 'i', 'b', 'sup' or 'link').'''
+        '''A text box on one line: strings, or (string, 'i', 'b', 'sup', 'sub' or 'link').'''
         tb = self.s.shapes.add_textbox(Inches(x), Inches(self.y), Inches(8), Inches(0.5)); self.y += 0.8
         for run in runs:
             text, how = run if isinstance(run, tuple) else (run, '')
@@ -41,6 +41,7 @@ class Deck:
             if how == 'i': r.font.italic = True
             if how == 'b': r.font.bold = True
             if how == 'sup': r._r.get_or_add_rPr().set('baseline', '30000')
+            if how == 'sub': r._r.get_or_add_rPr().set('baseline', '-25000')
             if how == 'link': r.hyperlink.address = 'https://example.org/'
         return tb
 
@@ -211,6 +212,36 @@ class Comparisons(unittest.TestCase):
     def test_a_threshold_on_its_own(self):
         self.assertEqual(said('We need ≥30')[0], 'We need 30 or more')
         self.assertEqual(said('In homes with ≤4 people')[0], 'In homes with at most 4 people')
+
+
+class WorkedArithmetic(unittest.TestCase):
+    '''A minus sign or an asterisk in a worked calculation is a word, since both can go unread.'''
+    def test_a_minus_or_an_asterisk_in_a_line_with_an_equals_sign(self):
+        self.assertEqual(said('29.5 - 49.4 = -19.9')[0], '29.5 minus 49.4 = negative 19.9')
+        self.assertEqual(said('29.5 − 49.4 = 5')[0], '29.5 minus 49.4 = 5')
+        self.assertEqual(said('3 * 30 = 90')[0], '3 times 30 = 90')
+
+    def test_its_numbers_stay_digits(self):
+        self.assertEqual(said('500000 − 306196 = 193804', NUMBER_RULE='words')[0],
+                         '500000 minus 306196 = 193804')
+
+    def test_what_stays_as_typed(self):
+        for typed in ('5-2 = 3', 'Call 555 - 1234 today', 'See note 3 * 4 apply'):
+            self.assertEqual(said(typed)[0], typed)
+
+    def test_a_range_in_a_line_with_an_equals_sign_is_not_a_subtraction(self):
+        for typed in ('n = 40, ages 18 - 24', 'M = 3.2, range 1 - 5', '0.2 - 0.5 = small'):
+            self.assertEqual(said(typed)[0], typed)
+        self.assertEqual(said('df = 10 - 1')[0], 'df = 10 minus 1')
+        self.assertEqual(said('y = 0.5 - 1.2x')[0], 'y = 0.5 minus 1.2x')
+
+    def test_a_star_for_significance_is_not_a_multiplication(self):
+        self.assertEqual(said('b = 0.45* (0.12)')[0], 'b = 0.45* (0.12)')
+        self.assertEqual(said('60*(1/6) = 10')[0], '60 times (1/6) = 10')
+
+    def test_a_subscript_that_is_a_word(self):
+        self.assertEqual(said('Y', ('predicted', 'sub'), ' is on the line')[0],
+                         'Y sub predicted is on the line')
 
 
 class SignsAcrossFormatting(unittest.TestCase):
