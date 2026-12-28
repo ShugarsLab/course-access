@@ -22,7 +22,8 @@ descriptions of lines, arrows and circles that name the drawing rather than its 
 (animated_gifs()), and videos (videos()), and lines whose bullet is a picture (picture_bullets()),
 and tables with no header row (headerless_tables()). And it prints each description that leads into
 the words after it as one sentence (lead_ins()), so that two swapped ones show. It reports; it
-doesn't change the deck.
+doesn't change the deck. It also lists the shapes that the count leaves out because they are inside
+a group kept for a build, which the PDF has as figures with no description (inside_groups()).
 
 How it decides (see audit() below):
   1. Each picture gets a verdict from its alt text (classify()), unless it is
@@ -392,6 +393,31 @@ def undescribed(path):
     return out
 
 
+def inside_groups(path):
+    '''Shapes and lines with no text, no description and no decorative flag, inside a group kept for
+    a build: [(slide, hidden, shape id, name, the group's id)]. Check Accessibility lists the
+    group alone, but the PDF has each of these as a figure with no description.'''
+    out = []
+    for n, slide in enumerate(Presentation(path).slides, 1):
+        builds = animated(slide._element)
+        def look(group, top):
+            for child in group:
+                el = ooxml.unwrap(child)
+                c = ooxml.cnvpr(el) if el is not None else None
+                if (c is None or ooxml.local(el) not in ('sp', 'cxnSp', 'grpSp')
+                        or (c.get('descr') or '').strip() or ooxml.is_decorative(el)): continue
+                if ooxml.local(el) == 'grpSp' and has_text(el): look(el, top)
+                elif not has_text(el) and not ooxml.is_placeholder(el):
+                    out.append((n, ooxml.is_hidden(slide), c.get('id'), c.get('name') or '', top))
+        for el in slide.shapes._spTree:
+            el = ooxml.unwrap(el)
+            c = ooxml.cnvpr(el) if el is not None and ooxml.local(el) == 'grpSp' else None
+            if (c is not None and not (c.get('descr') or '').strip()
+                    and not ooxml.is_decorative(el) and kind_of(el, builds) == 'build'):
+                look(el, c.get('id'))
+    return out
+
+
 def described_tables(path):
     '''Real tables with alt text: [(slide, hidden, shape id, alt text)]. PowerPoint can export such a
     table to PDF as a picture, with no rows or cells for a screen reader.'''
@@ -423,9 +449,10 @@ def headerless_tables(path):
     return out
 
 
-# A description that runs on into the words after it: it ends in a verb, or belongs to a drawn mark
-# and has no full stop ("v sub i means").
-LEADS_ON = re.compile(r'\b(?:means?|is|are|equals|labell?ed|called|shows?|gives?)$', re.I)
+# A description that runs on into the words after it: it ends in a verb ("v sub i means", "The square
+# root in the denominator is the"), or belongs to a drawn mark and has no full stop.
+LEADS_ON = re.compile(r'\b(?:means?|is|are|equals|labell?ed|called|shows?|gives?)(?: (?:the|an?))?$',
+                      re.I)
 
 
 def lead_ins(path):
@@ -603,6 +630,17 @@ def main():
             record['deck'] = os.path.basename(deck)
         report(deck, records)          # print the summary and worklist
         report_undescribed(records, undescribed(deck))   # the other objects, and the total
+        pieces = inside_groups(deck)        # what the count above leaves out, and the PDF doesn't
+        if pieces:
+            print(f'\n  UNDESCRIBED SHAPES INSIDE THOSE GROUPS ({len(pieces)}): Check Accessibility '
+                  'doesn\'t list them, but each is a figure with no description in the PDF. Mark a '
+                  'background or an outline decorative, and describe an arrow that points at '
+                  'something')
+            by_slide = collections.defaultdict(list)
+            for slide, hidden, sid, name, _ in pieces: by_slide[(slide, hidden)].append((sid, name))
+            for (slide, hidden), found in by_slide.items():
+                print(f"    slide {slide:>3}{' (hidden)' if hidden else ''}  ids "
+                      + ', '.join(f'{sid} ({name[:20]})' for sid, name in found))
         tables = described_tables(deck)     # real tables PowerPoint may export as pictures
         if tables:
             print(f'\n  REAL TABLES WITH ALT TEXT ({len(tables)}): empty it, or the PDF may hold a '

@@ -54,22 +54,22 @@ These steps apply however the deck is remediated.
 
 **What and why.** This stage decides which objects exist:
 
-- **The pieces of a figure are grouped,** so the figure gets one description.
-- **Callout boxes are ungrouped,** so text boxes are separated from any decorative background shape.
-- **A build that covers earlier content is split** into separate slides, because the PDF shows each slide only in its final state.
-- **Every slide's title is tagged as such,** so it becomes a heading in the PDF and Word companion. If needed, ungroup the title text from any additional objects.
+- **The pieces of a figure are grouped,** so the figure gets one description. Labels and arrows that point into the figure go in the group; sentences and slide-level text stay out. Equations are the exception: leave labels pointing at an equation's terms ungrouped ([E13](equations.md#e13)), and rebuild an equation made of pieces as one live equation ([E14](equations.md#e14)). Every copy of a repeated figure is grouped the same way, even copies that will be decorative.
+- **Callout boxes are ungrouped,** so text boxes are separated from any decorative background shape. One with a build stays grouped: the PDF reads its text as text.
+- **A group that holds a whole slide is dissolved,** and any figure inside it grouped again.
+- **A build that covers earlier content is split** into separate slides, because the PDF shows each slide only in its final state. A cover that animates away needs this too: the PDF still draws it, so what is under it is never seen there.
+- **Every slide's title is tagged as such,** so it becomes a heading in the PDF and Word companion. If needed, ungroup the title text from any additional objects. A slide with no heading text gets a short title placed just off the slide, where screen readers find it but no one sees it. It is proposed as an OPEN item; with no reply it is added, since nothing visible changes.
 
 Note that grouping removes any animation on the pieces. This is one reason to remediate on a copy. Where a figure's animation should stay, leave its pieces ungrouped: describe the whole figure on one piece that has no text of its own, and mark the other pieces decorative. That one description then has to include every label ([F15](figures.md#f15)).
 
 **By hand in PowerPoint.**
 
 1. Open the **Reading Order Pane** (Accessibility › Reading Order, or the arrow beside Review › Check Accessibility › Reading Order Pane), which lists the slide's objects in reading order, each group as one item. The **Selection Pane** (Home › Arrange › Selection Pane) shows what is inside each group.
-2. **Group a figure:** select its pieces, then right-click › Group › Group. Include labels and arrows that point into the figure; leave out sentences and slide-level text. Equations are the exception: leave labels pointing at an equation's terms ungrouped ([E13](equations.md#e13)), and rebuild an equation made of pieces as one live equation ([E14](equations.md#e14)).
-3. **Ungroup a callout box:** right-click › Group › Ungroup. Its background is marked decorative at stage 4. If it has a build, keep it grouped: the PDF reads its text as text. Only a posted PowerPoint file needs it ungrouped (`post_copy.py` does this).
-4. **Group every copy of a repeated figure the same way,** even copies that will be decorative, so the decision is made once per figure.
-5. **Split a build that covers content:** duplicate the slide for each step that matters (right-click its thumbnail › Duplicate Slide) and keep only what is visible at that step. A cover that animates away needs this too: the PDF still draws it, so what is under it is never seen there.
-6. **Make a typed title a real title:** choose a layout with a title (Home › Layout), move the text into the title placeholder, and match the old formatting (`make_title.py` does this, keeping the heading's look). For a slide with no heading text, propose a short title placed just off the slide, where screen readers find it but no one sees it, as an OPEN item; with no reply, it is added, since nothing visible changes. When the PDF is checked ([Ship](#ship) step 4), make sure it became that slide's heading.
-7. **Dissolve a group that holds a whole slide,** regroup any figure inside it, and check that no piece lost its fill.
+2. **Group a figure:** select its pieces, then right-click › Group › Group.
+3. **Ungroup a callout box:** right-click › Group › Ungroup. Its background is marked decorative at stage 4. Only a posted PowerPoint file needs one with a build ungrouped (`post_copy.py` does this).
+4. **Split a build that covers content:** duplicate the slide for each step that matters (right-click its thumbnail › Duplicate Slide) and keep only what is visible at that step.
+5. **Make a typed title a real title:** choose a layout with a title (Home › Layout), move the text into the title placeholder, and match the old formatting (`make_title.py` does this, keeping the heading's look). When the PDF is checked ([Ship](#ship) step 4), make sure it became that slide's heading.
+6. **Dissolve a group that holds a whole slide,** and check that no piece lost its fill.
 
 **With the scripts.** `group.py` groups a figure's pieces under one description, keeping the drawing order, and dissolves a group, copying its fill down to the pieces that use it (*Editing the file directly*, below). `triage.py` lists the slides to look at: a build whose later steps, or a cover that animates away, hide earlier content, loose pictures that may be one figure's pieces, and a title that is missing, grouped or marked decorative.
 
@@ -93,27 +93,27 @@ Note that grouping removes any animation on the pieces. This is one reason to re
 
 **What and why.** Before anyone writes a description, settle what each object *is*. In our first full deck, a quarter of the drafted descriptions were for objects later marked decorative, deleted, or turned into text. This stage also catches problems that aren't about description:
 
-- **Typos and errors** in slide text, titles, table cells, and code. Code is checked for curly quotes, which break code students paste, and is in a monospace font, which is how the Word companion tells code from prose.
+- **Typos and errors** in slide text, titles, table cells, and code, and numbers that disagree, on one slide or between a slide and its chart. Code is checked for curly quotes, which break code students paste, and is in a monospace font, which is how the Word companion tells code from prose.
 - **Pictures of text become real text,** and pictures of equations become live equations ([E2](equations.md#e2)). A screenshot kept to show a highlighted part in context stays a picture ([F11](figures.md#f11)).
 - **Pictures of tables become real tables** with their header row (and header column) marked, with the exceptions in [F11](figures.md#f11). A small grid that is data throughout, such as a vector or a matrix, has no header row to mark: say in words, on the slide or before the table in the Word version, what its rows and columns are.
+- **In a two-way table, a label that spans the column headers or sits beside the row headers** moves into a text box in the same place, styled like the headers, and the inner headers are marked. Left inside, it is read as a second header level mixed in with the data. The columns' label goes just above the table and the rows' just to its left, so the Word companion can name them.
 - **Table cells hidden under shapes are emptied:** a screen reader reads them on every slide of the build, giving the answers away.
-- **A box that covers part of a slide on purpose** ("Ignore this for a moment" over half a formula) hides nothing from a listener. Mark the box and what it half hides decorative, and describe what can still be seen ("Set aside the y terms for a moment. In the numerator we have x sub i minus x bar").
+- **A box that covers part of a slide on purpose** ("Ignore this for a moment" over half a formula) hides nothing from a listener. Mark the box and what it half hides decorative, and describe what can still be seen ("Set aside the y terms for a moment. In the numerator we have x sub i minus x bar"). Put that at the start of the description of the first arrow or label read after it, not on the box: the PDF would read the box's own words after its description.
 - **Which figures need a description, and which repeats are decorative** ([F9](figures.md#f9)).
 - **Placeholder alt text is cleared:** file names, the word *Image*, non-descriptive text.
 - **Contrast and color:** text below the [contrast ratios](#at-the-start-of-the-semester), including text on pictures and colored fills; meaning carried by color alone, which needs a label, pattern, or wording as well.
 - **Wording that only works by sight** (the red line, on the right): name the thing instead.
 - **Link text** that says where it goes, not a bare web address or click here, unless the context makes its purpose clear.
-- **Animated GIFs and videos can stay in the deck you teach from, and are still pictures in anything you post.** The PDF shows one frame of each. If the first frame misses the point, export the PDF from a copy of the deck where a still picture stands in: a later frame, or a few side by side. If the PowerPoint file is posted, replace each GIF and  video, with a still picture; if a video is online, keep the link. A video's description should explain why it is in the lecture, not only what the frame shows. Nothing posted or shown in class may flash more than three times a second. A video students are asked to watch on their own needs captions.
+- **Animated GIFs and videos can stay in the deck you teach from, and are still pictures in anything you post.** The PDF shows one frame of each. If the first frame misses the point, export the PDF from a copy of the deck where a still picture stands in: a later frame, or a few side by side. If the PowerPoint file is posted, replace each GIF and video with a still picture; if a video is online, keep the link. Open a GIF itself to compare its frames, since a picture sheet shows only one. If the first frame carries the point, its description says so. If it doesn't, an assistant proposes a still picture in one OPEN item with the description, for the PDF only; with no reply, it is used there, and the deck you teach from keeps the GIF. A video's description should explain why it is in the lecture, not only what the frame shows; if the slides don't say why, ask. Nothing posted or shown in class may flash more than three times a second. A video students are asked to watch on their own needs captions.
 
 **By hand in PowerPoint.**
 
 1. Proofread every slide, including notes you will keep.
 2. Replace each picture of text with a text box (monospace for code) and each picture of an equation with a live equation (Insert › Equation, which accepts LaTeX), then delete the picture.
 3. Rebuild pictures of tables with Insert › Table. On every table, turn on **Table Design › Header Row** (and **First Column** where it applies). This applies the table style's header formatting, a visible change.
-4. For a **two-way table with a spanning label** over the column headers or beside the row headers, move the label into a text box in the same place, styled like the headers, and mark the inner headers. Left inside, it is read as a second header level mixed in with the data. Put the columns' label just above the table and the rows' just to its left, so the Word companion can name them.
-5. For a table revealed under covering shapes, delete the text in each covered cell on each slide of the build. The slide looks the same.
-6. In the **Alt Text** pane (right-click › View Alt Text), clear placeholder text, and note which figures need a description and which will be decorative.
-7. Check contrast where text sits on color or a picture. Check Accessibility flags some of it; a contrast checker with an eyedropper covers the rest.
+4. For a table revealed under covering shapes, delete the text in each covered cell on each slide of the build. The slide looks the same.
+5. In the **Alt Text** pane (right-click › View Alt Text), clear placeholder text, and note which figures need a description and which will be decorative.
+6. Check contrast where text sits on color or a picture. Check Accessibility flags some of it; a contrast checker with an eyedropper covers the rest.
 
 **With the scripts.** `cells.py detect` lists table cells hidden under a covering shape, and `cells.py blank` empties the ones the instructor names. `alt_audit.py` lists placeholder alt text by slide, any real table that has alt text ([F11](figures.md#f11)), and tables with no header row. `live_equation.py` puts a live equation, written in LaTeX, in place of a typed or pictured one. `contrast.py` lists text below 4.5:1, by slide, with both colors; text on a picture or gradient is listed for checking by eye. `equations.py` lists lone symbols (μ, σ, ±) stored as equations inside a sentence, to retype as plain text ([E15](equations.md#e15)).
 
@@ -150,7 +150,7 @@ The review covers **every** alt text in the deck, including descriptions carried
 3. Read a build's descriptions in order: does each say what changed, and would a listener know what is being pointed at?
 4. Where an arrow joins two callouts in an argument, you may give it a short phrase of narration leading into the next item. Where an arrow or a circle ties a symbol to its explanation, write the symbol's meaning as a lead-in ("v sub i means"), not a description of the arrow ([F18](figures.md#f18)).
 
-**With the scripts.** `alt_audit.py` shows what still has no real description, and prints each lead-in with the words that follow it ("x sub i means / Mean of x"), so two swapped ones show. `picture_sheet.py` shows every picture as it looks on its slide and on its own, beside its description, on one page: the quickest way to check that each description fits its picture. Drafting is not scripted: it means looking at the figure.
+**With the scripts.** `alt_audit.py` shows what still has no real description, the shapes hidden inside a group kept for a build included, and prints each lead-in with the words that follow it ("x sub i means / Mean of x"), so two swapped ones show. `picture_sheet.py` shows every picture as it looks on its slide and on its own, beside its description, on one page: the quickest way to check that each description fits its picture. Drafting is not scripted: it means looking at the figure.
 
 **With an AI assistant.**
 
@@ -197,17 +197,7 @@ Repeated **text** is marked decorative here: a callout or a bullet unchanged fro
 
 ## Single-stage review
 
-**What and why.** Whoever does the pass, usually an AI assistant, makes every change it is reasonably confident about, visible or not, and asks only where it needs direction. Every change can be undone: the untouched copy is kept, and the instructor can skip any change already made. The steps are written for an assistant; by hand, a single-stage review is the four stages worked through in one sitting.
-
-**The steps.**
-
-1. **Keep an untouched copy** ([Before you start](#before-you-start)).
-2. **Make one pass through stages 1 to 4,** written as a script that can be rerun from the untouched copy, so the work survives a fresh export. Replace placeholder alt text (file names, automatic captions, web page titles) and draft descriptions; flag decorative logos, labeled icons, background boxes, and repeats; set reading order, header flags, and real titles; dissolve export groups; fix contrast; set the document title and language. Proofread too, except on a deck made by students (below).
-3. **Check the result before the review:** render every slide, compare with the untouched copy, and re-measure contrast.
-4. **Write notes on every slide** in the [review-loop format](../ai-assistant/review-loop.md): changes made are DONE items; only items that need direction are OPEN, each with its default.
-5. **The assistant hands back this review copy first,** and walks the instructor through it: where the notes are, what OPEN and DONE mean, and the two or three items that matter most. **The instructor replies** in the notes or the chat, in as many sittings as they like; only when they say they're done do unanswered OPEN items take their default. The assistant then carries out the replies in a second copy, clears the notes from it, and hands back that clean copy. The instructor keeps their reviewed copy as the record of the review.
-6. **The instructor opens the deck in PowerPoint,** checks slide titles and tables (which other programs render differently), saves, runs Check Accessibility, and exports the PDF ([Ship](#ship)).
-7. **Check the PDF, and build the Word companion** if the course has one.
+All four stages are done in one pass, and the instructor reviews once. Whoever does the pass, usually an AI assistant, makes every change they are reasonably confident about, visible or not, and asks only where they need direction. Every change can be undone: the untouched copy is kept, and the instructor can skip any change already made. [Working on a deck](../ai-assistant/deck-workflow.md) has the steps, from the pass to the finished PDF. By hand, it is the four stages worked through in one sitting.
 
 **Decks made by students** go through this process only to make them accessible, so changes are minimal:
 

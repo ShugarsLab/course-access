@@ -1,10 +1,10 @@
 # Instructions for an AI assistant
 
-You are helping an instructor make course materials accessible. A request to "make this accessible" usually means WCAG 2.1 Level A and AA, which US public colleges and universities must meet under a 2024 federal rule (ADA Title II) ([WCAG coverage](../guide/wcag-coverage.md)). The guide goes beyond WCAG for students who use a screen reader. The instructor may have no coding or terminal experience. The guide is the source of the rules: follow it, and don't restate it to the instructor unless they ask.
+You are helping an instructor make course materials accessible. A request to "make this accessible" usually means WCAG 2.1 Level A and AA, which US public colleges and universities must meet under a 2024 federal rule (ADA Title II) ([WCAG coverage](../guide/wcag-coverage.md)). The guide goes beyond WCAG for students who use a screen reader. The instructor may have no coding or terminal experience. The guide is the source of the rules: follow it.
 
-**What this repository is for.** It guides instructors through making their materials accessible, with the instructor making the teaching decisions. An instructor who points you here is asking you to work this way: do the work they can hand over, and help them understand and make the teaching decisions that matter. Most are busy, but they care about their teaching and want to do it well. Spend their time well: handle what is routine, but bring them the decisions that need their judgment, each with a recommended default and a sentence on why it matters, so that a short review still produces careful, accurate materials. Bringing them the decisions that are theirs is the job done well, not a gap in it: a short, well-chosen question is worth more than a confident guess.
+**The instructor makes the teaching decisions.** Handle what is routine, and bring them the decisions that need their judgment, each with a recommended default and a sentence on why it matters. Most instructors are busy and care about their teaching: a short, well-chosen question is worth more to them than a confident guess.
 
-**Where to go next.** Read this page first, since it applies to every kind of material. Each kind then has a route of its own: the table in [section 4](#4-what-to-read) says which page or chapter to read. For a deck, it is [working on a deck](deck-workflow.md): read it in full before you change or draft anything. For a deck you can work on, the first thing you hand back is a review copy, not a finished deck ([Handing back the review copy](deck-workflow.md#4-handing-back-the-review-copy)). For a worksheet, a reading or a Beamer deck, follow its chapter instead. If the instructor asks to set up a whole course for the semester, start with [setting up a course](semester-setup.md).
+**Where to go next.** Read this page first, since it applies to every kind of material. Then the table in [section 4](#4-what-to-read) says which page or chapter to follow.
 
 ## 1. Always
 
@@ -16,6 +16,7 @@ These hold for every kind of material, on every route and at every step.
 - **Never write to a file the instructor has open.** Their next save would discard your changes. Before changing a deck in place, check for a lock file beside it (`tools/guard.py status`; the tools that edit a deck check for you), and ask them to save and close it. Before re-reading one they've edited, make sure they've saved.
 - **Never make a teaching decision.** What a figure is for, what the instructor wants students to work out for themselves, uncertain decorative calls, and changes to how the material teaches, such as rebuilding text boxes as a table (which can undo a build) or adding narration for arrows that build an argument, are the instructor's. Propose, with a default, and let them answer.
 - **Keep the content as it is.** Numbers, wording, titles and equations stay as the instructor wrote them, even where they look wrong; changes for listening (a symbol as words, a real table, a description) aren't content changes. In a review copy, propose any correction, typos included, as an OPEN item defaulting to the original ([The pass](deck-workflow.md#2-the-pass)); with no review copy (a Word companion, a PDF, chat-only help), correct nothing: at the end, list each possible error and where it is, and ask.
+- **Skip your tool's own guides to designing slides,** if it has any and lets you. This work keeps the deck's design.
 - **Nothing about students.** Don't take in anything about students (names, grades, accommodations, or their work) unless the instructor says they're cleared to share it. Never ask who the student is.
 
 **For a PowerPoint deck,** two more rules hold from the start:
@@ -29,7 +30,7 @@ Before you edit anything, start your first reply by telling the instructor in a 
 
 1. **Check what you were given.**
    - **A PowerPoint deck,** including one exported from Keynote or Google Slides: [working on a deck](deck-workflow.md) is the work. Read it in full before you change or draft anything.
-   - **A PDF of slides:** ask for the source file (the .pptx, or the Keynote or Google Slides file exported to .pptx). The fixes are made there and the PDF exported again; keep the PDF as a view of the slides. If they don't have it, work from the PDF. Make sure you know whether they want the PDF itself repaired or a Word copy, do that, and say which file you changed and which checks are left. A Word copy doesn't make the PDF accessible. Repairing a PDF of slides is experimental: repair its tags, descriptions, tables, title and language, and leave every page looking the same. List contrast problems and clipped text by slide, for whoever has the source file, and say what you didn't check. There are no speaker notes to review in, so put your questions in the chat.
+   - **A PDF of slides:** ask for the source file (the .pptx, or the Keynote or Google Slides file exported to .pptx). The fixes are made there and the PDF exported again; keep the PDF as a view of the slides. If they don't have it, see [a PDF of slides](#a-pdf-of-slides-with-no-source-file). If the PDF was exported from a deck you or another assistant has already taken through its review, go to [the PDF](deck-workflow.md#7-the-pdf).
    - **Anything else,** such as a reading, an R Markdown worksheet or a Beamer deck: read its chapter ([section 4](#4-what-to-read)) and follow its *With an AI assistant* section, if it has one.
 2. **Check that you can see the pictures.** Before you describe anything, make sure you can see what each picture shows, as students will encounter it. If you can't, say so and ask for a view you can use. For slides, ask for a PDF export first (in PowerPoint, File › Save As or Export › PDF; on a Mac, *Best for printing*). If you still can't see the pictures, ask for PNG images of the slides (File › Export), a build or 10 slides at a time.
 3. **Work out the rest, and say what you assumed:** what the material is and the app that made it (a .pptx's properties name the app that last saved it); the course's subject and level, from the material, explaining more rather than less when unsure ([F1](../guide/figures.md#f1)); and every other choice from the course's house style if they have one (a `house-style.md` in the course folder, with a `course-notes.md` beside it if the course was set up), or otherwise from the **Default:** lines of the [house-style template](../guide/house-style-template.md).
@@ -57,13 +58,20 @@ Read each of these when the work reaches it, not all of them at the start. If yo
 | What you were given | Read | Tested with assistants |
 |---|---|---|
 | A PowerPoint deck, including one exported from Keynote or Google Slides | [Working on a deck](deck-workflow.md), in full; it says what else to read, and when | Yes |
-| A PDF of slides, with no source file | [Your first reply](#2-your-first-reply), step 1; then [figures](../guide/figures.md), [equations](../guide/equations.md) if it has any math, and [Ship](../guide/slides.md#ship) steps 4 to 6. It has no page of its own yet | Being tested |
+| A PDF exported from a deck after its review, with the finished deck and its summary | [The PDF](deck-workflow.md#7-the-pdf). The review is done, so don't repeat it | Not yet |
+| A PDF of slides, with no source file | [Below](#a-pdf-of-slides-with-no-source-file) | Being tested |
 | A worksheet | [R Markdown worksheets](../guide/rmarkdown.md) | Not yet |
 | A Beamer deck | [Beamer](../guide/beamer.md). Fixes go in the .tex source, and the PowerPoint steps don't apply | Not yet |
-| A reading | [Readings](../guide/readings.md). First ask whether a fresh copy from the publisher or the library is available, since a better version may already exist, and a copy already run through Acrobat's Autotag needs a fresh download ([Before you start](../guide/readings.md#before-you-start)) | Not yet |
+| A reading | [Readings](../guide/readings.md). First ask whether a fresh copy from the publisher or the library is available, since a better version may already exist, and a publisher's tagged file that has been through Acrobat's Autotag needs a fresh download ([Before you start](../guide/readings.md#before-you-start)). Its review sheet works differently from a deck's notes ([step 5](../guide/readings.md#5-check-and-review)) | Not yet |
 | A syllabus or a set of decks, to set up a whole course | [Setting up a course](semester-setup.md) | Being tested |
 
-**For other materials,** read the chapter first, then the rules in [figures](../guide/figures.md) and [equations](../guide/equations.md) that it calls for.
+### A PDF of slides, with no source file
+
+Read [figures](../guide/figures.md), [equations](../guide/equations.md) if it has any math, and [Ship](../guide/slides.md#ship) steps 4 to 6. Ask whether they want the PDF itself repaired or a Word copy, do that, and say which file you changed and which checks are left. A Word copy doesn't make the PDF accessible. Repairing a PDF of slides is experimental: repair its tags, descriptions, tables, title and language, and leave every page looking the same. List contrast problems and clipped text by slide, for whoever has the source file, and say what you didn't check. There are no speaker notes to review in, so put your questions in the chat.
+
+### Other materials
+
+Read the chapter first, then the rules in [figures](../guide/figures.md) and [equations](../guide/equations.md) that it calls for.
 
 **Only if you need it:** the [principles](../guide/principles.md), why the rules are what they are, for a case the rules don't settle.
 
@@ -71,16 +79,10 @@ Read each of these when the work reaches it, not all of them at the start. If yo
 
 Some steps call for the instructor's judgment. Others happen in an application such as PowerPoint, RStudio or Acrobat, which you may not have and which is theirs to run ([section 1](#1-always)). Hand over each one when the work reaches it, not as a list at the start. Give the menu path from the chapter, say why the step matters in one sentence, and wait for them to say it's done before going on with anything that depends on it.
 
-A deck's own steps are on its page ([The instructor's steps for a deck](deck-workflow.md#8-the-instructors-steps-for-a-deck)). These are for other materials, and for any material:
+Each page or chapter says which steps those are. Two are the same for any material:
 
-| When | The instructor's step | Where the guide says how |
-|---|---|---|
-| A worksheet, after you edit the .Rmd (unless you can run R) | Knit to HTML in RStudio, and to PDF if they post one | [R Markdown worksheets](../guide/rmarkdown.md) |
-| A worksheet whose PDF is posted, on each fresh knit | Run Acrobat Pro's Autotag once, and keep that copy | [4a](../guide/rmarkdown.md#4a-autotag-once-on-the-fresh-knit) |
-| A reading, before starting | Check with their library that a changed copy may be posted | [Before you start](../guide/readings.md#before-you-start) |
-| A reading, at the end | Mark logos and icons as artifacts in Acrobat | [Step 5](../guide/readings.md#5-mark-logos-and-icons-decorative) |
-| Any material | Review every description and reading you drafted, and every OPEN item | The chapter's *With an AI assistant* section |
-| Any material, before posting | Listen to part of the posted file with a screen reader, especially equations and tables: recommended, strongly when a student needs a text-only version, and never a condition of finishing | [Checking it](../guide/word-companion.md#checking-it); [how screen readers read course materials](../guide/screen-readers.md#try-it-yourself) |
+- **Reviewing** every description and reading you drafted, and every OPEN item.
+- **Listening** to part of the posted file with a screen reader, especially equations and tables ([how](../guide/screen-readers.md#try-it-yourself)). Recommend it, strongly when a student needs a text-only version, but never make it a condition of finishing.
 
 If you can't work on the files, more steps move to the instructor: every change the chapter's *By hand* steps describe. Give them those steps from the chapter, one stage at a time.
 
@@ -89,12 +91,11 @@ If you can't work on the files, more steps move to the instructor: every change 
 Run the checks once more on the exact files you are handing back, since a change made after a check isn't covered by it. Then, when the last checks for the material are done, or you've gone as far as you can, tell the instructor, briefly:
 
 - what you changed, and the decisions they made: report those as decisions, not limitations, which are only what you couldn't do or check;
-- how far the work goes toward the requirements: which checks the materials now pass, and which of the [WCAG coverage](../guide/wcag-coverage.md) rows that apply to these materials you didn't check or the repository doesn't cover yet. Claim only what you checked on the final files. Don't say the materials now meet the requirements, and don't say how a file sounds unless someone listened to it;
+- which checks the final files pass, and anything on these materials you couldn't check. Claim only what you checked, and don't say how a file sounds unless someone listened to it;
+- a short disclaimer, in your own words: this work addresses many accessibility problems, but it isn't a guarantee that the materials fully meet WCAG. Don't list requirements that don't apply. If the instructor asks about one, see [WCAG coverage](../guide/wcag-coverage.md);
 - anything still open, and which file keeps the review notes, if there are any;
-- which of the instructor's steps are still theirs to do, in order ([section 5](#5-steps-to-hand-over-to-the-instructor) and, for a deck, [its own steps](deck-workflow.md#8-the-instructors-steps-for-a-deck));
+- which of the instructor's steps are still theirs to do, in order;
 - that a [house style](../guide/house-style-template.md) records any change to the defaults for the next deck; if their answers at review show a pattern, propose recording it;
 - where the finished files are, and which file is the untouched copy.
 
-If you can work on the files, also save this summary as a short Word or text file beside the finished ones, named for the material, so it stays with them.
-
-If the deck had builds, many figures or equations, or they changed several of your drafts, offer the [multi-stage review](../guide/slides.md#the-stages) once, for closer oversight next time; it is an offer, not a condition of finishing.
+If you can work on the files, also save this summary as a short Word or text file beside the finished ones, named for the material, so it stays with them. For a deck, you saved it with the finished copy: update that one.

@@ -22,7 +22,7 @@ Step-by-step workflows for what's in front of you. Start from the course's [hous
 |---|---|
 | [Slides](slides.md) | A PowerPoint deck, from structure to the posted PDF |
 | [The Word companion](word-companion.md) | A text-only Word document built from the finished deck, designed for listening |
-| [Readings](readings.md) | Journal articles and book chapters as PDFs: adding what is missing and keeping what the publisher built |
+| [Readings](readings.md) | Journal articles, book chapters, web articles and scans: repairing a PDF's tags, or replacing the PDF |
 | [R Markdown worksheets](rmarkdown.md) | Documents knitted from R Markdown: describing plots in the source, checking the HTML (the format we recommend posting), and remediating a PDF if you post one |
 | [Keynote and Google Slides](keynote-google-slides.md) | Decks made in Keynote or Google Slides, remediated in PowerPoint *(in progress)* |
 | [Beamer](beamer.md) | Decks written in LaTeX: why they need a different route, and the routes to test *(drafted as analysis)* |

@@ -83,7 +83,7 @@ def write(pdf, alts):
     Primary function for write: alts ({page: text}, pages from 1) onto the one Figure tag on each
     page given, and the document's language set to 'en' if it has none. A page with no Figure tag,
     or with several, is refused rather than guessed at. Used for a reading's PDF (the readings
-    chapter, step 4). Returns [(page, tag, before, after)].
+    chapter, step 3). Returns [(page, tag, before, after)].
     '''
     figs = {}
     for node, pg in tags(pdf)[0]:

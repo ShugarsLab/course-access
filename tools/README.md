@@ -17,7 +17,7 @@ On Windows, Python's command is usually `python` or `py` rather than `python3` (
 An assistant that runs code in its own environment, in the cloud, needs these packages there instead; whether it has them, or can install them, depends on the tool. An assistant that can run code can run these scripts, read their output, and flag follow-up items for the instructor to review.
 
 ## Available scripts
-The scripts are grouped into categories by use: (1) a converter to create the Word companion, (2) checks, (3) fixes, and (4) helper scripts. Most scripts have a longer description below.
+The scripts are grouped into categories by use: (1) a converter to create the Word companion, (2) checks, (3) fixes, (4) tools for readings, and (5) helper scripts. Most scripts have a longer description below.
 
 
 ### Word companion
@@ -43,7 +43,7 @@ Report only: nothing they read is changed.
 | `equations.py` | [Stage 2](../guide/slides.md#2-plan), and [Ship](../guide/slides.md#ship) before and after the export ([E19](../guide/equations.md#e19)) | Counts a deck's equations, which most checkers can't see; flags a lone symbol in a sentence stored as an equation ([E15](../guide/equations.md#e15)); compares their readings in the exported PDF with drafted ones |
 | `file_check.py` | After any script or assistant edits a deck | Looks for damage that makes PowerPoint repair a deck, or stops it from saving one, and that a render doesn't show |
 | `compare_deck_text.py` | Before each hand-back, and once the companion is built | Lists the words left out, changed or added between two copies of a deck, or between a deck and its Word companion |
-| `pdf_audit.py` | [Ship](../guide/slides.md#ship) | Lists what is tagged in a PDF (language, title, headings, figures and formulas, and their alt text), lists equation readings in full, and flags mechanical problems |
+| `pdf_audit.py` | [Ship](../guide/slides.md#ship) | Lists what is tagged in a PDF (language, title, headings, figures and formulas, and their alt text), lists equation readings in full, and flags mechanical problems; for readings, `--route` proposes [which route to take](../guide/readings.md#1-choose-a-route) |
 
 ### Fix the accessibility of a file
 
@@ -60,8 +60,22 @@ Change a deck or PDF, or write a corrected copy. These scripts take shape ids, c
 | `apply_edits.py` | Any stage, with an AI assistant | Makes a list of edits to a deck in one pass (descriptions, decorative flags, groups, titles, names, wording the instructor approved, colors, positions, reading order), or none if any can't be made |
 | `review_notes.py` | Reviewing any stage, in the [review loop](../ai-assistant/review-loop.md) | Writes, reads and clears the review blocks in a deck's speaker notes |
 | `post_copy.py` | [Ship](../guide/slides.md#ship) step 7, only when the PowerPoint file itself is posted | Makes a copy to post, once hidden slides are kept or removed as the instructor chooses: removes animations, transitions and comments, dissolves groups of text with no description, gives objects short names, and lists speaker notes, animated GIFs and videos |
-| `pdf_alt.py` | [Ship](../guide/slides.md#ship) (`strip`); [readings](../guide/readings.md#4-write-the-descriptions-and-the-language) (`write`) | Removes PowerPoint's " (Grouped Object)" and other shape types from a PDF's alt text, or writes approved alt text into a reading's figures |
+| `pdf_alt.py` | [Ship](../guide/slides.md#ship) (`strip`); [readings](../guide/readings.md#3-describe-the-figures) (`write`) | Removes PowerPoint's " (Grouped Object)" and other shape types from a PDF's alt text, or writes approved alt text into a reading's figures |
 | `rmd_pdf.py` | [R Markdown](../guide/rmarkdown.md#4-remediate-the-knitted-pdf), stage 4 | Corrects an Autotagged R Markdown PDF's tags from a file of approved texts, and checks the result |
+
+### Readings
+
+**Experimental:** tried on the readings of one course, and still under review. They go with the two routes in the [readings chapter](../guide/readings.md): repair the PDF, or replace it. `pdf_audit.py` and `pdf_alt.py`, above, are used there too. [More below](#reading-tools).
+
+| Script | When | What it does |
+|---|---|---|
+| `fix_tags.py` | [Repair](../guide/readings.md#repair-the-pdf) | Corrects a tagged PDF from a list of fixes, which it drafts: heading levels, running heads, logos, tables. Compares its letters and numbers with the original's, and mends letters that Autotag broke |
+| `tagged_to_transcript.py` | [A Word version of a repaired PDF](../guide/readings.md#4-make-a-word-version-if-a-student-wants-one) | Reads a PDF's tags back out as a transcript, and lists any text it left out |
+| `draft_transcript.py` | [Replace](../guide/readings.md#replace-the-pdf), for a web article | Copies the article out of a saved web page by its fonts, leaving menus and ads, as a transcript (a plain text file) |
+| `read_scan.py` | Replace, for a scan | Reads the pages twice with Tesseract, drafts a transcript, and lists the doubtful words beside their pictures |
+| `build_transcript.py` | Replace, and a Word version on either route | Makes a Word file and an accessible PDF from a transcript |
+| `compare_reading_text.py` | Once there is a copy | Lists the words left out of the copy or added to it, signs and raised numbers included |
+| `review_sheet.py` | [Review](../guide/readings.md#5-check-and-review) | Writes a review sheet in Word, and matches each reply to its item |
 
 ### Helper scripts
 
@@ -71,6 +85,7 @@ Used by the other scripts.
 |---|---|---|
 | `guard.py` | Whenever a script edits a deck | Keeps a script from writing over a deck that is open in PowerPoint, and copies the deck before each write |
 | `ooxml.py` | Every deck script | Answers the questions every deck script asks (is a shape decorative, is a slide hidden, where is a shape, does it hide what is under it), so the scripts agree, and stops a report from being written over a file a script reads; not run on its own |
+| `read_guide.py` | [Working on a deck](../ai-assistant/deck-workflow.md#1-what-to-read-first), with an AI assistant | Prints a chapter of the guide without the parts an assistant doesn't use: introductions, steps by hand, evidence |
 | `mathspeech.py` | The converter and `equations.py` | Writes a piece of math as words; not run on its own |
 
 
@@ -93,6 +108,11 @@ Keep the scripts, and the `word_companion/` directory, together in one folder, s
 | `reuse.py` | `alt_audit.py` |
 | `picture_sheet.py` | `ooxml.py`, `alt_audit.py`; LibreOffice, if no render is given; `pdfplumber` to read a PDF render |
 | `pdf_audit.py --check` | `alt_audit.py`, `pdf_alt.py`; `pdfplumber` to tell whether pages have text |
+| `fix_tags.py` | `ooxml.py`, `pdf_audit.py`; `pdfplumber` and poppler's `pdftoppm` |
+| `tagged_to_transcript.py` | `fix_tags.py`, `pdf_audit.py`; poppler's `pdftoppm` for its pictures |
+| `draft_transcript.py` | `ooxml.py`; `pdfplumber` |
+| `build_transcript.py` | `picture_sheet.py`; LibreOffice, for the PDF |
+| `read_scan.py` | [Tesseract](https://tesseract-ocr.github.io) and poppler's `pdftoppm` |
 | `pdf_alt.py` | `pdf_audit.py`; poppler's `pdftoppm` for its page check |
 | `rmd_pdf.py` | `remediate_rmd_pdf.py`, `rmd_pdf_postfix.py`, `rmd_pdf_inline_math.py`; poppler's `pdftoppm` |
 
@@ -104,7 +124,7 @@ The checks change nothing they read; `--csv` writes their findings to a file, re
 
 `cells.py blank`, `group.py` and `decorate.py` edit the deck in place unless given `-o`, never while it is open in PowerPoint and always after saving a dated copy in `_snapshots/` (`guard.py`, which also keeps a small record of its writes in `_working/.a11y_state.json` beside the deck).
 
-`review_notes.py`, `make_title.py`, `title_first.py`, `live_equation.py`, `apply_edits.py`, `post_copy.py`, `pdf_alt.py` and `rmd_pdf.py` write a new file, and stop rather than replace one; `picture_sheet.py` writes a new folder, or one page with `--one-file`, and stops if it exists. The converter writes `<deck>.docx` beside the deck, but never over one already there, which it treats as the instructor's edited copy, and it stops if its change list is given that file's name ([its section](#word-companion) says more).
+`review_notes.py`, `make_title.py`, `title_first.py`, `live_equation.py`, `apply_edits.py`, `post_copy.py`, `pdf_alt.py`, `rmd_pdf.py` and the reading tools write a new file, and stop rather than replace one; `picture_sheet.py` writes a new folder, or one page with `--one-file`, and stops if it exists. The converter writes `<deck>.docx` beside the deck, but never over one already there, which it treats as the instructor's edited copy, and it stops if its change list is given that file's name ([its section](#word-companion) says more).
 
 <a id="alt-text-audit"></a>
 
@@ -137,7 +157,7 @@ It lists videos, with the web address of each that is online, and says which are
 
 It lists lines whose bullet is a picture, by slide and picture, in table cells too. A bullet can't hold a description, so if the picture says something, such as a check mark beside the right answer, it has to be said in words.
 
-It ends with the number of items Check Accessibility should list as missing alt text, and the objects other than pictures behind that number: those directly on a slide with no description and no decorative flag, sorted by what to do. A shape or line with no text is usually decoration to mark (or a pointer to describe); a group of text kept for a build is expected; a group of text with no build is a callout box to ungroup, or a figure whose labels are text, to describe; a group with no text is a figure that needs a description or a decorative flag. A text box filled with a picture or texture counts too; that is expected, and marking it decorative would hide its words. Other text boxes, tables and pieces inside a group aren't counted, since Check Accessibility doesn't list them. On the decks it was compared with, the number matched Check Accessibility's; charts, diagrams and hidden slides haven't been compared yet.
+It ends with the number of items Check Accessibility should list as missing alt text, and the objects other than pictures behind that number: those directly on a slide with no description and no decorative flag, sorted by what to do. A shape or line with no text is usually decoration to mark (or a pointer to describe); a group of text kept for a build is expected; a group of text with no build is a callout box to ungroup, or a figure whose labels are text, to describe; a group with no text is a figure that needs a description or a decorative flag. A text box filled with a picture or texture counts too; that is expected, and marking it decorative would hide its words. Other text boxes, tables and pieces inside a group aren't counted, since Check Accessibility doesn't list them. The shapes with no description inside a group kept for a build are listed on their own: the PDF has each as a figure with no description, so mark a background decorative, and describe an arrow that points at something. On the decks it was compared with, the number matched Check Accessibility's; charts, diagrams and hidden slides haven't been compared yet.
 
 <a id="covered-cells"></a>
 
@@ -345,15 +365,17 @@ Both change only the alt text (and `write`, a missing language): no retagging, n
 
 A screen reader reads a PDF through its tags. This lists them: whether the PDF is tagged, its language, its title and whether a viewer shows the title rather than the file name, how many of each tag it has, how many figures and formulas have alt text, and the start of the alt text on each page. Use it on a PDF exported from PowerPoint, a knitted R Markdown PDF, or a publisher's PDF of a reading.
 
+- `--route` sorts readings: whether each looks like a publisher's tagged file, a file with no tags, a saved web page or a scan, which [route](../guide/readings.md#1-choose-a-route) that suggests, and any sideways pages. It judges by how the file was made, so look at the file too.
 - `--headings` lists the headings in order (it needs `pdfplumber`).
 - `--formulas` gives each equation's reading in full, for checking against what the equation says.
-- `--check` lists only what is mechanically wrong, and exits with status 1 if anything is: not tagged, or tagged with nothing in the tags; text on a page, or in a drawing the page embeds, that no tag holds and that isn't marked as decoration, which a screen reader skips; no text on any page (a scan); no language; no title, or one the viewer doesn't show; a figure or formula without alt text, or with a placeholder (a file name, "Image"); alt text ending in a shape type PowerPoint added (`pdf_alt.py strip` removes these); a skipped heading level; and, with `--expect-formulas N` (from `equations.py`), a formula count that doesn't match the deck. It also notes pages with a picture and no text, and links to the same place side by side, which may be announced twice (PowerPoint makes one for a bullet and one for its text), and text in an embedded drawing where the file doesn't say whether a tag holds it (usual in LibreOffice's PDFs); notes don't change the exit status. Its last line says what it doesn't check: contrast, clipped text and reading order.
+- `--check` lists only what is mechanically wrong, and exits with status 1 if anything is: not tagged, or tagged with nothing in the tags; text on a page, or in a drawing the page embeds, that no tag holds and that isn't marked as decoration, which a screen reader skips; no text on any page (a scan); no language, or one that isn't a code ("English", not `en`); no title, or one the viewer doesn't show; a figure or formula without alt text, or with a placeholder (a file name, "Image"); alt text ending in a shape type PowerPoint added (`pdf_alt.py strip` removes these); a skipped heading level; and, with `--expect-formulas N` (from `equations.py`), a formula count that doesn't match the deck. It also notes what often goes wrong in a reading's tags: a long file with few headings, a table with uneven rows or no headers where they belong, a caption with no table or figure tagged on its page, sideways text, hidden hyphens (at which some programs stop reading a paragraph), and a scan whose text a program recognized. And it notes pages with a picture and no text, and links to the same place side by side, which may be announced twice (PowerPoint makes one for a bullet and one for its text), and text in an embedded drawing where the file doesn't say whether a tag holds it (usual in LibreOffice's PDFs); notes don't change the exit status. Its last line says what it doesn't check: contrast, clipped text and reading order.
 
 ```
 python3 pdf_audit.py lecture.pdf
 python3 pdf_audit.py --headings lecture.pdf
 python3 pdf_audit.py --formulas lecture.pdf
 python3 pdf_audit.py --check lecture.pdf --expect-formulas 15
+python3 pdf_audit.py --route readings/*.pdf
 ```
 
 Judgment calls stay with a person: whether a reading is right, whether an undescribed figure is an artifact, reading order.
@@ -484,6 +506,40 @@ python3 rmd_pdf.py check worksheet.pdf worksheet_pdf_config.json --rmd worksheet
 
 Not handled: a whole page Autotag tagged as one paragraph (the headings check flags it). It needs `pdfplumber` and poppler's `pdftoppm`, and can take a few minutes on a long worksheet.
 
+<a id="reading-tools"></a>
+
+## The reading tools
+
+**Experimental.** Each script's own help, at the top of the file, says how its list or transcript is written. They print what to check, and none of them decides it: a script can't tell a logo from a picture that matters, or a menu from the article.
+
+**To repair a PDF that has tags** (a publisher's, or Autotag's):
+
+```
+python3 fix_tags.py draft reading.pdf -o fixes.json        # proposes the fixes, and lists what to check
+python3 fix_tags.py table reading.pdf 8 --turned           # the lines of a table printed sideways on page 8
+python3 fix_tags.py fix reading.pdf fixes.json --original downloaded.pdf -o reading_fixed.pdf
+```
+
+`fix` makes nothing while the list still has something to check, or if a fix fits more or fewer tags than it should. It first compares each page's letters, numbers and minus signs with the file as downloaded, since Autotag can damage them under a page that looks right. If some differ, it puts back the original's, or stops if it can't. Then it checks its own work: every page looks the same, and all the text is in one tag or skipped on purpose. If not, no file is kept. It doesn't compare the order of the words or the spaces, so run `compare_reading_text.py` on the finished copy too.
+
+**To replace a PDF,** draft a transcript of it, finish that by hand beside the pages, and build the two files. For a Word version of a repaired PDF, `tagged_to_transcript.py` drafts the transcript:
+
+```
+python3 draft_transcript.py fonts article.pdf              # what fonts a saved web page has
+python3 draft_transcript.py draft article.pdf rules.json -o article.md
+python3 read_scan.py chapter.pdf -o chapter --first-page 17
+python3 tagged_to_transcript.py reading_fixed.pdf -o reading
+
+python3 build_transcript.py article.md -o finished         # finished/article.docx and .pdf
+python3 compare_reading_text.py article.pdf finished/article.pdf
+```
+
+`tagged_to_transcript.py` ends with what to check, such as text it left out: read it before you build. `build_transcript.py` stops at a line it can't take, such as a picture with no description, and leaves no file behind. If a printed page takes more than one page of the PDF, it writes "Page 6" where each one starts instead of numbering the pages. `compare_reading_text.py` exits with status 1 if any word differs; for a web article, expect a long list of menus and ads, and look for the article's own words in it. In a scan it compares the hidden text, which may itself be wrong, so check against the pages.
+
+**To review a reading,** `review_sheet.py write items.json -o sheet.docx` makes the sheet ([what goes in it](../guide/readings.md#5-check-and-review)). It stops if something added or changed doesn't say what was done, or a description has no picture to check it against. `read sheet_back.docx --sent sheet.docx` lists each item with its reply, any reply that names no item, and any item that still needs an answer. It finds replies typed beside an item, Word comments and tracked changes too, by comparing the sheet with the copy that went out. It decides nothing: every reply is in words, to be read.
+
+Not handled: equations, notes in a repaired PDF moved to where they are cited, and tables or figures in a scan.
+
 ## apply_edits.py: a list of edits in one pass
 
 An AI assistant makes the same few kinds of edits on every slide. This makes them from a list, so it doesn't need a script of its own each time, and the list says what was done.
@@ -515,6 +571,7 @@ Each finding is a place to look, not a verdict: a callout placed over a picture 
 - **`mathspeech.py` is narrow.** In the companion, it writes a symbol or two inside a sentence as words (mu, beta sub 1), since Word announces the start of every equation ([E17](../guide/equations.md#e17)). Full equations stay live Word equations, read by the listener's screen reader and math add-on, not by this script; it can also draft a written reading of a full equation for the instructor to review ([E11](../guide/equations.md#e11)). It follows the guide's own reading conventions, not ClearSpeak, and reads S followed by E or D as SE or SD, a statistics habit.
 - **Code needs a code font.** Code set in a proportional font is read as prose, without code markers or straight quotes. The review list flags lines that look like code, but only by common R and Python patterns.
 - **Built around one course.** The heuristics come from one instructor's decks: decks authored in Keynote, exported to .pptx, re-saved in PowerPoint ([before you start](../guide/slides.md#before-you-start)) and remediated in PowerPoint. Decks from other sources may surface cases the scripts don't handle. The review list is there to catch them.
+- **The reading tools are experimental.** They were built on the readings of one course: 12 web articles, one scanned chapter, and 16 articles, chapters and reports.
 - **Tested** with Python 3.10.12, python-pptx 1.0.2, python-docx 1.2.0, lxml 6.1.3, pikepdf 10.13.0.post1, and pdfplumber 0.11.10; and with Python 3.9.25, the same versions but pikepdf 9.11.0 or 8.15.1 and pdfplumber 0.11.8, which `requirements.txt` picks on Python 3.9.
 
 ## How these were developed

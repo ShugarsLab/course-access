@@ -52,6 +52,32 @@ class ArrowsAndLines(unittest.TestCase):
         d.convert()
         self.assertEqual(d.lines[1:], ['v sub i means a single observed value'])
 
+    def test_a_braces_lead_in_runs_on_too(self):
+        '''A brace is often a picture. The same words on the next slide lead into its own label.'''
+        with tempfile.TemporaryDirectory() as tmp:
+            brace = png(os.path.join(tmp, 'brace.png'))
+            d = Deck()
+            for title, label in (('Spread of x', 'Standard deviation of x'),
+                                 ('Spread of y', 'Standard deviation of y')):
+                s = d.slide(title)
+                pic = s.shapes.add_picture(brace, Inches(1), Inches(2.5), Inches(2), Inches(0.3))
+                describe(pic, 'The square root in the denominator is the')
+                place(s, label, 1, 3)
+            d.convert()
+        said = [x for x in d.lines if 'square root' in x]
+        self.assertEqual(said, [f'The square root in the denominator is the standard deviation of {v}'
+                                for v in 'xy'])
+
+    def test_a_text_box_with_a_description(self):
+        '''Both are written, in the PDF's order, unless the description repeats the words.'''
+        d = Deck(); s = d.slide('Correlation')
+        describe(place(s, '(Ignore this for a moment)', 1, 2, w=4), 'The numerator is x minus x bar.')
+        describe(place(s, '= 4', 1, 4), 'Equals 4.')
+        d.convert()
+        self.assertEqual(d.lines[1:], ['Figure. The numerator is x minus x bar.',
+                                       '(Ignore this for a moment)', '= 4'])
+        self.assertIn('Equals 4.', d.report)
+
     def test_the_rest_of_the_label_stays_with_its_lead_in(self):
         d = Deck(); s = d.slide('Variance')
         arrow(s, 'v sub i means')

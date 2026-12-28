@@ -42,12 +42,14 @@ Every file we post is made accessible, and each is designed for different reader
 | Step | What happens | Why here |
 |---|---|---|
 | [Before you start](readings.md#before-you-start) | Check with your library about posting a copy; save the file as downloaded, since every later step writes a new copy | Every change can be checked against the original, or undone |
-| [Audit](readings.md#1-audit-the-existing-tags) | List the publisher's tags (headings, tables with header cells, figures, language), with `pdf_audit.py` or in Acrobat; run Acrobat's Autotag **only** if the file has no usable tags | Decides how little needs changing: on a well-tagged paper, Autotag made the structure worse |
-| [Draft](readings.md#3-draft-descriptions-for-approval) | Read each figure at full resolution, with the paper's own discussion of it; describe what the prose leaves out (layout, values, panels the text skips); the instructor approves every description | The paper already discusses its figures, so a description adds only what the text doesn't |
-| [Write](readings.md#4-write-the-descriptions-and-the-language) | Add the alt text and the language code, and nothing else; check that pages and text are otherwise unchanged (`pdf_alt.py write`) | The smallest change that gives access |
-| [Finish](readings.md#5-mark-logos-and-icons-decorative) | Spot-check the alt text in Acrobat; mark logos and icons as artifacts (decorative) | Marking something decorative edits the page content, which is safest done in Acrobat |
+| [Choose a route](readings.md#1-choose-a-route) | Repair the PDF, for an article or chapter; replace it, for a saved web article or a scan (`pdf_audit.py --route` proposes one) | A web article or a scan has no page structure worth repairing |
+| [Repair](readings.md#repair-the-pdf) | Keep the publisher's tags; run Acrobat's Autotag **only** if there are no usable ones. Compare its words with the original's, then correct headings, running heads, tables and logos (`fix_tags.py`) | On a well-tagged article, Autotag made the structure worse; on another, it damaged the words |
+| or [replace](readings.md#replace-the-pdf) | Put the text in a new document with real headings, and compare its words with the original's (`build_transcript.py`, `compare_reading_text.py`) | A lost line or a misread number doesn't show in the copy |
+| [Describe](readings.md#3-describe-the-figures) | Read each figure at full resolution, with the paper's own discussion of it; describe what the prose leaves out (layout, values, panels the text skips) | The paper already discusses its figures, so a description adds only what the text doesn't |
+| [Word version](readings.md#4-make-a-word-version-if-a-student-wants-one) | Only if a student wants one: a replaced PDF already comes with it, and a repaired one can be read back out of its tags (`tagged_to_transcript.py`) | It is made from the finished tags and descriptions |
+| [Check](readings.md#5-check-and-review) | Run the checks, look at every page, and give the instructor a review sheet: what was done, whether the text is complete, what was added, and errors left as printed | The question for a reading is whether the copy can be trusted, not what to change |
 
-**Evidence:** our practice, on only a few articles so far; treat the steps as provisional.
+**Evidence:** our practice, on the readings of one course, still under review; treat the steps as provisional.
 
 ## R Markdown worksheets at a glance
 

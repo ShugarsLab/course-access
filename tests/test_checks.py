@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, HERE)
-import alt_audit, contrast, equations, group
+import alt_audit, contrast, equations, group, ooxml
 from decks import A, BETA0, describe, hide, inline_math, mark_decorative, png
 
 MU = '<m:r><m:t>μ</m:t></m:r>'
@@ -553,6 +553,18 @@ class UndescribedTest(Decks):
                          alt_audit.undescribed(deck))
         self.assertIn('Check Accessibility should list 4 as missing alt text', out)
         self.assertIn('groups of text with no build (1): ungroup a callout box', out)
+
+    def test_a_shape_inside_a_group_kept_for_a_build(self):
+        '''Only the box in the built group: the one in a callout is seen to when that is ungrouped,
+        and a figure's pieces when it is described. A flag or a description takes it off.'''
+        deck = self.deck()
+        (slide, hidden, sid, _, _), = alt_audit.inside_groups(deck)
+        self.assertEqual((slide, hidden), (1, False))
+        prs = Presentation(deck)
+        box = next(c for c in prs.slides[0]._element.iter(ooxml.P + 'cNvPr') if c.get('id') == sid)
+        box.set('descr', 'An outline')
+        prs.save(self.path('described.pptx'))
+        self.assertEqual(alt_audit.inside_groups(self.path('described.pptx')), [])
 
 
 if __name__ == '__main__':

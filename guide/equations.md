@@ -152,7 +152,7 @@ Word and PowerPoint use the same equation format, so nothing has to be retyped. 
 **Details:**
 
 - **A knitted R Markdown PDF has no usable tags,** so it is Autotagged; check its equations afterwards ([R Markdown, step 4](rmarkdown.md#4-remediate-the-knitted-pdf)).
-- **A publisher's tagged article** is another case for leaving tags alone: on one well-tagged article, Autotag dropped the sections two heading levels, made the author's name a heading, and tagged the title twice ([readings, step 1](readings.md#1-audit-the-existing-tags)).
+- **A publisher's tagged article** is another case for leaving tags alone: on one well-tagged article, Autotag dropped the sections two heading levels, made the author's name a heading, and tagged the title twice ([readings, step 2](readings.md#get-the-tags)).
 
 **Evidence:** found by inspecting files (exported PDFs, Acrobat's readings, and a publisher's article; [test results](../testing/README.md#found-by-inspecting-files)).
 
@@ -212,7 +212,7 @@ The exact words are a house-style choice ([symbols, signs, and numbers](house-st
 
 **Details:** whatever the style, three things are always said, because leaving them out changes the meaning.
 
-- **Every boundary that matters:** where a fraction, root, or group starts, and where it ends if more of the equation follows. We avoid reading brackets aloud ("open paren … close paren") and use words instead: "all squared" after a group raised to a power, "all of" before a group that something multiplies, divides or subtracts, "a fraction where" before a fraction, and a comma where the part ends. Say nothing where the order of operations already gives the grouping, as in 190 ± (1 × 6.5). ClearSpeak, a published style for speaking math, makes other choices, such as saying the parentheses (Frankel, L., Brownstein, B., Soiffer, N., & Hansen, E. G. (2016). *Development and initial evaluation of the ClearSpeak style for automated speaking of algebra* (ETS Research Report No. RR-16-23). [doi:10.1002/ets2.12103](https://doi.org/10.1002/ets2.12103)).
+- **Every boundary that matters:** where a fraction, root, or group starts, and where it ends if more of the equation follows ("e to the power of a plus b, end of the power, equals c"). After a short power or root, a comma is enough: "e to the power of a, plus b". We avoid reading brackets aloud ("open paren … close paren") and use words instead: "all squared" after a group raised to a power, "all of" before a group that something multiplies, divides or subtracts, "a fraction where" before a fraction, and a comma where the part ends. Say nothing where the order of operations already gives the grouping, as in 190 ± (1 × 6.5). ClearSpeak, a published style for speaking math, makes other choices, such as saying the parentheses (Frankel, L., Brownstein, B., Soiffer, N., & Hansen, E. G. (2016). *Development and initial evaluation of the ClearSpeak style for automated speaking of algebra* (ETS Research Report No. RR-16-23). [doi:10.1002/ets2.12103](https://doi.org/10.1002/ets2.12103)).
 - **Every subscript, power, and accent.** In a course where μ̄ is the sample mean and μ the population mean, a reading that drops the bar says the wrong thing.
 - **The case, where capital and lowercase forms of the same letter appear together,** every time: "capital N samples of lowercase n observations." Whether to state a letter's case on its first few mentions when only one case appears is house style too ([letter case](house-style-template.md#letter-case)).
 

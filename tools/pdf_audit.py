@@ -2,31 +2,41 @@
 '''
 pdf_audit.py -- inventory a PDF's tag structure (a tagged-PDF audit).
 
-A screen reader reads a PDF through its tags. This script lists them: whether the PDF
-is tagged, its language, its title and whether a viewer shows the title rather
-than the file name, how many of each tag it has, how many figures and formulas
-have alt text, and the start of the alt text on each page. --headings lists the
-headings in order; --formulas lists each equation's reading in full; --check flags what is
-mechanically wrong. Use it on a PDF exported from PowerPoint, a knitted R Markdown PDF, or a
-publisher's PDF of a reading. It reports; it changes nothing.
+A screen reader reads a PDF through its tags. This script lists them: whether the PDF is tagged, its
+language, its title and whether a viewer shows the title rather than the file name, how many of each
+tag it has, how many figures and formulas have alt text, and the start of the alt text on each page.
+--headings lists the headings in order; --formulas lists each equation's reading in full; --check
+flags what is mechanically wrong; --route sorts readings by how to make each one accessible. Use it
+on a PDF exported from PowerPoint, a knitted R Markdown PDF, or a publisher's PDF of a reading. It
+reports; it changes nothing.
 
     python3 pdf_audit.py paper.pdf [other.pdf ...]      # language, title, tag counts, figures and formulas with alt text
     python3 pdf_audit.py --headings paper.pdf           # heading tags with their text, in order (needs pdfplumber)
     python3 pdf_audit.py --formulas lecture.pdf         # each Formula tag's reading in full: /Alt, ActualText, MathML
     python3 pdf_audit.py --check lecture.pdf [--expect-formulas 15]   # problems only; exit status 1 if any
+    python3 pdf_audit.py --route readings/*.pdf         # a proposed route for each reading (guide/readings.md)
 
 --check flags: not tagged, or a structure tree with no tags or only empty containers; text on a
 page, or in a drawing the page embeds, outside every tag; no language; no title, or a title the
-viewer doesn't show; a figure or formula with no alt text, or a placeholder for one (a file name,
-"Image", "Line Line": alt_audit.py's rules; a formula PowerPoint read as just "equation,", which a
-one-symbol equation gets); alt text ending in a shape type PowerPoint added (" (Grouped Object)":
-pdf_alt.py strip removes these); a heading level skipped (H1 then H3); no text on any page (a scan
-or pictures of pages); and, with --expect-formulas, a formula count that doesn't match (the deck's
-equation count). It also notes, without counting them as problems, pages with a picture and no text,
-and links to one place sitting side by side, which a screen reader may announce twice (PowerPoint
-makes one for a bullet and another for its text), and text in an embedded drawing where the file
-doesn't say whether a tag holds it (LibreOffice's PDFs, or a drawing used on several pages and
-tagged on one). It ends by saying what it doesn't check: contrast, clipped text and reading order.
+viewer doesn't show; a language that isn't a code ("English", not "en"); a figure or formula with no
+alt text, or a placeholder for one (a file name, "Image", "Line Line": alt_audit.py's rules; a
+formula PowerPoint read as just "equation,", which a one-symbol equation gets); alt text ending in a
+shape type PowerPoint added (" (Grouped Object)": pdf_alt.py strip removes these); a heading level
+skipped (H1 then H3); no text on any page (a scan or pictures of pages); and, with
+--expect-formulas, a formula count that doesn't match (the deck's equation count). It also notes,
+without counting them as problems, what often goes wrong in a reading's tags: a long document with
+few headings; a table whose rows have different numbers of cells, or with no header cells, or none
+in its first row or column; a caption ("Table 3") on a page with no such tag; text printed sideways;
+hidden hyphens; and a scan whose text a program recognized. And it notes pages with a picture and no text, and links
+to one place sitting side by side, which a screen reader may announce twice (PowerPoint makes one
+for a bullet and another for its text), and text in an embedded drawing where the file doesn't say
+whether a tag holds it (LibreOffice's PDFs, or a drawing used on several pages and tagged on one).
+It ends by saying what it doesn't check: contrast, clipped text and reading order.
+
+--route looks at how a file was made (a web page saved as a PDF, a scan, a publisher's tags or none)
+and says which of the two routes in guide/readings.md fits, and what to run first. A proposal: look
+at the file too.
+
 The judgment calls stay with a person: whether a reading is right, whether an undescribed figure is
 an artifact.
 
@@ -37,7 +47,7 @@ Walks the WHOLE structure tree (every child at every level). An early version st
 first child of each node and reported a fully tagged paper as nearly empty -- if a count looks
 implausibly low, suspect the walker before the file.
 '''
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, namedtuple
 import os, re, sys
 try:
     import pikepdf
@@ -150,16 +160,35 @@ def formulas(path):
         if mathml: print('       MathML attached')
 
 
+Page = namedtuple('Page', 'number text picture sideways scanned captions hidden')
+CAPTION = re.compile(r'(Table|Figure|Fig\.)\s*(\d+(?:\.\d+)?)[.:|]?\s*[A-Z"\u201c\u2018]')
+
+
 def page_text(path):
-    '''[(page, has text, has a picture)] for each page, or None if pdfplumber isn't
-    installed or can't read the file.'''
+    '''What each page holds: whether it has text and a picture, whether most of its text is printed
+    sideways, whether it looks scanned (a picture fills it, or its letters are drawn from the scan,
+    as Acrobat can do, in fonts called Fd and a number), the captions on it, as ("Table", "3"), and
+    how many hidden hyphens (soft hyphens) it has. None if pdfplumber isn't installed or can't read the file.'''
     try: import pdfplumber
     except ImportError: return None
+    out = []
     try:
         with pdfplumber.open(path) as pl:
-            return [(i, any(c['text'].strip() for c in p.chars), bool(p.images))
-                    for i, p in enumerate(pl.pages, 1)]
+            for i, p in enumerate(pl.pages, 1):
+                letters = [c for c in p.chars if c['text'].strip()]
+                turned = sum(not c.get('upright', True) for c in letters)
+                area = max(((m['x1'] - m['x0']) * (m['bottom'] - m['top']) for m in p.images),
+                           default=0)
+                drawn = {re.sub(r'.*\+', '', c['fontname']) for c in letters}
+                found = [CAPTION.match(line) for line in (p.extract_text() or '').splitlines()]
+                out.append(Page(i, bool(letters), bool(p.images), turned > len(letters) / 2,
+                                area > 0.8 * p.width * p.height or bool(drawn)
+                                and all(re.fullmatch(r'Fd\d+', x) for x in drawn),
+                                [(m[1].replace('Fig.', 'Figure'), m[2]) for m in found if m],
+                                sum('\u00ad' in c['text'] for c in letters)))
+                p.close()
     except Exception: return None         # a damaged file, such as a drawing placed inside itself
+    return out
 
 
 def twin_links(pdf):
@@ -278,6 +307,7 @@ def loose_text(pdf):
 
 # Tags that only group other tags: a tree of nothing else holds no content.
 CONTAINERS = {'/Document', '/Part', '/Art', '/Sect', '/Div', '/NonStruct'}
+LANGUAGE = re.compile('[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*')         # a code, such as en-US
 
 NOT_CHECKED = ('not checked here: contrast, clipped text and reading order (page through the PDF for '
                'those)')
@@ -299,8 +329,12 @@ def check(path, expect_formulas=None):
     elif loose:
         probs.append('text outside every tag, which a screen reader skips: '
                      + ', '.join(f'p{n}' for n in loose))
-    if not str(pdf.Root.get('/Lang', '')).strip():
+    lang = str(pdf.Root.get('/Lang', '')).strip()
+    if not lang:
         probs.append('no document language (/Lang): a screen reader may use the wrong voice')
+    elif not LANGUAGE.fullmatch(lang):
+        probs.append(f'the document language is "{lang}", which isn\'t a code such as en-US, so a '
+                     'screen reader may use the wrong voice')
     title = pdf.docinfo.get('/Title') if pdf.trailer.get('/Info') is not None else None
     vp = pdf.Root.get('/ViewerPreferences')
     if not (title and str(title).strip()):
@@ -330,13 +364,15 @@ def check(path, expect_formulas=None):
     if pages is None:
         notes.append('whether the pages have text was not checked (it needs pdfplumber, '
                      'and a file that pdfplumber can read)')
-    elif not any(text for _, text, _ in pages):
+    elif not any(p.text for p in pages):
         probs.append('no text on any page: a scan or pictures of pages, so there is nothing for a '
                      'screen reader to read (find the original, or run text recognition first)')
     else:
-        bare = [str(n) for n, text, picture in pages if picture and not text]
+        bare = [str(p.number) for p in pages if p.picture and not p.text]
         if bare: notes.append(f'pages with a picture and no text: {", ".join(bare)} (a scan, or a slide '
                               'that is one picture; everything on it has to be in its description)')
+    if any(tag not in CONTAINERS for tag in counts):
+        notes += to_look_at(pdf, counts, items, heads, pages)
     twins = twin_links(pdf)
     if twins:
         notes.append('links to the same place side by side, which may be announced twice: '
@@ -359,7 +395,174 @@ def check(path, expect_formulas=None):
     return len(probs)
 
 
+def tables(pdf):
+    '''[(page, the number of columns in each row, whether the first row or column has a header cell,
+    whether any cell is one)] for each table tag. A cell over several columns or rows counts in
+    each.'''
+    pages = {p.objgen: i + 1 for i, p in enumerate(pdf.pages)}
+    root = pdf.Root.get('/StructTreeRoot')
+    if root is None: return []
+    rolemap, out = root.get('/RoleMap'), []
+    def span(cell, key):
+        a = cell.get('/A')
+        for x in a if isinstance(a, pikepdf.Array) else [a]:
+            if isinstance(x, pikepdf.Dictionary) and key in x: return max(1, int(x[key]))
+        return 1
+    def rows_of(node):
+        for k in tags_in(node):
+            s = role(k, rolemap)
+            if s == '/TR': yield [c for c in tags_in(k) if role(c, rolemap) in ('/TH', '/TD')]
+            elif s != '/Table': yield from rows_of(k)
+    def visit(node, page):
+        if role(node, rolemap) != '/Table': return
+        width, first, some = Counter(), False, False
+        rows = [r for r in rows_of(node) if r]
+        for i, row in enumerate(rows):
+            for j, cell in enumerate(row):
+                for down in range(min(span(cell, '/RowSpan'), len(rows) - i)):
+                    width[i + down] += span(cell, '/ColSpan')
+                if role(cell, rolemap) == '/TH': some, first = True, first or i == 0 or j == 0
+        out.append((page or first_page(node, pages), [width[i] for i in range(len(rows))],
+                    first, some))
+    walk(root.get('/K'), pages, visit)
+    return out
+
+
+def tags_in(node):
+    '''The tags directly inside one.'''
+    k = node.get('/K')
+    k = list(k) if isinstance(k, pikepdf.Array) else [k]
+    return [x for x in k if isinstance(x, pikepdf.Dictionary) and '/S' in x]
+
+
+def first_page(node, pages):
+    '''The page of the first tag in one that says.'''
+    found = []
+    walk(node, pages, lambda x, page: found.append(page) if page else None)
+    return found[0] if found else None
+
+
+def to_look_at(pdf, counts, items, heads, pages):
+    '''What often goes wrong in the tags of a long document, for a person to look at.'''
+    out, on = [], lambda ns: ', '.join(f'p{n}' for n in ns)
+    n = len(pdf.pages)
+    slides = MADE_BY_SLIDES.search(made_with(pdf)) is not None
+    if n >= 8 and len(heads) < n / 8 and not slides:
+        few = f'only {len(heads)}' if heads else 'no'
+        out.append(f'{n} pages and {few} heading{"s" * (len(heads) != 1)}, so there may be '
+                   'sections that a listener can\'t jump to')
+    found = tables(pdf)
+    for page, width, first, some in found:
+        if len(set(width)) > 1:
+            out.append(f'p{page}: a table whose rows have different numbers of cells '
+                       f'({", ".join(map(str, width[:12]))})')
+        if not some: out.append(f'p{page}: a table with no header cells')
+        elif not first:
+            out.append(f'p{page}: a table with header cells, but none in its first row or column')
+    if not pages: return out
+    have = {'Table': {t[0] for t in found}, 'Figure': {page for page, s, _ in items}}
+    for p in pages:
+        for kind, number in dict.fromkeys(p.captions):
+            if p.number not in have[kind]:
+                out.append(f'p{p.number}: a caption, "{kind} {number}", and no {kind.lower()} tag '
+                           'on the page')
+    turned = [p.number for p in pages if p.sideways]
+    if turned:
+        out.append(f'text printed sideways: {on(turned)}. Compare its order in the tags with the '
+                   'page, a table\'s above all')
+    hidden = [p for p in pages if p.hidden]
+    if hidden:
+        out.append(f'hidden (soft) hyphens in the stored text: {sum(p.hidden for p in hidden)}, on '
+                   f'{on([p.number for p in hidden])}. In one reading, some programs stopped '
+                   'reading a paragraph at the first one')
+    if is_scan(pages) and not slides:
+        out.append('this looks like a scan, whose text a program recognized, perhaps with '
+                   'mistakes (read_scan.py finds likely ones)')
+    return out
+
+
+def is_scan(pages): return sum(p.scanned and p.text for p in pages) > 0.8 * len(pages)
+
+
+MADE_BY_SLIDES = re.compile('PowerPoint|Keynote|Impress|Google Slides', re.I)
+WEB = re.compile('Safari|Mozilla|Chrom|Firefox|Edg|Skia', re.I)
+
+
+def made_with(pdf):
+    '''The programs that the file says made it.'''
+    info = pdf.docinfo if pdf.trailer.get('/Info') is not None else {}
+    return ' '.join(str(info.get(k, '')) for k in ('/Creator', '/Producer'))
+
+
+def route(path):
+    '''Print a proposed way to make one reading accessible, and what to expect (readings.md).'''
+    pdf = pikepdf.open(path)
+    tagged, counts, items, heads = inventory(pdf)
+    pages, n = page_text(path), len(pdf.pages)
+    content = sum(v for k, v in counts.items() if k not in CONTAINERS)
+    boxes = [[float(v) for v in p.mediabox] for p in pdf.pages]
+    shapes = [((b[3] - b[1]) / max(1, b[2] - b[0])) for b in boxes]
+    print(f'===== {path}: {n} page{"s" * (n != 1)}')
+    say = lambda what, why: print(f'  {what}\n    {why}')
+    if pages is None:
+        print('  not sorted: it needs pdfplumber, and a file that pdfplumber can read')
+    elif not any(p.text for p in pages):
+        say('scan, with no text: replace', 'read_scan.py reads the pages, for you to correct')
+    elif is_scan(pages):
+        say('scan, with text from an earlier recognition: replace',
+            'read_scan.py reads the pages again and lists where the two differ')
+    elif max(shapes) > 3 or WEB.search(made_with(pdf)) and min(shapes) > 1:
+        say('web page saved as a PDF: replace',
+            'look for the page itself first, which may do; if not, draft_transcript.py')
+    elif content >= 3 * n and len(loose_text(pdf)[0]) <= n / 4:
+        say('tagged by its publisher: repair', 'keep the tags; --check, then fix_tags.py')
+    else:
+        say('no tags' if not content else f'too few tags to use ({content})',
+            'repair: Acrobat\'s Autotag, then fix_tags.py draft')
+    if not pages: return
+    turned = [f'p{p.number}' for p in pages if p.sideways]
+    if turned: print(f'    sideways text, which is often tagged wrong: {", ".join(turned)}')
+    labels = {c for p in pages for c in p.captions}
+    if labels:
+        count = Counter(kind for kind, _ in labels)
+        print('    captions: ' + ', '.join(f'{v} {k.lower()}{"s" * (v != 1)}'
+                                           for k, v in sorted(count.items())))
+
+
 WORD_GAP = 0.15                         # a gap this wide, as a share of the type size, is a space
+TOUCHING = 0.03                         # and with one this narrow, two letters touch
+
+
+def along(ch):
+    '''Where a character is as it is read: (start, end, middle of its line). Sideways text runs up
+    or down the page.'''
+    turn = ch.get('matrix', (1, 0))[1] if not ch.get('upright', True) else 0
+    if not turn: return ch['x0'], ch['x1'], (ch['top'] + ch['bottom']) / 2
+    middle = (ch['x0'] + ch['x1']) / 2
+    return (-ch['bottom'], -ch['top'], middle) if turn > 0 else (ch['top'], ch['bottom'], -middle)
+
+
+def between(last, ch):
+    '''What separates two characters: a new line, a space (from the gap alone), or nothing.'''
+    size, a, b = max(ch['size'], last['size']), along(last), along(ch)
+    if ch['page_number'] != last['page_number'] or abs(b[2] - a[2]) > size / 2: return '\n'
+    return ' ' if b[0] - a[1] > WORD_GAP * size else ''
+
+
+def printed(chars):
+    '''The characters without the spaces that don't show: one that the next letter is printed over,
+    which some publishers store after a hyphen or before a period, and one between two letters that
+    touch, which others store after a joined fi or fl ("profi les").'''
+    chars, out = list(chars), []
+    for before, c, after in zip([None] + chars, chars, chars[1:] + [None]):
+        if not c['text'].strip() and after is not None and after['text'].strip() \
+                and between(c, after) != '\n':
+            start = along(after)[0]
+            if start <= 0.75 * along(c)[0] + 0.25 * along(c)[1]: continue
+            if before is not None and before['text'].strip() and between(before, after) != '\n' \
+                    and start - along(before)[1] < TOUCHING * before['size']: continue
+        out.append(c)
+    return out
 
 
 def spaced(chars):
@@ -367,16 +570,41 @@ def spaced(chars):
     and only move the next word along, so a gap between two letters, or a new line, counts as one.
     A line that ends in a hyphen runs on into the next.'''
     out, last = '', None
-    for ch in chars:
-        if last is not None and out[-1:].strip() and ch['text'].strip() and ch.get('upright', True):
-            size = max(ch['size'], last['size'])
-            middle = lambda c: (c['top'] + c['bottom']) / 2
-            new_line = (ch['page_number'] != last['page_number']
-                        or abs(middle(ch) - middle(last)) > size / 2)
-            if (out[-1] not in '-\u2010') if new_line else ch['x0'] - last['x1'] > WORD_GAP * size:
-                out += ' '
+    for ch in printed(chars):
+        if last is not None and out[-1:].strip() and ch['text'].strip():
+            gap = between(last, ch)
+            if gap and not (gap == '\n' and out[-1] in '-\u2010'): out += ' '
         out += ch['text']; last = ch
     return out.strip()
+
+
+# a word split by a hyphen at the end of a line (marked \ue010), perhaps the last one on a page
+SPLIT = re.compile(r'([\w-]*[^\W\d_])[-\u2010]\ue010 ?(\{p\w+\})?([^\W\d_][\w-]*)')
+
+
+def join_split_words(lines):
+    '''(the lines, notes on what to check), with the words split over the end of a line put back
+    together. The hyphen stays where the reading has the word with one elsewhere, in a compound
+    ("face-to-face"), before a capital, and before "and" or "or" ("micro- or macro-").'''
+    known = set(re.findall(r'[\w-]+', ' '.join(lines).lower())); joined_up, hung = [], []
+    def fix(m):
+        joined, kept, page = m[1] + m[3], f'{m[1]}-{m[3]}', m[2] or ''
+        if joined.lower() in known: return page + joined
+        if m[3].lower() in ('and', 'or'):
+            hung.append(f'{m[1]}- {m[3]}'); return f'{m[1]}- {page}{m[3]}'
+        if (kept.lower() in known or '-' in joined
+                or m[1][-1].islower() and m[3][0].isupper()
+                and not re.search('[a-z][A-Z]', m[1])): return page + kept      # not a #HashTag
+        joined_up.append(kept); return page + joined
+    out = [re.sub('([-\u2010])\ue010', r'\1', SPLIT.sub(fix, x)) for x in lines]
+    notes = []
+    if joined_up:
+        notes.append('words joined where a line ended at a hyphen (one or two may need it back): '
+                     + ', '.join(dict.fromkeys(joined_up)))
+    if hung:
+        notes.append('a hyphen kept before "and" or "or", unless it is one word: '
+                     + ', '.join(dict.fromkeys(hung)))
+    return out, notes
 
 
 def headings(path):
@@ -435,11 +663,14 @@ if __name__ == '__main__':
     ap.add_argument('--headings', action='store_true', help='list the heading tags with their text, in order')
     ap.add_argument('--formulas', action='store_true', help="list each formula's reading in full")
     ap.add_argument('--check', action='store_true', help='flag only what is mechanically wrong; exit status 1 if anything is')
+    ap.add_argument('--route', action='store_true',
+                    help='propose how to make each reading accessible')
     ap.add_argument('--expect-formulas', type=int, metavar='N', help='with --check: the number of equations the deck has')
     args = ap.parse_args()
     bad = 0
     for p in args.pdfs:
         if args.check: bad += check(p, args.expect_formulas)
+        elif args.route: route(p)
         elif args.formulas: formulas(p)
         elif args.headings: headings(p)
         else: audit(p)

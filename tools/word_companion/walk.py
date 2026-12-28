@@ -4,6 +4,7 @@ import re
 from lxml import etree
 from docx.oxml.ns import qn
 import mathspeech, ooxml
+from alt_audit import LEADS_ON, classify
 from . import context as ctx
 from .common import LONE_NUMBER_RE, RELATION_RE, RELATION_START_RE, SKIP_PH, abs_box, beside, clean_math, clean_text, clip, descr, is_decorative, is_mono, local, ph_info, q, stats_inc, unwrap
 from .mathtext import math_text, strip_trailing_colon
@@ -79,6 +80,33 @@ def drop_named_symbol():
         ctx.notes.slide_shapes = [x for x in ctx.notes.slide_shapes if x[1] is not last[0]]
         ctx.notes.slide_items = [x for x in ctx.notes.slide_items if x[1] is not last[0]]
 
+def hold_lead_in(d, points):
+    '''A description that leads into the text read next ("x sub i means"), kept for it. points: the
+    ends of its arrow, to tell a text it isn't about (far_from_ends), or None.'''
+    if ctx.notes.last_skipped is not None:      # it continues from a repeated item: keep that
+        replay_skipped()
+        stats_inc('repeats kept before narration')
+    ctx.notes.prefix = (ctx.notes.prefix + ' ' + clean_text(d)).strip()
+    ctx.notes.prefix_points = points
+
+def described_text(d, where, el):
+    '''A text box that has a description too. PowerPoint's PDF reads the description and then the
+    words, and so does this. Not for an equation, which is written live in place of its description,
+    or a description that has the box's own words in it, which is listed instead.'''
+    if any(True for _ in el.iter(q('m', 'oMath'))): return
+    if classify(d, '') in ('FILENAME', 'GENERIC'): return
+    words = lambda s: set(re.findall(r'\w+', s.lower()))
+    if words(leaf_text(el)) <= words(d):
+        ctx.review.append(f'{where}: a text box has a description, which isn\'t in the companion: '
+                          f'"{clip(d, 200)}"; its words are: "{clip(leaf_text(el), 60)}"')
+        return
+    flush_label()
+    if LEADS_ON.search(d):
+        hold_lead_in(d, None); ctx.notes.prefix_box = abs_box(el)
+    else: emit_figure(d, where, kind='text box', el=el)
+    ctx.review.append(f'{where}: a text box has a description and words; both are written, as the '
+                      f'PDF reads them: "{clip(d, 80)}", then "{clip(leaf_text(el), 60)}"')
+
 def flush_narration():
     '''Narration waiting to lead into the next line, written as its own line.'''
     pre = ctx.notes.prefix.rstrip(); ctx.notes.prefix = ''; ctx.notes.prefix_box = None
@@ -135,6 +163,8 @@ def walk(container, where, title_el, skip=None):
             flush_label()                       # anything but text ends the label's wait
         if tag == 'grpSp':
             walk_group(el, where, title_el, d)
+        elif tag == 'pic' and LEADS_ON.search(d):       # a brace: "The square root is the"
+            hold_lead_in(d, None); ctx.notes.prefix_box = abs_box(el)
         elif tag == 'pic':
             emit_figure(d, where, el=el)
         elif tag == 'graphicFrame':
@@ -150,17 +180,14 @@ def walk(container, where, title_el, skip=None):
         elif tag in ('sp', 'cxnSp'):
             has_text = tag == 'sp' and any(para_key(ap).strip('|') for ap in el.iter(q('a', 'p')))
             if has_text:
+                if d: described_text(d, where, el)
                 walk_text(el, where, info, container)
             elif d and el.find(q('p', 'spPr') + '/' + q('a', 'blipFill')) is not None:
                 emit_figure(d, where, el=el)        # a shape filled with a picture is a picture
             elif d and SENTENCE_RE.search(d):
                 emit_sentence(d, where, el)
-            elif d:
-                if ctx.notes.last_skipped is not None:      # the narration continues from a repeated item: keep it
-                    replay_skipped()
-                    stats_inc('repeats kept before narration')
-                ctx.notes.prefix = (ctx.notes.prefix + ' ' + clean_text(d)).strip()   # narrated arrow / labeled shape
-                ctx.notes.prefix_box = abs_box(el); ctx.notes.prefix_points = line_ends(el)
+            elif d:                                     # narrated arrow / labeled shape
+                hold_lead_in(d, line_ends(el)); ctx.notes.prefix_box = abs_box(el)
 
 def walk_group(el, where, title_el, d):
     '''A group: narration (an arrow or highlight with a description), an equation built from
@@ -169,11 +196,7 @@ def walk_group(el, where, title_el, d):
     if d and is_narration_group(el) and SENTENCE_RE.search(d):
         emit_sentence(d, where, el)
     elif d and is_narration_group(el):
-        if ctx.notes.last_skipped is not None:
-            replay_skipped()
-            stats_inc('repeats kept before narration')
-        ctx.notes.prefix = (ctx.notes.prefix + ' ' + clean_text(d)).strip(); ctx.notes.prefix_box = abs_box(el)
-        ctx.notes.prefix_points = line_ends(el)
+        hold_lead_in(d, line_ends(el)); ctx.notes.prefix_box = abs_box(el)
         stats_inc('narration groups')
     elif is_equation_group(el): emit_equation_group(el, where, d)
     elif emit_equation_figure(el, where, d): pass

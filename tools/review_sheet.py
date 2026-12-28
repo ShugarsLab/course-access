@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+'''
+review_sheet.py -- write a review sheet for a reading, and read the instructor's replies.
+Experimental.
+
+A deck's review asks what should change. A reading's asks: can I trust this copy? The text is
+someone else's, so nothing here offers to change it. The sheet, a Word file, says what was done, how
+sure we are of the text, what was added or changed, what looks like an error in the original and was
+left as printed, and, last, the structure (guide/readings.md, step 5).
+
+Usage:
+    python3 review_sheet.py write items.json -o reading_review-sheet.docx
+    python3 review_sheet.py read reading_review-sheet.docx --sent copy_sent.docx [--json]
+
+items.json:
+  {"title": "Reyes (2020)", "original": "Reyes_2020.pdf", "copy": "Reyes_2020_accessible.pdf",
+   "first": "Items 2 and 3 are worth a look, since students will read them.",
+   "done": ["The article was saved from a website. Its text and photo were copied into a new Word
+             document, and a clean PDF was made from that."],
+   "text": ["Every word is in the copy, compared by script.",
+            {"text": "Page 4: the scan is faint. Is this number 125?", "picture": "p4.png",
+             "ask": true}],
+   "changed": [{"describes": "Photo", "text": "Rows of people at computers.",
+                "picture": "cafe.jpg"},
+               "Added the full citation under the title. The original gives only the author."],
+   "errors": ["\\"Febuary\\" on page 2."],
+   "structure": ["The headline is the one heading, since the article has no others."]}
+
+Each entry is words, or words with more: "picture" shows a picture under it (its path from
+items.json), "ask" marks one that needs an answer before students get the reading, and "describes"
+names the picture that the words describe. "first" is optional: it follows the opening line, which
+says whether anything needs an answer. The entries under "changed" and "errors" are numbered, and so
+is any entry under "text" that has more than words.
+
+An entry under "changed" starts with what was done, in the past tense (Added, Placed, Moved,
+Changed, Restored, Left out), and then says what the original has. "The full citation, under the
+title" could be either. A picture's description needs only the picture's name. If the original's
+own descriptions were kept, say how many under "structure".
+
+read lists each item with the reply that names its number. With no reply, an item stays as it is,
+unless it needs an answer: then the reading isn't ready to post. A reply that names no item is
+listed too. Not everyone types in the space for replies, so it also reads a line typed under an
+item, a change typed into one, a Word comment, and anything typed with Track Changes on. For that it
+needs --sent, the copy that went out; if you didn't keep it, write makes it again from the same
+list. Every reply is in words, for you to read and carry out. write never writes over a file, since
+a sheet may hold replies.
+'''
+import argparse, json, os, re, sys
+
+from docx import Document
+from docx.oxml.ns import qn
+from docx.shared import Inches, Pt, RGBColor
+from lxml import etree
+
+TEXT, CHANGED, ERRORS = 'Is the text complete?', 'Added or changed', ('Possible errors, left as '
+                                                                      'printed')
+REPLY, STRUCTURE = 'Your replies', 'Structure'
+HOW = ('Type below: an item\u2019s number and what you want changed. With no reply, everything '
+       'stays as it is')
+ASKS = ' (needs an answer)'
+WIDTH, HEIGHT = 3.0, 2.0                        # inches, the largest a picture is shown
+DID = re.compile(r'(?:\w+ed|Left|Rebuilt|Split|Put|Set)\b')
+NUMBERS = re.compile(r'(?:items?\s+|#)?(\d{1,2}(?:\s*(?:,|and|&)\s*\d{1,2})*)\s*(?:[:.)]|-|\s)\s*'
+                     r'(?=\S)', re.I)
+
+
+def entries(spec, part):
+    '''A part's entries, each as a dictionary.'''
+    found = spec.get(part) or []
+    return [x if isinstance(x, dict) else {'text': x}
+            for x in (found if isinstance(found, list) else [found])]
+
+
+def check_items(spec, folder):
+    '''What is wrong with a list of items, as [sentence].'''
+    wrong = [f'it needs "{k}"' for k in ('title', 'original', 'copy', 'done', 'text')
+             if not spec.get(k)]
+    for part in ('done', 'text', 'changed', 'errors', 'structure'):
+        for k, it in enumerate(entries(spec, part), 1):
+            where, words = f'"{part}" {k}', str(it.get('text') or '').strip()
+            if not words: wrong.append(f'{where} has no "text"')
+            elif part == 'changed' and not it.get('describes') and not DID.match(words):
+                wrong.append(f'{where}: start with what was done (Added, Placed, Moved, Changed, '
+                             f'Restored, Left out), not "{words[:40]}"')
+            if it.get('describes') and not it.get('picture'):
+                wrong.append(f'{where}: give the "picture" it describes, to check it against')
+            if it.get('picture') and not os.path.isfile(os.path.join(folder, it['picture'])):
+                wrong.append(f'{where}: no such picture: {it["picture"]}')
+    return wrong
+
+
+def new_sheet(title):
+    doc = Document()
+    props = doc.core_properties
+    props.title, props.author, props.comments = title, '', ''
+    for name, size in (('Normal', 12), ('Heading 1', 18), ('Heading 2', 14)):
+        style = doc.styles[name]
+        style.font.size, style.font.color.rgb = Pt(size), RGBColor(0, 0, 0)
+        fonts = style.element.get_or_add_rPr().get_or_add_rFonts()
+        for a in list(fonts.attrib): del fonts.attrib[a]
+        for a in ('w:ascii', 'w:hAnsi', 'w:cs', 'w:eastAsia'): fonts.set(qn(a), 'Arial')
+    doc.styles['Normal'].paragraph_format.space_after = Pt(8)
+    return doc
+
+
+def write(spec, folder, out):
+    '''
+    Primary function: write the sheet. folder is where the items' pictures are.
+    '''
+    title = f'Review sheet: {spec["title"]}'
+    doc, k, asked = new_sheet(title), 0, []
+    even = lambda text: re.sub(r'\s*\n\s*', ' ', str(text)).strip()
+    def line(*runs):
+        p = doc.add_paragraph()
+        for i, words in enumerate(runs): p.add_run(words).bold = len(runs) > 1 and i % 2 == 0
+        return p
+    doc.add_heading(title, 1)
+    first = line('')
+    line('Original: ', f'{even(spec["original"])}. ', 'For students: ', f'{even(spec["copy"])}.')
+    for part, heading in (('done', 'What was done'), ('text', TEXT), ('changed', CHANGED),
+                          ('errors', ERRORS)):
+        if not entries(spec, part): continue
+        doc.add_heading(heading, 2)
+        for it in entries(spec, part):
+            words = even(it['text'])
+            if part == 'done' or part == 'text' and set(it) == {'text'}: line(words); continue
+            k += 1
+            if it.get('describes'): words = f'{even(it["describes"])}: \u201c{words}\u201d'
+            if it.get('ask'): asked.append(str(k))
+            p = line(f'{k}.{ASKS if it.get("ask") else ""} ', words)
+            if it.get('picture'):
+                p.paragraph_format.keep_with_next = True
+                p = doc.add_paragraph(); p.paragraph_format.left_indent = Inches(0.3)
+                pic = p.add_run().add_picture(os.path.join(folder, it['picture']))
+                fit = min(1, Inches(WIDTH) / pic.width, Inches(HEIGHT) / pic.height)
+                pic.width, pic.height = int(pic.width * fit), int(pic.height * fit)
+                pic._inline.docPr.set('descr', f'The picture for item {k}')
+    many = ' and '.join(x for x in (', '.join(asked[:-1]), asked[-1]) if x) if asked else ''
+    first.runs[0].text = (f'Item{"s" * (len(asked) > 1)} {many} need{"s" * (len(asked) == 1)} an '
+                          'answer before students get this.' if asked else
+                          'Nothing needs an answer.')
+    first.runs[0].bold = True
+    if spec.get('first'): first.add_run(' ' + even(spec['first']))
+    doc.add_heading(REPLY, 2)
+    line(HOW + (', except where an answer is needed.' if asked else '.'))
+    doc.add_paragraph(); doc.add_paragraph()
+    if entries(spec, 'structure'):
+        doc.add_heading(STRUCTURE, 2)
+        for it in entries(spec, 'structure'): line(even(it['text']))
+    doc.save(out)
+    return k, asked
+
+
+def words_of(p):
+    '''A paragraph's text as it now reads: with what was typed with Track Changes on, which
+    python-docx leaves out, and without what was deleted.'''
+    gone = {id(t) for x in p._p.iter(qn('w:moveFrom')) for t in x.iter(qn('w:t'))}
+    return ''.join((x.text or '') if x.tag == qn('w:t') else '\n'
+                   for x in p._p.iter(qn('w:t'), qn('w:br'))
+                   if id(x) not in gone and (x.tag == qn('w:t') or x.get(qn('w:type')) is None))
+
+
+def comments_of(doc):
+    '''{comment's id: its text}.'''
+    for rel in doc.part.rels.values():
+        if rel.reltype.endswith('/comments'):
+            root = etree.fromstring(rel.target_part.blob)
+            return {c.get(qn('w:id')): ' '.join(''.join(t.text or '' for t in p.iter(qn('w:t')))
+                                                for p in c.iter(qn('w:p'))).strip()
+                    for c in root.iter(qn('w:comment'))}
+    return {}
+
+
+def parts_of(path):
+    '''({number: its text}, the numbers that need an answer, the lines typed as replies, every other
+    line as (the item it is under, its text), the comments in the same form).'''
+    doc = Document(path)
+    items, asks, replies, other, part = {}, set(), [], [], None
+    comments, said, under = comments_of(doc), [], None
+    for p in doc.paragraphs:
+        text = words_of(p).strip()
+        m = re.match(r'(\d+)\.(' + re.escape(ASKS) + r')? ', text)
+        if p.style.name.startswith('Heading') and text: under = None
+        elif m and part not in (REPLY, STRUCTURE): under = int(m[1])
+        for x in p._p.iter(qn('w:commentReference')):
+            if comments.get(x.get(qn('w:id'))): said.append((under, comments[x.get(qn('w:id'))]))
+        if p.style.name.startswith('Heading') and text: part = text; continue
+        if not text: continue
+        if part == REPLY:
+            if not text.startswith(HOW[:40]):
+                replies += [x.strip() for x in text.split('\n') if x.strip()]
+        elif m and part != STRUCTURE:
+            items[int(m[1])] = text[m.end():]
+            if m[2]: asks.add(int(m[1]))
+        else: other.append((under, text))
+    if not any(words_of(p).strip() == REPLY for p in doc.paragraphs):
+        sys.exit(f'{path} has no "{REPLY}" heading, so its replies can\'t be read')
+    return items, asks, replies, other, said
+
+
+def read(path, sent):
+    '''
+    Primary function: ([{'n', 'text', 'reply', 'ask'}], the replies that name no item). sent is the
+    copy that went out.
+    '''
+    items, asks, replies, other, comments = parts_of(path)
+    said, whole, now = {n: [] for n in items}, [], []
+    for line in replies:
+        m = NUMBERS.match(line)
+        named = [int(x) for x in re.findall(r'\d+', m[1])] if m else []
+        if named and all(n in items for n in named):
+            now = named
+            for n in now: said[n].append(line[m.end():])
+        elif not m and now:                              # the last reply, carried on
+            for n in now: said[n].append(line)
+        else: whole.append(line); now = []
+    before, _, _, other_before, _ = parts_of(sent)
+    for n, text in items.items():
+        if text != before.get(n): said[n].append(f'(typed into the item) {text}')
+    whole += [f'item {n} was deleted: {before[n][:60]}' for n in before if n not in items]
+    known = {text for _, text in other_before}
+    for how, lines in (('typed under the item', [x for x in other if x[1] not in known]),
+                       ('a comment', comments)):
+        for n, text in lines:
+            if n in said: said[n].append(f'({how}) {text}')
+            else: whole.append(text)
+    whole += [f'this line was deleted or changed: {text[:60]}' for text in known
+              if text not in {x for _, x in other}]
+    return [{'n': n, 'text': items[n], 'reply': ' '.join(said[n]) or None, 'ask': n in asks}
+            for n in sorted(items)], whole
+
+
+def main():
+    ap = argparse.ArgumentParser(description='Write a reading\'s review sheet, or read the '
+                                             'instructor\'s replies.')
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    s = sub.add_parser('write', help='write a sheet from a list of items')
+    s.add_argument('items', help='the list (items.json)')
+    s.add_argument('-o', '--out', required=True)
+    s = sub.add_parser('read', help='list each item and its reply')
+    s.add_argument('sheet'); s.add_argument('--sent', required=True,
+                                            help='the copy that went to the instructor')
+    s.add_argument('--json', action='store_true')
+    a = ap.parse_args()
+    if a.cmd == 'write':
+        if os.path.exists(a.out): sys.exit(f'{a.out} exists; refusing to overwrite')
+        try:
+            with open(a.items, encoding='utf-8') as fh: spec = json.load(fh)
+        except (OSError, ValueError) as err: sys.exit(f'{a.items} can\'t be read: {err}')
+        folder = os.path.dirname(os.path.abspath(a.items))
+        wrong = check_items(spec, folder)
+        if wrong: sys.exit('Nothing written:\n  ' + '\n  '.join(wrong))
+        count, asked = write(spec, folder, a.out)
+        print(f'wrote {a.out}: {count} items, {len(asked)} that need an answer')
+        return
+    items, whole = read(a.sheet, a.sent)
+    if a.json: print(json.dumps({'items': items, 'replies': whole}, indent=2, ensure_ascii=False))
+    else:
+        for it in items:
+            what = it['reply'] or ('NO ANSWER YET' if it['ask'] else 'no reply: it stays as it is')
+            print(f'{it["n"]:>3} {it["text"][:70]}\n      -> {what}')
+        for x in whole: print(f'names no item: {x}')
+        if any(it['ask'] and not it['reply'] for it in items):
+            print('An item still needs an answer, so the reading isn\'t ready to post')
+
+
+if __name__ == '__main__':
+    main()

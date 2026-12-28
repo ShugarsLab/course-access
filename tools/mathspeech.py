@@ -24,13 +24,19 @@ equation-reading rules in the guide's equations chapter:
 - operations spelled out ("minus", "times", "squared", "to the power of negative 8");
 - fractions by length: "a divided by b" when short, otherwise "a fraction where the numerator
   is ... and the denominator is ...";
-- "end of the square root" only when nothing else marks where the radical stops;
+- where a root, a power or a subscript with more than one term stops, whenever more follows: "e to
+  the power of a plus b, end of the power, equals c"; and after a short one, a comma: "e to the
+  power of a, plus b". A long subscript's end is always said, since a comma after every short one
+  would be too many;
 - a group in parentheses marked only where the order of operations doesn't give it already:
   "v sub i minus mu, all squared", "1 minus all of a plus b";
 - implied multiplication read as "times", but "P of A" and "P of A, given B" for a probability;
   other letters before brackets, as in f(x) or c(age), could be either: unclear() lists them;
 - a bar changes the symbol: mu bar, mu bar sub i.
 
+
+What an item can leave open, for _join() to close: Item.scope is 'square root' (or another root),
+'power' or 'subscript', and Item.multi says that it holds more than one term.
 '''
 import re
 import unicodedata
@@ -103,9 +109,11 @@ def _run_items(text):
             items.append(Item(buf, typed=not spaced))
             buf = ''
             spaced = False
-    for ch in re.findall(f'[{SUP_TYPED}]+|[{SUB_TYPED}]+|.', text, re.S):
+    for ch in re.findall(f'[{SUP_TYPED}]+|[{SUB_TYPED}]+|(?<=\\d):(?=\\d)|.', text, re.S):
         c = _norm(ch)
-        if ch[0] in SUP_TYPED or ch[0] in SUB_TYPED:
+        if ch == ':' and buf[-1:].isdigit() and not text.rstrip().endswith(buf + ':'):
+            buf += ch                                       # 3:1, a ratio
+        elif ch[0] in SUP_TYPED or ch[0] in SUB_TYPED:
             flush()
             said = _join(_run_items(c))
             if ch[0] in SUB_TYPED: said = f'sub {said}'
@@ -128,6 +136,8 @@ def _run_items(text):
             flush(); items.append(Item(c, 'close'))
         elif c == ',':
             flush(); items.append(Item(',', 'comma'))
+        elif c == ':':
+            flush(); items.append(Item(':', 'comma'))       # H0: a pause, not a product
         elif c.isspace():
             flush(); spaced = True
         elif c in NARY:
@@ -145,6 +155,12 @@ def _items(e):
     for c in e:
         out.extend(_node(c))
     return out
+
+
+def _hold(it, other):
+    '''Let an item that ends in another (a sum, in its last term) pass on what that leaves open.'''
+    it.scope, it.multi = getattr(other, 'scope', None), getattr(other, 'multi', False)
+    return it
 
 
 def _lim(text):
@@ -293,12 +309,16 @@ def _join(items):
                 elif later.kind == 'close':
                     if depth == 0: break
                     depth -= 1
-                elif later.kind == 'comma' and depth == 0:
+                elif later.text == ',' and depth == 0:
                     it.nargs = 2; break
     for i, it in enumerate(items):
-        if prev is not None and getattr(prev, 'rad', False) and getattr(prev, 'multi', False) \
-                and not prev.text.endswith('square root,'):
-            out.append(', end of the square root,')   # a multi-term radical followed by more math
+        scope = getattr(prev, 'scope', None)
+        if scope and getattr(prev, 'multi', False):
+            if any(x.kind != 'close' for x in items[i:]):    # more follows: say where it stops
+                out.append(f', end of the {scope},')
+        elif scope and (it.kind in ('operand', 'open', 'prefix')
+                        or it.kind == 'op' and it.text not in RELATIONS):
+            out.append(',')          # "e to the power of a, plus b": the plus isn't in the power
         if prev is not None and getattr(prev, 'frac', False) and it.kind in ('operand', 'open', 'prefix'):
             out.append(',')          # "1 divided by n, times the sum ...": the comma closes the fraction
         if it.kind == 'op':
@@ -345,7 +365,7 @@ def _join(items):
             if not commas or commas.pop(): out.append(',')
             dist = 0
         elif it.kind == 'comma':
-            out.append('and' if fn_args == 'chars' else ',')
+            out.append('and' if fn_args == 'chars' and it.text == ',' else it.text)
         elif it.kind == 'unit':
             out.append(it.text)
         elif it.kind == 'bar':
@@ -388,7 +408,7 @@ def _join(items):
     s = ' '.join(x for x in out if x)
     s = re.sub(r'([(\[{]) ', r'\1', s)
     s = re.sub(r' ([)\]}])', r'\1', s)
-    s = re.sub(r' ,', ',', s)
+    s = re.sub(r' ([,:])', r'\1', s)
     s = re.sub(r',(\s*,)+', ',', s)
     # a group that already opens with its own scope word needs no "all of"
     s = re.sub(r'\ball of (the |a fraction)', r'\1', s)
@@ -401,6 +421,16 @@ def _is_simple(text):
         return True
     words = text.split()
     return len(words) <= 3 and not any(w in ('plus', 'minus', 'times', 'fraction', 'sum') for w in words)
+
+
+def _sub(sub):
+    '''A subscript's words, and whether it has more than one term. Letters and numbers typed apart
+    are one subscript, "x sub 1ij", not a product.'''
+    items = _items(sub)
+    if len(items) > 1 and all(x.typed and re.fullmatch('[A-Za-z0-9]{1,3}', x.text) for x in items):
+        return ''.join(x.text for x in items), False
+    said = _join(items)
+    return said, bool(re.search(r'\b(?:plus|minus|times|divided)\b', said))
 
 
 def _power(sup):
@@ -442,7 +472,7 @@ def _node(e):
         root = 'the square root of' if not dtxt else f'the {dtxt} root of'
         it = Item(f'{root} {inner}', simple=False)
         it.multi = not _is_simple(inner)
-        it.rad = True
+        it.scope = 'square root' if not dtxt else 'root'
         return [it]
     if tag in ('sSup', 'sSub', 'sSubSup'):          # sub- and superscripts: "x sub i squared"
         base_items = _items(_children(e, 'e'))
@@ -454,15 +484,23 @@ def _node(e):
             hi = _seq(sup) if sup is not None else ''
             return [Item(_sum_lead(word, lo, hi), 'prefix')]
         if base_items and base_items[-1].kind == 'close' and sup is not None and sub is None:
-            return base_items + [Item(_power(_seq(sup)), 'postfix')]   # (a minus b) split as ( ... )^2
+            said = _seq(sup)                         # (a minus b) split as ( ... )^2
+            it = Item(_power(said), 'postfix')
+            if said not in ('2', '3'): it.scope, it.multi = 'power', not _is_simple(said)
+            return base_items + [it]
         base = _join(base_items)
         text = base
         typed = len(base_items) == 1 and base_items[0].typed
         if sub is not None:
-            text += f' sub {_seq(sub)}'
+            said, long = _sub(sub)
+            text += f' sub {said}' + (', end of the subscript' + ',' * (sup is not None)) * long
+        it = Item(text, typed=typed)
         if sup is not None:
-            text += f' {_power(_seq(sup))}'
-        return [Item(text, typed=typed)]
+            said = _seq(sup)
+            it.text += f' {_power(said)}'
+            if said not in ('2', '3'): it.scope, it.multi = 'power', not _is_simple(said)
+        elif sub is not None and long: it.scope = 'subscript'        # a comma, if more follows
+        return [it]
     if tag in ('bar', 'acc'):                       # a bar or accent: "mu bar", "y hat"
         word = 'bar'
         if tag == 'acc':
@@ -491,7 +529,7 @@ def _node(e):
             inside[0].in_sum = True
         body = _join(inside)
         lead = _sum_lead(word, _lim(st), su)
-        return [Item(f'{lead} {body}', simple=False)]
+        return [_hold(Item(f'{lead} {body}', simple=False), inside[-1] if inside else None)]
     if tag == 'd':                                   # brackets; |x| as "the absolute value of"
         beg = e.find(M + 'dPr/' + M + 'begChr')
         end = e.find(M + 'dPr/' + M + 'endChr')
@@ -523,7 +561,8 @@ def _node(e):
         else:
             args = _seq(arg_el)
         lead = FUNCS.get(name, f'{name} of')
-        return [Item(f'{lead} {args}', simple=False)]
+        last = _items(arg_el)[-1:] if len(dk) != 1 else []
+        return [_hold(Item(f'{lead} {args}', simple=False), last[0] if last else None)]
     if tag in ('limLow', 'limUpp'):                 # a limit written under or over a symbol
         base_items = _items(_children(e, 'e'))
         lim = _seq(_children(e, 'lim'))
@@ -564,17 +603,7 @@ def speak(math):
     '''List of m:oMath elements -> spoken reading.'''
     parts = []
     for m in math:
-        items = []
-        kids = [c for c in m]
-        for i, c in enumerate(kids):
-            got = _node(c)
-            # "end of the square root" only when a multi-term radical is followed by more math
-            for it in got:
-                if getattr(it, 'rad', False) and getattr(it, 'multi', False) and \
-                        any(_node(x) for x in kids[i + 1:]):
-                    it.text += ', end of the square root,'
-            items.extend(got)
-        parts.append(_join(items))
+        parts.append(_join([it for c in m for it in _node(c)]))
     s = ' '.join(p for p in parts if p)
     s = re.sub(r'\s+', ' ', s).replace(' ,', ',').replace(',,', ',').strip(' ,')
     return s

@@ -89,6 +89,34 @@ class ReadingTest(unittest.TestCase):
             with self.subTest(reading):
                 self.assertEqual(speak(xml), reading)
 
+    def test_where_a_power_a_root_or_a_subscript_ends(self):
+        '''Two different equations never get the same words.'''
+        root = lambda x: f'<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>{x}</m:e></m:rad>'
+        a, b, plus = r('a'), r('b'), r('+')
+        cases = {
+            'e to the power of a plus b, end of the power, equals c':
+                sup(r('e'), a + plus + b) + r('=') + r('c'),
+            'e to the power of a plus b': sup(r('e'), a + plus + b),
+            'e to the power of a, plus b': sup(r('e'), a) + plus + b,
+            'e to the power of a, times b': sup(r('e'), a) + b,
+            'the square root of a plus b': root(a + plus + b),
+            'the square root of a, plus b': root(a) + plus + b,
+            'the square root of a plus b, end of the square root, plus c':
+                root(a + plus + b) + plus + r('c'),
+            'x sub i plus 1, end of the subscript': sub(r('x'), r('i') + plus + r('1')),
+            'x sub i plus 1': sub(r('x'), r('i')) + plus + r('1'),
+            'y sub ij': sub(r('y'), r('i') + r('j')),
+            'the sum over i of e to the power of i plus 1, end of the power, plus c':
+                total(sup(r('e'), r('i') + plus + r('1'))) + plus + r('c'),
+        }
+        for reading, xml in cases.items():
+            with self.subTest(reading): self.assertEqual(speak(xml), reading)
+
+    def test_a_colon_is_a_pause(self):
+        self.assertEqual(speak(sub(r('H'), r('0')) + r(':') + r('\u03bc=5')),
+                         'H sub 0: mu equals 5')
+        self.assertEqual(speak(r('3:1')), '3:1')
+
     def test_a_group_raised_to_a_power(self):
         square = sup(group(r('a\u2212b')), r('2'))
         cases = {

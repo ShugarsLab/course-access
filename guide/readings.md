@@ -1,111 +1,195 @@
 # Readings
 
-This chapter walks through the [pipeline](pipeline.md) for assigned readings: journal articles and book chapters as PDFs from a publisher. A reading is someone else's document. The goal is access to it, not improving it, so every change is the smallest one that gets there: add what is missing, and keep what the publisher built.
+This chapter walks through the [pipeline](pipeline.md) for PDFs of assigned readings: journal articles, book chapters, saved web articles and scans. A reading is someone else's document. The goal is access to it, not improving it, so changes are kept to a minimum: keep what the publisher built, and add what is missing.
 
-How readings differ from the other materials in this guide:
+**How it works.** A screen reader reads a PDF through its tags, the hidden labels for headings, paragraphs, lists, tables and figures. We *repair* an article or chapter: its pages stay as they are, and its tags are corrected, or added if it has none. We *replace* a saved web article or a scan: its text goes into a new document, which becomes a new PDF. On either route, the figures then get descriptions and the copy is checked against the original. Either can also give you a Word version.
 
-| | Slides | R Markdown worksheets | Readings |
-|---|---|---|---|
-| Who made the structure | The deck's author; alt text is often a file name or placeholder | The knitted HTML has real structure; a knitted PDF has none | The publisher, often competently |
-| What to do with existing tags | Correct them in the deck | Check the HTML; for a posted PDF, Autotag, then correct | **Keep them** |
-| Figures | Slide objects, described from the rendered slides | Plots, described from the knitted HTML | Usually images at print resolution |
-| Text around a figure | The slide's text sets how much to say | The worksheet's prose | The paper already discusses every figure |
+**Adobe Acrobat Pro** is needed to repair a PDF that has no tags. Its Autotag feature drafts them. Don't run it on a PDF that already has good tags, since it can make the document less accessible.
 
-**Status:** draft, based on only a few articles, one of them taken through every step below. Treat every step as provisional until more readings confirm it. Nothing here has yet been heard with a screen reader.
-
-Acrobat Pro's menu and panel names change between versions, so the steps below name the tools (the tags panel, the accessibility check, the reading-order tool) rather than menu paths.
+**Status:** draft. The two routes below have been tried on 29 readings. The scripts are experimental. Nothing here has yet been heard with a screen reader.
 
 ---
 
 ## Before you start
 
 - **Check with your library before posting a reading.** Whether you may post a copy of an article or chapter at all, and whether you may post a copy you have changed, depends on the library's license with the publisher and on copyright law, including its provisions for accessibility. Your library (often through its course reserves or copyright staff) can tell you what is allowed. The library may also be able to link the course to its licensed copy instead of a posted file, obtain an accessible version from the publisher, or work with your institution's disability services office, which can often request accessible files for a student. This chapter covers how to make a reading accessible, not whether a remediated copy can be posted; that question is for your library.
-- **Look for a better version first.** Many journals publish an HTML version of each article, which often has real tables and sometimes figure descriptions, and some publishers supply accessible files on request. If there is one, it may be worth linking beside the PDF. We have not yet compared one with a remediated PDF.
-- **Keep the original, untouched,** exactly as downloaded. Every later step writes a new copy. If Acrobat's Autotag has already been run on the file, go back to the download.
-- **A scanned reading has no text at all,** only pictures of pages. It needs optical character recognition (OCR) before anything else in this chapter applies. We haven't yet had one.
+- **Look for a better version first.** Many journals publish an HTML version of each article, which often has real tables and sometimes figure descriptions, and some publishers supply accessible files on request. If there is one, it may be worth linking beside the PDF. For a web article, the page itself may do.
+- **Keep the original, untouched,** exactly as downloaded. Every later step writes a new copy. If Acrobat's Autotag has already been run on a file whose publisher had tagged it, go back to the download.
 
 ---
 
-## 1. Audit the existing tags
+## 1. Choose a route
 
-**What and why.** The publisher's tags decide what a screen reader can do with the paper: move between headings, read a table with its headers, hear a figure's description. Find out what is there before changing anything.
+The kind of file, and the tags it already has, decide the route:
 
-Look for:
+- **Repair the PDF.** Keep the publisher's pages, and correct or add tags under them. A file with no tags needs Acrobat Pro.
+- **Replace the PDF.** Put the text into a new document with real headings, and export a new PDF from it.
 
-- **Real structure:** paragraphs, headings in a sensible hierarchy, tables with header cells. A PDF reporting itself as tagged proves nothing either way; look at the tags themselves.
-- **Figures with no alt text,** and which of them are real figures and which are logos and icons.
-- **The language.** It should be a language code, such as `en`; publishers sometimes write the word English instead.
+| What you have | How to tell | Route |
+|---|---|---|
+| An article or chapter its publisher tagged | Acrobat Pro's tags panel shows headings and paragraphs, not a handful of tags | [Repair](#repair-the-pdf), keeping the tags |
+| An article or chapter with no tags, or almost none | The tags panel is empty | [Repair](#repair-the-pdf), after Autotag |
+| A web article saved as a PDF | Menus, ads and comments around the text; long pages | [Replace](#replace-the-pdf) |
+| A scan | You can't select the text; or you can, and it has odd mistakes in it | [Replace](#replace-the-pdf) |
 
-**By hand.** Open the PDF in Acrobat Pro and look through the tags panel, and run Acrobat's accessibility check.
+A PDF reporting itself as tagged proves nothing either way; look at the tags themselves.
 
-**With the scripts.** `tools/pdf_audit.py` lists the language, how many of each tag there are, each figure with the start of its alt text, and (with `--headings`) the headings in order.
+**With the scripts.** `tools/pdf_audit.py --route` proposes a route for each file in a folder and says why. It also lists sideways pages and the captions it found ("Table 3"), since tables and figures are most of the work. Look at each file as well: it judges by how the file was made, and a picture with no caption isn't counted.
 
 ```
-python3 pdf_audit.py paper.pdf
-python3 pdf_audit.py --headings paper.pdf
+python3 pdf_audit.py --route readings/*.pdf
 ```
 
-**Keep the publisher's tags.** If the tags are usable, don't run Acrobat's Autotag. On the article we remediated, the publisher's tagging was complete: headings, about 570 paragraphs, 9 tables with 102 header cells, and 23 figure tags. Autotag made it worse: it renumbered the headings so that sections and subsections dropped two levels, tagged the author's name as a heading, and tagged the title twice. Autotag is for a file with no tags at all; then the corrections in [R Markdown worksheets, stage 4](rmarkdown.md#4-remediate-the-knitted-pdf) apply.
-
-**Evidence:** our practice; Autotag's effect found by inspecting files (comparing the two files' tags; [test results](../testing/README.md#found-by-inspecting-files)).
+**Evidence:** our practice. The script's proposal matches our own choice on 30 files, but its rules were written with those files in view, so expect it to be wrong on some others.
 
 ---
 
-## 2. Look at every figure
+## 2. Repair or replace the PDF
+
+Do one of these, whichever [step 1](#1-choose-a-route) points to. The figures' descriptions go in before you make the finished file, so each route sends you to [step 3](#3-describe-the-figures) partway and back.
+
+### Repair the PDF
+
+#### Get the tags
+
+**If the publisher tagged it, keep the tags.** Don't run Acrobat's Autotag. On one well-tagged article, with headings, about 570 paragraphs and 9 tables with 102 header cells, Autotag made it worse: it renumbered the headings so that sections and subsections dropped two levels, tagged the author's name as a heading, and tagged the title twice.
+
+**If it has no tags, or almost none, run Autotag once,** in Acrobat Pro, on the file as downloaded. Save the result as a new copy. A file can call itself tagged and hold only one or two; treat that as none.
+
+**Without Acrobat Pro,** [replace the PDF](#replace-the-pdf) instead, which keeps the text but not the publisher's layout, or ask your library or disability services office for a tagged copy.
+
+**Then compare the words with the original's.** Autotag can damage the text stored under a page that still looks right. In one chapter it broke the letters printed as one, so "define" became "defne" in the file, and a screen reader would say so. `tools/compare_reading_text.py original.pdf tagged.pdf` lists the words that differ. The script that corrects the tags mends this kind of damage. It checks only that each page has the same letters, numbers, and minus signs, in any order, so compare the words of the finished copy too ([step 5](#5-check-and-review)).
+
+**With an AI assistant.** It checks each file first, and asks you for Autotag only for the ones that need it: once, with the whole list, since only you can run Acrobat.
+
+#### Correct the tags
+
+On 13 articles and chapters, Autotag was good at text and poor at tables printed sideways. Its reading order was right on every page we checked. What to look for, most common first:
+
+- **Headings a level off:** the title at level 2, sections under one another, or an author's name as a heading. There should be one level 1, the title, and no level skipped.
+- **Running heads and page numbers.** They should be skipped, not read in the middle of a sentence. They needed marking in all but one.
+- **The title and language.** The language should be a code, such as `en`; publishers sometimes write the word English instead.
+- **Tables.** Each row should have the same number of cells, and the first row, or the row names, should be headers. All 14 upright tables came through correctly. All 4 sideways ones were scrambled or missed.
+- **Tables that aren't tables,** such as a set of quoted posts.
+- **Logos and icons,** which carry nothing a reader needs: skip them. Look at each one first. A small picture can matter, such as an emoticon in a title that the article cites.
+
+**By hand.** In Acrobat Pro's tags panel, change a tag's type in its properties, and change a running head or logo to an artifact (or use the reading-order tool's background setting). For a table, use the table editor. Set the title and language in the document's properties. Rebuilding a scrambled table by hand is slow; for a reading with several, ask your disability services office first.
+
+**With the scripts.** `tools/fix_tags.py draft` writes a list of proposed fixes and a list of what to check. Correct the list beside the pages. It asks for a description of each figure, so [write those](#3-describe-the-figures) next, then come back and make the fixes:
+
+```
+python3 fix_tags.py draft reading.pdf -o fixes.json
+python3 fix_tags.py fix reading.pdf fixes.json --original downloaded.pdf -o reading_fixed.pdf
+python3 pdf_audit.py --check reading_fixed.pdf
+python3 compare_reading_text.py downloaded.pdf reading_fixed.pdf
+```
+
+It stops if anything is left to check, if a fix fits the wrong number of tags, or if any text would be read twice or not at all, and it checks that every page looks the same and has the original's letters, numbers and minus signs. The list to check says which running heads it will skip: look for anything that belongs to the reading. If the publisher tagged the file, give the same file twice. It can't tell a logo from a picture that matters, or an author from a section, so the check in between is yours, or your assistant's.
+
+Don't run Autotag again on the corrected file.
+
+**Evidence:** our practice. Autotag's effects, the damaged letters included, were found by inspecting files ([test results](../testing/README.md#found-by-inspecting-files)).
+
+### Replace the PDF
+
+The text goes into a new document, with real headings, lists and tables. Students get it as a Word file and as an accessible PDF exported from it.
+
+**What goes in it:**
+
+- **At the top,** the title as the one top heading, then the authors, their affiliations and the source, as printed.
+- **Every word of the article,** in the order it is read, mistakes included. Leave out menus, ads, related stories and comments.
+- **Where each printed page starts,** for a reading that students will cite by page. In the Word version, put the words "Page 15" there, since a screen reader doesn't announce a new page in Word. If a printed page takes more than one page of the new PDF, put them in the PDF too, since the PDF's own page numbers no longer match.
+- **Figures and tables between paragraphs.** If one splits a sentence on the printed page, move it to the end of the paragraph, within the same printed page.
+- **Lists as printed.** A lettered list stays lettered, since the text may refer to "(b)".
+- **Tables with a header row.** Where one row names a category for the rows under it, put the category in each of those rows ("Social media: blogs"), since a listener meets the rows one at a time. Size the table to its contents.
+
+**Before you make the new PDF,** [describe the figures](#3-describe-the-figures), then come back: the descriptions go into the new document, and the script stops at a picture without one.
+
+**By hand.** Copy the text into Word, use its heading, list and table styles, and add descriptions with Alt Text. Export it as a PDF with the option for electronic distribution and accessibility.
+
+**With the scripts.** The text goes into a transcript, a plain text file in a small part of Markdown, which `tools/build_transcript.py` turns into both files. Two scripts draft it:
+
+- **A web article:** `tools/draft_transcript.py` copies the article out by its fonts, once you say which font is the text and which the headings.
+- **A scan:** `tools/read_scan.py` reads each page twice and lists the doubtful words, each beside a picture of it, and words that only one reading has.
+
+**Then compare.** `tools/compare_reading_text.py` lists every word that is in the original and not the copy, or the other way around. Go through the list: a menu left out on purpose, or a line lost by accident.
+
+**Scans need the closest check.** Text recognition is good at paragraphs and poor at numbers, signs and tables. A 125 read as 175 looks as right as any other number. So check numbers against the page, above all in a reading about measurements or statistics. In our test on 26 pages, the script's list held 22 of the 25 words that were wrong; the other 3 had to be found by reading.
+
+**Evidence:** our practice, on 12 web articles and one scanned chapter. Tables and figures in a scan are untested.
+
+---
+
+## 3. Describe the figures
 
 Journal figures are dense and small on the page. Look at each one at full resolution: zoom well in, or extract the embedded images (Acrobat can export them, and so can command-line tools such as `pdfimages`). Then read what the paper itself says about the figure, in its caption and in the text, because the text usually already states the main finding.
 
-**Evidence:** our practice.
-
----
-
-## 3. Draft descriptions for approval
-
-The conventions in [figures](figures.md) apply, house style included. Three things are different for readings:
+The conventions in [figures](figures.md) apply, house style included. What is different for readings:
 
 - **Add what the prose leaves out.** The paper already says what each figure shows ("Figure 1 shows…"), so the description gives what a reader of the text alone would miss: the layout, the actual values, the panels the text skips.
+- **For a chart, an overview first, then the data.** Describe panels separately, unless together they show a progression.
 - **Describe paired figures in parallel.** Where two figures share a layout (the same chart for two countries, say), describe them in the same order, the second referring back to the first, as for a series of figures in a lecture ([F7](figures.md#f7)).
 - **Describe the figure, not the method.** A reading may use methods students haven't met yet. Teaching the method is the lecture's job; the description says what the figure shows.
 
 Where a figure lists items (the words in a word-frequency chart, say) and the text discusses only some of them, the description lists all of them: a sighted reader can see the rest.
 
-Show the instructor every description together, before anything is written into the file. This differs from slides and worksheets, where the assistant writes into the file and the instructor reviews in place: a deck or an .Rmd is easy to edit again, but each edit to a publisher's PDF risks its existing tags, so the text is settled before the file is touched.
+**Add each description to the file:**
 
-**With an AI assistant.** The assistant reads each figure at full resolution alongside the paper's discussion of it and drafts the descriptions. The instructor approves every one.
-
-**Evidence:** our practice.
-
----
-
-## 4. Write the descriptions and the language
-
-Add the alt text and the language code, and change nothing else.
-
-**By hand.** In Acrobat Pro's tags panel, open each figure tag's properties and enter the approved text as its alternate text; set the document's language in the document properties.
-
-**With the scripts.** `tools/pdf_alt.py write` writes approved descriptions into the figure tags, page by page, and sets the language. It refuses a page with more than one figure tag rather than guessing which is which, and then checks its own work: each description reads back exactly, the tags are otherwise unchanged, every page looks the same, and the text is identical.
-
-Don't run Autotag on the finished file.
+- **In a repaired PDF,** to the figure's tag: in Acrobat, in the tag's properties, or with an `"alt"` line in the list of fixes. If descriptions and the language are all that is missing, `tools/pdf_alt.py write` adds those and changes nothing else.
+- **In a replacement,** to the picture in the new document: in Word, with Alt Text, or in the transcript, on the picture's own line.
 
 **Evidence:** our practice.
 
 ---
 
-## 5. Mark logos and icons decorative
+## 4. Make a Word version, if a student wants one
 
-Cover-page logos, ORCID icons, and open-data badges carry nothing a reader needs. Mark them as artifacts in Acrobat: in the tags panel, change each one's tag to an artifact (or use the reading-order tool's background setting). On our article, that was 17 figure tags, 11 of them on the cover page.
+Some students would rather listen in Word.
 
-This stays a manual step even with the scripts. In a PDF, marking something decorative means three coordinated changes: removing it from the tags, re-marking its drawing on the page as an artifact, and updating the index that links tags to page content. Acrobat makes all three together. A script doing it edits the page content itself, where a mistake can misalign tags and content without changing how the page looks. For logos and icons, the risk isn't worth it.
+- **If you replaced the PDF,** you already have one: the Word file it was made from.
+- **If you repaired it,** `tools/tagged_to_transcript.py` reads the finished tags back out as a transcript, a plain text file, and `build_transcript.py --word-only` makes the Word file. Do this once the descriptions are in. The first script lists any text it left out, such as the words printed in a figure. Read that list, and compare the Word file's words with the original's as well.
 
-**Evidence:** our practice.
+---
+
+## 5. Check and review
+
+**What and why.** A review of slides asks what should change. A review of a reading asks something else: can I trust this copy? The text is someone else's, so nobody needs to approve it line by line. What the instructor needs to know is whether it is all there, and what in it didn't come from the author.
+
+**Before the review:**
+
+- **Compare the words with the original's,** on either route and for each file students get, the Word one included ([compare](#replace-the-pdf)). In a scan, check the numbers against the page.
+- **Run the checks** on the finished PDF: `tools/pdf_audit.py --check`, or Acrobat's accessibility check. The script's notes point to what often goes wrong in a reading: few headings in a long file, uneven tables, a caption with no table or figure tagged beside it, sideways text, hidden hyphens.
+- **Look at every page** beside the original.
+
+**The review sheet.** When someone else does the work, an AI assistant included, a one-page sheet goes with each reading:
+
+1. **Whether anything needs an answer,** and which files are the original and the copy for students.
+2. **What was done,** in a sentence or two, with what was left out.
+3. **Whether the text is complete,** and how we know. Anything that couldn't be read or found is an item that needs an answer: a doubtful number in a scan, a photo missing from the saved page.
+4. **What was added or changed** that students will read, each description beside its picture. This includes a rebuilt table, to check against the page.
+5. **Possible errors, left as printed.** The instructor may want to mention one in class, but the copy keeps it.
+6. **Space for replies:** an item's number and what to change. With no reply, everything stays as it is, except an item that needs an answer: the reading waits for that one.
+7. **Structure,** last: headings, lists, page numbers, and how many pictures kept descriptions from the original.
+
+**Write each addition or change so that it can't be mistaken for the original:** start with what was done, in the past tense (Added, Placed, Moved, Changed, Restored, Left out), then say what the original has. "The full citation, under the title" could be either. A picture's description needs only the picture's name, since it is clear that it was added.
+
+> 2\. Placed the link to the report on the word "release", in the second paragraph. The original has this link, but that word is cut off at the edge of the saved page.
+
+If the original already describes a picture well, keep that description. If it is only a file name or "Image", replace it. If it is wrong, replace it and give both on the sheet.
+
+**With the scripts.** `tools/review_sheet.py` writes the sheet from a list and matches each reply to its item, including one typed beside an item or added as a Word comment. Keep the sheet as you sent it: the script compares the two.
+
+**With an AI assistant.** Give it the reading and ask it to follow this chapter. It works in a copy, never in the original, and hands back the copy with a review sheet. Unlike a [deck's review](../ai-assistant/review-loop.md), the replies are in your own words, with no OK or SKIP.
+
+**Evidence:** our practice; the sheet's form comes from one instructor's review of its first two samples.
 
 ---
 
 ## Untested or open
 
-- **Only a few articles so far.** Every step is provisional until more readings confirm it.
 - **Not heard with a screen reader.** The checks are structural.
 - **Text in another language.** Passages in another language, such as names in Cyrillic in a table, carry no language marking, so an English voice mispronounces them. Marking them is structure editing; whether it is worth doing is open (WCAG 3.1.2, Language of parts; see [WCAG coverage](wcag-coverage.md)).
 - **The publisher's HTML.** Whether it is a better route than a remediated PDF is untested.
 - **Equations in readings,** whether as text, as images, or as tagged math, have not yet come up.
-- **Scanned readings** have not yet come up.
+- **Tables and figures in a scan,** and scans in two columns.
+- **Notes in a repaired PDF** are read where Autotag put them, usually at the foot of the page, not where they are cited.
