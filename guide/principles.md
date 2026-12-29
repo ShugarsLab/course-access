@@ -20,7 +20,7 @@ Details: [House style template](house-style-template.md) and [worked example](ho
 
 Alt text in a file is not necessarily read aloud: in our testing, a screen reader skipped descriptions on grouped figures, shapes, and equations in PowerPoint's Slide Show. Check how materials reach a listener, and offer a format designed for listening (a text-only Word companion with live equations) beside a PDF that is accessible for everyone.
 
-Details: [Test results](../testing/README.md); [How to check and deliver alt text](figures.md#how-to-check-and-deliver-alt-text); [Math formats and where they are read](screen-readers.md#math-formats-and-where-they-are-read), [E3](equations.md#e3), [E4](equations.md#e4); [The Word companion](word-companion.md)
+Details: [Test results](../observations/README.md); [How to check and deliver alt text](figures.md#how-to-check-and-deliver-alt-text); [Math formats and where they are read](screen-readers.md#math-formats-and-where-they-are-read), [E3](equations.md#e3), [E4](equations.md#e4); [The Word companion](word-companion.md)
 
 <a id="p3"></a>
 

@@ -82,7 +82,7 @@ class ReadingTest(unittest.TestCase):
             'X is distributed as N of mu, sigma squared':
                 (r('X\u223cN') + '<m:d><m:e>' + r('\u03bc,') + sup(r('\u03c3'), r('2'))
                  + '</m:e></m:d>'),
-            'y is distributed as a times all of b plus c': r('y\u223ca(b+c)'),
+            'y tilde a times all of b plus c': r('y\u223ca(b+c)'),
             'mu bar sub i': sub(accent(BAR, r('\u03bc')), r('i')),
         }
         for reading, xml in cases.items():
@@ -188,7 +188,7 @@ class ReadingTest(unittest.TestCase):
             'P(visit|women)=0.44': 'P of visit, given women, equals 0.44',
             'odds(visit|men)': 'odds of visit, given men', 'P(A)P(B)': 'P of A, times P of B',
             '1\u2212P(A)': '1 minus P of A', 'p(p+1)': 'p times all of p plus 1',
-            'np(1\u2212p)': 'np times all of 1 minus p', 'p(x)': 'p of x',
+            'np(1\u2212p)': 'n times p times all of 1 minus p', 'p(x)': 'p of x',
             'c(age)': 'c times age', '|x|+1': 'the absolute value of x, plus 1',
         }
         for typed, reading in cases.items():
@@ -200,6 +200,100 @@ class ReadingTest(unittest.TestCase):
                  f'<m:e>{r("A")}</m:e><m:e>{r("B")}</m:e></m:d>')
         self.assertEqual(speak(r('P') + parts), 'P of A, given B')
 
+    def test_where_a_fraction_a_log_or_an_absolute_value_ends(self):
+        '''In words where leaving it out would change the math; a comma before an equals sign.'''
+        half = frac(r('p+1'), r('2'))
+        log = lambda x: f'<m:func><m:fName>{r("log")}</m:fName><m:e>{group(x)}</m:e></m:func>'
+        size = lambda x: ('<m:d><m:dPr><m:begChr m:val="|"/><m:endChr m:val="|"/></m:dPr>'
+                          f'<m:e>{x}</m:e></m:d>')
+        root = ('<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/>'
+                f'<m:e>{r("n")}</m:e></m:rad>')
+        whole = 'a fraction where the numerator is p plus 1 and the denominator is 2'
+        cases = {
+            whole: half,
+            whole + ', end of the fraction, minus q': half + r('\u2212q'),
+            whole + ', equals 3': half + r('=3'),
+            'the square root of n, divided by s': frac(root, r('s')),
+            'the log of a plus b': log(r('a+b')),
+            'the log of a, plus b': log(r('a')) + r('+b'),
+            'the log of a plus b, end of the log, plus c': log(r('a+b')) + r('+c'),
+            'the log of a plus b, equals c': log(r('a+b')) + r('=c'),
+            'the log of a equals c': r('log(a)=c'),
+            'the absolute value of a squared': size(sup(r('a'), r('2'))),
+            'the absolute value of a, squared': sup(size(r('a')), r('2')),
+            'the absolute value of a minus b, plus c': r('|a\u2212b|+c'),
+            'a divided by b, divided by c': frac(r('a'), r('b')) + r('/c'),
+            'a divided by all of b divided by c': r('a/') + frac(r('b'), r('c')),
+            'a divided by all of b times c, plus d': r('a/(b\u00d7c)+d'),
+            'a divided by all of b times c plus d': r('a/(b\u00d7c+d)'),
+            'a squared, all squared': sup(group(sup(r('a'), r('2'))), r('2')),
+        }
+        for reading, xml in cases.items():
+            with self.subTest(reading): self.assertEqual(speak(xml), reading)
+
+    def test_two_sums_in_brackets_stay_together(self):
+        two = r('[') + total(r('x')) + r('+') + total(r('y')) + r(']')
+        self.assertEqual(speak(frac(r('1'), r('n')) + two),
+                         '1 divided by n, times all of the sum over i of x plus the sum over i of y')
+        self.assertEqual(speak(r('2(') + total(r('x')) + r(')')), '2 times the sum over i of x')
+
+    def test_a_derivative(self):
+        cases = {
+            'the derivative with respect to x of e to the power of x':
+                frac(r('d'), r('dx')) + sup(r('e'), r('x')),
+            'the partial derivative with respect to b': frac(r('\u2202'), r('\u2202b')),
+            'the derivative of y with respect to x equals 2': frac(r('dy'), r('dx')) + r('=2'),
+            'd divided by n': frac(r('d'), r('n')),
+        }
+        for reading, xml in cases.items():
+            with self.subTest(reading): self.assertEqual(speak(xml), reading)
+
+    def test_words_names_and_long_numbers(self):
+        cases = {
+            'total\u00a0effect=c': 'total effect equals c', 'log\u2212odds=1': 'log-odds equals 1',
+            '86.6+(-1.24*30)': '86.6 plus negative 1.24 times 30',
+            '\u222b(a+b)dx': 'the integral of all of a plus b, with respect to x',
+            'post\u2212pre': 'post minus pre', 'y=mx+b': 'y equals m times x plus b',
+            '2x+3': '2 times x plus 3', 'df=2': 'df equals 2', 'n=27,755': 'n equals 27,755',
+            'N(50,100)': 'N of 50 and 100', 'k=1,2,3': 'k equals 1, 2, 3',
+            'E[X]=1': 'E of X equals 1', 'Var(X)=1': 'Var of X equals 1',
+            'b\u2208\u211d': 'b is an element of the real numbers',
+            'P(X&gt;1,000)=0.2': 'P of X is greater than 1,000, equals 0.2',
+            'log(1,000)': 'the log of 1,000', 'N(1,000, 25)': 'N of 1,000 and 25',
+            'log x\u00b2': 'the log of x squared', 'log\u2082x': 'the log base 2 of x',
+            'P(A\u222aB)=1': 'P of A union B, equals 1',
+            'e(k=1,2)': 'e, where k equals 1, 2', 'y\u223cx': 'y tilde x',
+            'y\u223cN(0,1)': 'y is distributed as N of 0, 1',
+        }
+        for typed, reading in cases.items():
+            with self.subTest(typed): self.assertEqual(speak(r(typed)), reading)
+        self.assertEqual(speak(r('n=27') + r(',') + r('755')), 'n equals 27,755')
+        self.assertEqual(speak(r('P') + sub(r('C'), r('1'))), 'PC sub 1')
+        self.assertEqual(speak(sub(r('b'), r('2,j')) + r('x')),
+                         'b sub 2, j, end of the subscript, times x')
+        self.assertEqual(speak(sup(r('f'), r('\u2032'))), 'f prime')
+        self.assertEqual(speak(sub(r('x'), r('ij'))), 'x sub ij')            # indices, not a product
+
+    def test_a_hat_typed_over_a_letter(self):
+        hat = f'<m:limUpp><m:e>{r("y")}</m:e><m:lim>{r(HAT)}</m:lim></m:limUpp>'
+        self.assertEqual(speak(sub(hat, r('i'))), 'y hat sub i')
+
+    def test_equations_on_lines_of_their_own(self):
+        self.assertEqual(speak(f'<m:eqArr><m:e>{r("y=a+c")}</m:e><m:e>{r("z=d")}</m:e></m:eqArr>'),
+                         'y equals a plus c; z equals d')
+
+    def test_a_sign_with_no_words_is_listed(self):
+        self.assertEqual(mathspeech.unread(speak(r('a\u229eb'))), ['\u229e'])
+        self.assertEqual(mathspeech.unread(speak(r('\u03b2+1'))), [])
+
+    def test_a_log_with_a_base(self):
+        base = lambda name, n: sub(r(name), r(n))
+        self.assertEqual(speak(base('log', '10') + r('(100)=2')), 'the log base 10 of 100 equals 2')
+        self.assertEqual(speak(r('lo') + base('g', 'e') + r('(x)')), 'the log base e of x')
+        self.assertEqual(speak(r('log') + r('P(A)')), 'the log of P of A')
+        for runs in (('log\u20828',), ('log', '\u20828'), ('log', '\u2082', '8'), ('log\u2082', '8')):
+            self.assertEqual(speak(''.join(map(r, runs))), 'the log base 2 of 8')
+
     def test_a_log_typed_as_letters(self):
         self.assertEqual(speak(r('log') + r('price')), 'the log of price')
         self.assertEqual(speak(r('log') + frac(r('a'), r('b'))), 'the log of a divided by b')
@@ -209,6 +303,12 @@ class ReadingTest(unittest.TestCase):
             return mathspeech.unclear([etree.fromstring(f'<m:oMath xmlns:m="{M}">{r(typed)}'
                                                         '</m:oMath>')])
         self.assertEqual(unclear('f(x)+c(age)'), ['f(x)', 'c(age)'])
+        self.assertEqual(unclear('f(x+1)'), ['f(x+1)'])
+        self.assertEqual(unclear('f (x)'), ['f (x)'])
+        for typed in ('u(x+1)', 'p(x+1)', 'P(A\u2212B)'): self.assertEqual(unclear(typed), [typed])
+        for typed in ('p(p+1)', 'P(A|B)', 'E(X)'): self.assertEqual(unclear(typed), [], typed)
+        built = etree.fromstring(f'<m:oMath xmlns:m="{M}">{r("f") + group(r("x"))}</m:oMath>')
+        self.assertEqual(mathspeech.unclear([built]), ['f(x)'])
         for typed in ('P(A)', 'n(n\u22121)', 'p(y|x)', 'N(0,1)', 'log(x)', '(a+b)'):
             self.assertEqual(unclear(typed), [], typed)
 

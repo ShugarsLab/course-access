@@ -7,6 +7,7 @@ What has been tested, how, and what we changed as a result. Results from other i
 | Prompt | Versions | Tested with | Status |
 |---|---|---|---|
 | [Draft figure descriptions](prompts/draft-descriptions.md) | 1 tested; 1.1 to 1.3 not yet | Claude, October 2026 | One test, 13 figures, one lecture |
+| [Instructions for an AI assistant](assistant-instructions.md), the deck route | December 2026 versions | Claude; Codex with three models | 43 runs on slide decks, not all finished, and 7 with only a PDF ([below](#the-deck-route-with-an-ai-assistant)); one [reading](#one-reading) |
 | All other prompts | — | — | Planned, not yet written |
 
 ## Test 1: figure descriptions, version 1 (Claude, October 2026)
@@ -31,9 +32,56 @@ What has been tested, how, and what we changed as a result. Results from other i
 
 Versions 1.1 to 1.3 have not yet been tested. The next blind rating uses 1.3.
 
+## The deck route with an AI assistant
+
+*December 4 to 28, 2026.* This is separate from Test 1, which rated one prompt's descriptions. Here an assistant was given a whole deck and the [quick-start prompt](../README.md#quick-start-with-an-ai-assistant), and followed the [instructions for an AI assistant](assistant-instructions.md) from the first pass on, with the final PDF as the goal. Not every run got that far.
+
+**Material.** Most runs used a sample lecture deck put together for testing from our own slides, cut to 26, 14, and 12 slides. It has figures, equations, builds, tables, and instructor notes, with some known errors left in on purpose. Two runs used a full lecture on survey methods, 28 slides. Five used a short lecture on regression, 19 slides, with formulas, typed calculations, and boxes that hide part of a formula. One used a small deck made to check particular fixes. Seven more runs had only a PDF of the slides.
+
+**Tools and models.** Claude with Sonnet 5.5 and Sonnet 5.6, and Codex (OpenAI's coding tool) with GPT-5.6 Luna, GPT-6.2 Sol, and GPT-6.3 Astra, each working on the files. Setting up a course was tested once, with Claude Opus 5.5. Gemini and Copilot were tried briefly: Gemini could only draft in the chat, and Copilot couldn't open the instructions online.
+
+**Method.** Each run was a fresh chat, with the instructions as they stood that day; they changed between rounds because of what the runs found. The instructor replied as a busy instructor would: partly at first, with a change made by hand in the deck, then "done". We checked whether the assistant kept the instructor's edits, changed no content without a yes, handed back a finished deck, and checked the PDF exported from PowerPoint.
+
+On December 23 we ran the same 14-slide deck ten times with the same replies: five times with Claude Sonnet 5.6 and five with Codex and Astra, six on the instructions in one file and four on the present two pages. The two versions did about equally well.
+
+**What worked**
+
+- All ten of those runs returned a finished deck, a Word companion, and a checked PDF, in about 15 to 30 minutes. None lost the instructor's edits or changed what the slides say without a yes. One reworded a caption in the Word companion and didn't say so, and one lost part of a color code.
+- The instructor's own edits in the review copy survived to the finished deck in every run where we checked.
+- Our impression, not a count: descriptions were accurate in nearly every run with Sonnet, Sol, or Astra.
+- The PDF was exported more than once in all ten, and the checks found what needed fixing. That deck has boxes that clip their text on purpose. In one run, the assistant found two of them only after the instructor named the slides.
+- On the regression lecture, December 27 and 28, all five runs (three with Sonnet 5.6, two with Astra) kept every edit, changed nothing in the content without a yes, and lost nothing from the Word companion. They took about 20 to 45 minutes. The two latest, which had scripts for work the assistants used to write code for, took 20 to 25.
+
+**Where assistants slipped,** and what we changed
+
+- **Saying more was checked than was.** In 11 of the 13 runs on December 23 (the ten above, one on the survey lecture and two with only a PDF), the assistant said a file was ready or had passed without having checked it, or without repeating a check on the last copy. We counted from its closing answers. The instructions now say to rerun the checks on the final files and to claim only what was checked.
+- **Reading only parts of the guide.** In 11 of the 13 closing answers, the assistant said that it had; in the other two, it couldn't remember. Long chapters were cut off or skimmed, and one run never opened the equations chapter. The instructions now say what to read, when, and how to split it.
+- **Clipped text.** A PDF can replace a font with a wider one, so text that fits in PowerPoint spills out of its box. No script finds this. The instructions now say to leave room and to page through the PDF.
+- **Word companions.** Every one from those runs was edited by hand after the converter, and assistants often listed only some of their edits. One formula disappeared from the converter's output in most runs. The converter was then fixed for the cases we found. In two runs with the fixed version, on December 24, nothing on the slides was missing from either companion, and each needed only a few fixes by hand.
+- **Acting on an unfinished reply.** The instructor typed "OK and" and stopped. One of two assistants made the change and asked afterward; the other asked first. The instructions now say that an unfinished reply approves nothing.
+- **Missing headings in the PDF.** Marking a repeated title decorative left that page with no heading, twice in the PDF to be posted. The guide now says never to do it.
+- **A table hidden by its own description.** Alt text on a real table made PowerPoint export it as a picture. The guide now says to leave a table's alt text empty.
+- **A deck PowerPoint couldn't use.** In one run, PowerPoint had to repair the first review copy, and the second opened but wouldn't save. The assistant's own code had given table cells two fills and written an equation in a form PowerPoint can't save. Scripts now make those edits (`apply_edits.py`, `live_equation.py`), and `file_check.py` looks for damage of this kind.
+- **Descriptions on the wrong slides.** One run swapped two pairs of descriptions between figures. It found the mistake itself, by reading the Word companion from start to finish.
+- **Earlier problems, now rare:** a corrected number the instructor hadn't approved, a PDF made without PowerPoint, no finished deck, and a deck moved into another editor, where it lost pictures and animations.
+
+**With only a PDF.** Two runs asked for the PDF itself to be repaired. Both gave it good tags and a heading on every page. One left the pages as they were and listed the contrast problems. The other recolored parts of the pages, left some text below 4.5:1, and didn't say so. The other five runs made a Word companion from a PDF. This route is experimental, and the source file is still the better place to start.
+
+**Differences between models,** as we saw them; we didn't score this. Luna, the smallest model tested, raised the fewest decisions and missed the most steps at the finish. Results also varied from run to run with the same model.
+
+**Not checked**
+
+- **No one listened to the finished files** with a screen reader. What we know about how files sound comes from the [listening tests](../observations/README.md) in October 2026.
+- **One instructor** ran and judged every test, mostly on one sample deck from their own teaching.
+- **The runs show that the route can be followed and where it breaks,** not how often it works for other instructors.
+
+## One reading
+
+*December 28, 2026.* Claude Sonnet 5.6 was given a two-page scan and the [readings chapter](../guide/readings.md). We made the scan up for the test: its hidden text says 175 where the page shows 125. The assistant noticed, used 125 in both the PDF and the Word file, and put it first on its review sheet. It carried out both of the instructor's replies, one of them typed outside the space for replies. It took about 12 minutes. This is one short, clean scan, with no tables or figures. No assistant has yet repaired an article's tags.
+
 ## Not yet tested
 
-- Other AI tools: Gemini, ChatGPT, and Copilot are planned.
+- Other AI tools with the description prompt: Gemini, ChatGPT, and Copilot are planned.
 - Other subjects and kinds of slides.
 - The other prompts (planned).
 - Ratings by screen-reader users, and by other sighted instructors.

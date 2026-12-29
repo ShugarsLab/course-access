@@ -47,7 +47,7 @@ Supports: [P2](../guide/principles.md#p2); [How to check and deliver alt text](.
 
 ### NVDA with Word
 
-*October 2026. NVDA on Windows with the MathCAT add-on, reading Word documents; versions not recorded.*
+*October 2026. NVDA on Windows with its built-in MathCAT (2026.1 or later), reading Word documents; exact version not recorded.*
 
 - **Native Word equations are read, and can be explored** piece by piece (term, numerator, subscript) instead of being heard once at speed.
 - **Word announces the start of every equation,** even one holding a single symbol, which helps for a full equation and gets in the way for one letter.

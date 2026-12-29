@@ -13,7 +13,7 @@ We recommend:
 - **Fill in what you already know at the start of the semester.** Anything left blank takes its default. Settling the style early minimizes the small changes an instructor has to make to drafted text.
 - **Update it as you go.** Deciding up front only covers what you can anticipate. Record a choice when you make it, and list anything undecided under *Open questions*. Set a regular checkpoint, such as after each week's materials are posted, to look for patterns in your edits: a word you keep replacing, a correction you make every week. Note the evidence for each update (see [where each rule comes from](README.md#where-each-rule-comes-from)), so you can review the reasoning later.
 
-To fill in, use, and update a house style with an AI assistant, see [working with an AI assistant](../ai-assistant/README.md#how-to-use-them-planned).
+To fill in, use, and update a house style with an AI assistant, see [working with an AI assistant](../ai-assistant/README.md#working-in-the-chat-only).
 
 ---
 
@@ -139,7 +139,7 @@ These entries describe the course rather than record a choice, so each has **My 
 - **Question:** in a written reading of an equation, how are fractions, roots, groups, subscripts, powers, and accents said?
 - **Options:** ClearSpeak, a published style for speaking math, which MathCAT also offers and which says grouping parentheses aloud, "open paren … close paren" (Frankel, L., Brownstein, B., Soiffer, N., & Hansen, E. G. (2016). *Development and initial evaluation of the ClearSpeak style for automated speaking of algebra* (ETS Research Report No. RR-16-23). [doi:10.1002/ets2.12103](https://doi.org/10.1002/ets2.12103)); a student's own preferred style; or your own conventions, such as short fractions and roots as divisions ("sigma divided by the square root of n"), long or nested ones as "a fraction where the numerator is … and the denominator is …"; groups marked in words ("v sub i minus mu, all squared"; "all of a plus b, times c") only where the order of operations doesn't already give the grouping; "end of the square root" every time, or only where nothing else shows where the root stops; subscripts as "sub" ("beta sub 1").
 - **Where it matters:** a listener hears a reading once, so it has to show where each part starts and stops ([E9](equations.md#e9)). Keeping to one style lets students learn its cues, and matching the style of the student's math add-on makes written readings sound like the live math they hear.
-- **Default:** the conventions in the options' last example: short fractions as divisions, long ones as "a fraction where …", and groups marked with "all squared" and "all of". If a student uses a screen reader, their preferred style, which may be the one their math add-on uses.
+- **Default:** the conventions in the options' last example: short fractions as divisions, long ones as "a fraction where …", and groups marked with "all squared" and "all of". If a student uses a screen reader, their preferred style, which may be the one their math reader uses.
 - **My choice:** ______
 - **Evidence:** ______
 

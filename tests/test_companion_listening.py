@@ -473,12 +473,16 @@ class NumberedSteps(unittest.TestCase):
 
 
 class UnclearLetters(unittest.TestCase):
-    def test_f_of_x_stays_an_equation_and_is_flagged(self):
-        d = Deck(); d.slide('One'); d.math(RUN % 'f(x)', 'Here is '); d.convert()
-        self.assertEqual(sum(1 for _ in d.doc.element.body.iter('{%s}oMath' % M)), 1)
-        self.assertIn('"f(x)" stays an equation', d.report)
-        d = Deck(); d.slide('One'); d.math(RUN % 'P(A)', 'Here is '); d.convert()
-        self.assertEqual(d.lines[1], 'Here is P of A')
+    def test_brackets_after_a_letter_stay_an_equation(self):
+        '''f(x + 1) could be f of x + 1 or f times it, so it is never put into words.'''
+        for typed in ('f(x)', 'f(x+1)', 'f (x)', 'u(x+1)', 'P(A)', 'n(n\u22121)', 'N(0,1)',
+                      'log(x)'):
+            with self.subTest(typed):
+                d = Deck(); d.slide('One'); d.math(RUN % typed, 'Here is '); d.convert()
+                self.assertEqual(len(list(d.doc.element.body.iter('{%s}oMath' % M))), 1)
+                self.assertNotIn(' times ', ' '.join(d.lines))
+        d = Deck(); d.slide('One'); d.math(RUN % '(\u03bc)', 'The mean '); d.convert()
+        self.assertEqual(d.lines[1], 'The mean (mu)')
 
 
 class ChangedFormulas(unittest.TestCase):

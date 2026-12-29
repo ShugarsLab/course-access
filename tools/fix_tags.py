@@ -7,7 +7,7 @@ a heading, headings a level off, a sideways table with its cells scrambled, runn
 This drafts the list of fixes, you check it, and this makes them. What is drawn never changes.
 
 Usage:
-    python3 fix_tags.py list reading.pdf                        # every tag: page, kind, first words
+    python3 fix_tags.py list reading.pdf [--full]               # every tag: page, kind, first words
     python3 fix_tags.py draft reading.pdf -o fixes.json         # a list of fixes to check
     python3 fix_tags.py marks reading.pdf 8 [--turned]         # the text on page 8, and where it is
     python3 fix_tags.py table reading.pdf 8 [--turned]          # a table's lines, drafted
@@ -131,7 +131,8 @@ class Pdf:
     def __init__(self, path):
         self.f = pikepdf.open(path)
         if self.f.Root.get('/StructTreeRoot') is None:
-            sys.exit(f'{path} has no tags; run Acrobat\'s Autotag on it first')
+            sys.exit(f'{path} has no tags; run Acrobat\'s Autotag on it first. If these are '
+                     'slides, ask for the deck before that (guide/slide-pdf.md)')
         self.root = self.f.Root.StructTreeRoot
         self.pages = {p.objgen: i for i, p in enumerate(self.f.pages)}
         self.box, self.size = {}, {}
@@ -671,13 +672,12 @@ def make(p, fixes):
                          'to skip it, or give it a tag with "loose"): '
                          + '; '.join(f'page {m[0] + 1}: {p.says(m)[:80]!r}' for m in rest))
             also = p.orphans()[1]
-            print('text in no tag, now skipped:',
-                  sorted({p.says(m) for m in [*heads, *also] if p.says(m)}))
             for page, n in [*heads, *also]: skip[page].add(n)
         elif 'whole_page' in q: whole_page(p, q['whole_page'] - 1)
         elif 'loose' in q: loose_text(p, q)
         else:
             for x, up in p.find(q): change(p, q, x, up, skip, moved)
+    list_skipped(p, skip)
     p.sync_index()
     for page, numbers in skip.items(): p.skip(page, numbers)
     while True:                                                     # tags with nothing in them
@@ -687,6 +687,30 @@ def make(p, fixes):
         if not bare: break
         for x, up in bare: p.take(x, up)
     finish(p, fixes)
+
+
+def list_skipped(p, skip):
+    '''Print the text a screen reader will pass over, for someone to read: the words stay on the
+    page, so no later check can tell that one was skipped by mistake. Each different text is listed,
+    with its pages. Only page numbers, one to a page and rising with it, are put together.'''
+    where, numbers = {}, {}
+    for page in sorted(skip):
+        for m in sorted((page, n) for n in skip[page] if p.says((page, n))):
+            where.setdefault(p.says(m), []).append(page + 1)
+    for words, pages in where.items():
+        if words.isdigit() and len(pages) == 1:
+            numbers.setdefault(int(words) - pages[0], []).append((pages[0], words))
+    runs = [found for found in numbers.values() if len(found) > 2]
+    print('text that a screen reader will now skip. Is any of it part of the reading?' if where else
+          'no text is skipped')
+    for found in runs:
+        print(f'  page numbers {found[0][1]} to {found[-1][1]}, on pages '
+              + ', '.join(str(n) for n, _ in found))
+        for _, words in found: del where[words]
+    for words, pages in where.items():
+        on = ', '.join(f'{n} ({pages.count(n)} times)' if pages.count(n) > 1 else str(n)
+                       for n in sorted(set(pages)))
+        print(f'  page{"s" * (len(set(pages)) > 1)} {on}: {words!r}')
 
 
 def finish(p, fixes):
@@ -750,11 +774,20 @@ def check(old, new):
     return wrong
 
 
-def letters_changed(original, copy):
+UNKNOWN = re.compile(r'\(cid:\d+\)')         # pdfplumber's text for a character with no name
+
+
+def letters_changed(original, copy, guessed=None):
     '''Where the letters under the pages differ from the original's: [(page, lost, gained)]. Spaces,
-    hyphens and the order don't count, since Autotag moves them without harm. A minus sign does.'''
+    hyphens and the order don't count, since Autotag moves them without harm. A minus sign does.
+
+    A PDF may not say which character a mark is, such as a bullet, and Autotag then guesses. That
+    isn't a change if nothing is lost and no more characters are gained than the original left
+    unnamed. If guessed is a list, those are added to it: (page, gained).'''
+    unnamed = lambda page: sum(bool(UNKNOWN.fullmatch(c['text'])) for c in page.chars)
     def counted(page):
-        text = unicodedata.normalize('NFKC', ''.join(c['text'] for c in page.chars))
+        text = unicodedata.normalize('NFKC', ''.join(
+            c['text'] for c in page.chars if not UNKNOWN.fullmatch(c['text'])))
         signs = re.findall(r'(?<![^\s(\[=<>,])-(?=\.?\d)', text)
         return collections.Counter([z for z in text if not z.isspace()
                                     and z not in '-\u00ad\u2010'] + signs)
@@ -764,9 +797,9 @@ def letters_changed(original, copy):
             sys.exit(f'the original has {len(a.pages)} pages, and this file has {len(b.pages)}')
         for i, (x, y) in enumerate(zip(a.pages, b.pages), 1):
             before, after = counted(x), counted(y)
-            if before != after:
-                out.append((i, ''.join((before - after).elements()),
-                            ''.join((after - before).elements())))
+            lost, gained = (''.join(z.elements()) for z in (before - after, after - before))
+            if lost or len(gained) > max(0, unnamed(x) - unnamed(y)): out.append((i, lost, gained))
+            elif gained and guessed is not None: guessed.append((i, gained))
             x.close(); y.close()
     return out
 
@@ -799,7 +832,14 @@ def restore_letters(original, copy, out):
 
 def mended(original, pdf, folder):
     '''The file to work on: the PDF, or a copy with its letters put back. Stops if it can't.'''
-    if not letters_changed(original, pdf): return pdf
+    guessed = []
+    if not letters_changed(original, pdf, guessed):
+        if guessed:
+            print('the original doesn\'t say which character these are, so Autotag guessed. Check '
+                  'them on the page:\n  ' + '\n  '.join(
+                      f'page {n}: {len(gained)} read as {" ".join(sorted(set(gained)))}'
+                      for n, gained in guessed))
+        return pdf
     made = os.path.join(folder, 'letters.pdf')
     restore_letters(original, pdf, made)
     left = letters_changed(original, made)
@@ -933,6 +973,22 @@ def table_trouble(p, x):
     return None
 
 
+def whereabouts(p, x):
+    '''Where a figure is on its page, if its tag says: " (top right, a third of the page wide)".'''
+    a = x.get('/A'); a = list(a) if isinstance(a, Array) else [a]
+    box = next((d.BBox for d in a if isinstance(d, Dictionary) and '/BBox' in d), None)
+    page = p.page_of(x)
+    if box is None or not page: return ''
+    wide, high = p.size[page - 1]
+    x0, y0, x1, y1 = (float(v) for v in box)
+    third = lambda v, whole, names: names[max(0, min(2, int(3 * v / whole)))]
+    down = third(high - (y0 + y1) / 2, high, ('top', 'middle', 'bottom'))
+    across = third((x0 + x1) / 2, wide, ('left', 'center', 'right'))
+    share = lambda v, whole: f'{max(1, min(100, round(100 * v / whole)))}%'
+    return (f' ({down} {across}, {share(x1 - x0, wide)} of the width and '
+            f'{share(y1 - y0, high)} of the height)')
+
+
 def draft(p):
     '''
     Primary function for draft: a list of fixes for the ways Autotag usually goes wrong, and what
@@ -963,25 +1019,34 @@ def draft(p):
     lang = str(p.f.Root.get('/Lang', '')).strip()
     if not LANGUAGE.fullmatch(lang): ask.append('the language: "en-US" is a guess'); lang = 'en-US'
     fixes += draft_headings(p, heads, main, ask)
-    count = collections.Counter()
+    count, figures = collections.Counter(), {}
+    slides = {p.page_of(x) for x, _ in tags if x.S == Name.Slide}          # a deck, from PowerPoint
+    for n in sorted(slides - {p.page_of(x) for x, _ in heads} - {None}):
+        ask.append(f'page {n} has no heading: make its main line one ("tag": "H2"), if one fits')
     for x, _ in tags:
         page = p.page_of(x)
+        if slides and x.S == Name.Formula and page:
+            count['Formula', page] += 1
+            if re.search(r'\w', re.sub('equation', '', str(x.get('/Alt', '')))): continue
+            fixes.append({'is': 'Formula', 'page': page, 'nth': count['Formula', page], 'alt': ''})
+            ask.append(f'page {page}: the equation {p.words(x)[:40]!r} has no reading: write one')
         if x.S == Name.Figure and page:
             count[page] += 1
+            pictures = figures.setdefault(page, [])
             if str(x.get('/Alt', '')).strip(): continue
             find = {'is': 'Figure', 'page': page, 'nth': count[page]}
             words = p.words(x)
             if words:
-                fixes.append({**find, 'tag': 'Span'}); count[page] -= 1
+                pictures.append({**find, 'tag': 'Span'})
                 ask.append(f'page {page}: a picture with the words {words[:40]!r} in it. It is '
                            'kept as text; describe it instead if it is a figure')
-            elif page <= 2:
-                fixes.append({**find, 'artifact': True}); count[page] -= 1
+            elif page <= 2 and not slides:
+                pictures.append({**find, 'artifact': True})
                 ask.append(f'page {page}: a picture near the start, skipped as a logo: is it one?')
             else:
-                fixes.append({**find, 'alt': ''})
-                ask.append(f'page {page}: figure {count[page]} needs a description, or '
-                           '"artifact": true if it is an ornament')
+                pictures.append({**find, 'alt': ''})
+                ask.append(f'page {page}: figure {count[page]}{whereabouts(p, x)} needs a '
+                           'description, or "artifact": true if it is an ornament')
         elif x.S == Name.Table and page:
             count['Table', page] += 1
             trouble = table_trouble(p, x)
@@ -1004,6 +1069,8 @@ def draft(p):
     for n in sorted(sideways - {p.page_of(x) for x, _ in tags if x.S == Name.Table}):
         ask.append(f'page {n} is printed sideways and has no table: is one there? (fix_tags.py '
                    f'table ... {n} --turned)')
+    # last to first on each page, so that skipping one doesn't change the numbers still to come
+    for page in sorted(figures): fixes += reversed(figures[page])
     heads, rest = p.orphans()
     fixes.append({'orphans': True, 'also': []})
     alike = collections.defaultdict(list)               # running heads, page numbers aside
@@ -1087,6 +1154,8 @@ def main():
                        ('marks', 'list the text on a page, with its place'),
                        ('table', 'draft the lines of a table'), ('fix', 'make the fixes')):
         s = sub.add_parser(name, help=what); s.add_argument('pdf')
+        if name == 'list': s.add_argument('--full', action='store_true',
+                                          help='all of each tag\'s words')
         if name in ('marks', 'table'):
             s.add_argument('page', type=int); s.add_argument('--turned', action='store_true',
                                                              help='the page is printed sideways')
@@ -1128,8 +1197,9 @@ def main():
         print('tag names that stand for others:',
               {k: str(v) for k, v in p.root.get('/RoleMap', {}).items()})
         for d, x, _ in p.all():
-            alt = f'  ALT: {str(x.Alt)[:80]!r}' if '/Alt' in x else ''
-            print(f'{"  " * d}{kind(x)}  p{p.page_of(x)}  {p.words(x)[:80]!r}{alt}')
+            short = lambda t: t if a.full or len(t) <= 80 else t[:80].rstrip() + ' ...'
+            alt = f'  ALT: {short(str(x.Alt))!r}' if '/Alt' in x else ''
+            print(f'{"  " * d}{kind(x)}  p{p.page_of(x)}  {short(p.words(x))!r}{alt}')
     return None
 
 

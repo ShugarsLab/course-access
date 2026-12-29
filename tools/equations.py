@@ -132,9 +132,10 @@ def nested(om):
 
 
 def doubtful(om):
-    '''Whether an equation's draft reading needs a check: it is nested, or a letter before brackets
-    could be a function or a product (mathspeech.unclear()).'''
-    return nested(om) or bool(mathspeech.unclear([om]))
+    '''Whether an equation's draft reading needs a check: it is nested, a letter before brackets
+    could be a function or a product (mathspeech.unclear()), or a sign in it has no words
+    (mathspeech.unread()).'''
+    return nested(om) or bool(mathspeech.unclear([om]) or mathspeech.unread(draft(om)))
 
 
 def draft(om):

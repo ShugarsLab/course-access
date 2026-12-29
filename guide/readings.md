@@ -6,7 +6,7 @@ This chapter walks through the [pipeline](pipeline.md) for PDFs of assigned read
 
 **Adobe Acrobat Pro** is needed to repair a PDF that has no tags. Its Autotag feature drafts them. Don't run it on a PDF that already has good tags, since it can make the document less accessible.
 
-**Status:** draft. The two routes below have been tried on 29 readings. The scripts are experimental. Nothing here has yet been heard with a screen reader.
+**Status:** draft. The two routes below have been tried on 29 readings, and an assistant has taken one short scan through the second. The scripts are experimental. For a PDF of slides, see [its own chapter](slide-pdf.md). Nothing here has yet been heard with a screen reader.
 
 ---
 
@@ -84,11 +84,11 @@ python3 pdf_audit.py --check reading_fixed.pdf
 python3 compare_reading_text.py downloaded.pdf reading_fixed.pdf
 ```
 
-It stops if anything is left to check, if a fix fits the wrong number of tags, or if any text would be read twice or not at all, and it checks that every page looks the same and has the original's letters, numbers and minus signs. The list to check says which running heads it will skip: look for anything that belongs to the reading. If the publisher tagged the file, give the same file twice. It can't tell a logo from a picture that matters, or an author from a section, so the check in between is yours, or your assistant's.
+It stops if anything is left to check, if a fix fits the wrong number of tags, or if any text is in no tag or in two, and it checks that every page looks the same and has the original's letters, numbers and minus signs. The list to check says which running heads it will skip, and the script ends by listing all the text it skipped, by page. Read both for anything that belongs to the reading: a sentence skipped by mistake is still printed on the page, so the other checks don't find it. If the publisher tagged the file, give the same file twice. It can't tell a logo from a picture that matters, or an author from a section, so the check in between is yours, or your assistant's.
 
 Don't run Autotag again on the corrected file.
 
-**Evidence:** our practice. Autotag's effects, the damaged letters included, were found by inspecting files ([test results](../testing/README.md#found-by-inspecting-files)).
+**Evidence:** our practice. Autotag's effects, the damaged letters included, were found by inspecting files ([test results](../observations/README.md#found-by-inspecting-files)).
 
 ### Replace the PDF
 
@@ -97,7 +97,7 @@ The text goes into a new document, with real headings, lists and tables. Student
 **What goes in it:**
 
 - **At the top,** the title as the one top heading, then the authors, their affiliations and the source, as printed.
-- **Every word of the article,** in the order it is read, mistakes included. Leave out menus, ads, related stories and comments.
+- **Every word of the article,** in the order it is read, mistakes included. Leave out menus, ads, related stories, comments, and the running heads at the top or foot of each page.
 - **Where each printed page starts,** for a reading that students will cite by page. In the Word version, put the words "Page 15" there, since a screen reader doesn't announce a new page in Word. If a printed page takes more than one page of the new PDF, put them in the PDF too, since the PDF's own page numbers no longer match.
 - **Figures and tables between paragraphs.** If one splits a sentence on the printed page, move it to the end of the paragraph, within the same printed page.
 - **Lists as printed.** A lettered list stays lettered, since the text may refer to "(b)".
@@ -171,11 +171,27 @@ Some students would rather listen in Word.
 6. **Space for replies:** an item's number and what to change. With no reply, everything stays as it is, except an item that needs an answer: the reading waits for that one.
 7. **Structure,** last: headings, lists, page numbers, and how many pictures kept descriptions from the original.
 
-**Write each addition or change so that it can't be mistaken for the original:** start with what was done, in the past tense (Added, Placed, Moved, Changed, Restored, Left out), then say what the original has. "The full citation, under the title" could be either. A picture's description needs only the picture's name, since it is clear that it was added.
+**Write each addition or change so that it can't be mistaken for the original:** start with what was done, in the past tense (Added, Placed, Moved, Changed, Restored, Left out), then say what the original has. "The full citation, under the title" could be either.
 
 > 2\. Placed the link to the report on the word "release", in the second paragraph. The original has this link, but that word is cut off at the edge of the saved page.
 
+**When the same kind of thing was added or changed several times,** say so in one line. If there is nothing to check in each, that line is an item by itself: "Added header rows to 4 tables." If each has words or numbers to check, as alt text, equation readings, and rebuilt tables do, the line goes above them, without a number of its own:
+
+> Added alt text to the 6 figures, since the saved PDF has none (items 1 to 6).
+>
+> 1\. Alt text for the normal distribution: "Line graph of the normal distribution, with mean 0 and standard deviation 1…"
+
 If the original already describes a picture well, keep that description. If it is only a file name or "Image", replace it. If it is wrong, replace it and give both on the sheet.
+
+**The message that comes with it** says that the sheet is a summary, and how to reply. For example:
+
+> Here are the accessible PDF and a Word version. They're ready to use. The review sheet is a summary of what I did, including one correction on page 18. If you'd like anything changed, type it on the sheet or tell me here.
+
+If an item needs an answer, say that first instead:
+
+> Please hold these files until you confirm one number: on page 4, the scan is too faint to tell 125 from 175 (item 1 on the review sheet). Reply on the sheet or here. The rest of the sheet is a summary of what I did.
+
+**After the replies,** bring the sheet up to date and hand it back with the files. It is the record of what was done, so a reading needs no other summary.
 
 **With the scripts.** `tools/review_sheet.py` writes the sheet from a list and matches each reply to its item, including one typed beside an item or added as a Word comment. Keep the sheet as you sent it: the script compares the two.
 

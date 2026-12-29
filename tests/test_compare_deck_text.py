@@ -104,6 +104,11 @@ class DeckToWord(Base):
                              [('Slide 1: One', 'First point')])
         self.assertEqual(flat(found, 'left out'), ['Second point'])
 
+    def test_a_symbol_joined_to_its_meaning(self):
+        found = self.compare([('Mean', 'x bar means', 'mean of x')],
+                             [('Slide 1: Mean', 'x bar means mean of x')])
+        self.assertEqual(flat(found, 'left out'), [])
+
     def test_a_short_line_isnt_found_inside_a_longer_number(self):
         found = self.compare([('Scores', 'The mean of 14 people', '4')],
                              [('Slide 1: Scores', 'The mean of 14 people')])

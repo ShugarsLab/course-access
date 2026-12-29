@@ -48,13 +48,13 @@ Few instructors have been trained to encode structure, and doing it perfectly by
 
 ## What a listener can and can't get
 
-**Text** comes through, read as written, including punctuation. Depending on the screen reader's settings, parentheses, quote marks, and colons may be spoken aloud. In our testing, NVDA voiced all three in PowerPoint ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint)).
+**Text** comes through, read as written, including punctuation. Depending on the screen reader's settings, parentheses, quote marks, and colons may be spoken aloud. In our testing, NVDA voiced all three in PowerPoint ([NVDA with PowerPoint](../observations/README.md#nvda-with-powerpoint)).
 
 **Pictures** come through only as the alt text attached to them. A chart with no description is silent, announced as "graphic," or announced by its file name. A student cannot learn from a poor description. The [figures chapter](figures.md) goes into depth on writing alt text for educational content.
 
 **Decoration** that has been marked decorative is skipped; decoration that hasn't is announced, often as "graphic" or by an internal name.
 
-**Math** is hard. An equation that is a picture is silent, and one typed as plain text loses its structure: where a fraction, a root, or a subscript starts and stops. Math made with the right tools can be read properly, and explored piece by piece, with a math add-on such as MathCAT for NVDA. Where that works, and where it doesn't, depends on the program: see [Math formats and where they are read](#math-formats-and-where-they-are-read), below.
+**Math** is hard. An equation that is a picture is silent, and one typed as plain text loses its structure: where a fraction, a root, or a subscript starts and stops. Math made with the right tools can be read properly, and explored piece by piece, with a math reader such as MathCAT, which is built into NVDA from version 2026.1. Where that works, and where it doesn't, depends on the program: see [Math formats and where they are read](#math-formats-and-where-they-are-read), below.
 
 **Code** is mostly punctuation, and screen readers' default settings say little of it. Reading code means turning punctuation up, which makes everything else noisier.
 
@@ -62,7 +62,7 @@ Few instructors have been trained to encode structure, and doing it perfectly by
 
 ## The same file sounds different in different places
 
-What a listener hears depends on the file format, the program it is opened in, and the screen reader, not only on what was written. In our testing, NVDA in PowerPoint's Slide Show skipped descriptions written on grouped figures, shapes, and equations, and read the objects inside a group one by one instead, while a PDF exported from the same deck carried the descriptions. Equations differ most from one file to the next: see [What a listener gets in each file](#what-a-listener-gets-in-each-file), below. The details, with the software we used, are in [test results](../testing/README.md). This is why we post a text-only Word companion, designed for listening, beside a PDF that is accessible for everyone ([P2](principles.md#p2)).
+What a listener hears depends on the file format, the program it is opened in, and the screen reader, not only on what was written. In our testing, NVDA in PowerPoint's Slide Show skipped descriptions written on grouped figures, shapes, and equations, and read the objects inside a group one by one instead, while a PDF exported from the same deck carried the descriptions. Equations differ most from one file to the next: see [What a listener gets in each file](#what-a-listener-gets-in-each-file), below. The details, with the software we used, are in [test results](../observations/README.md). This is why we post a text-only Word companion, designed for listening, beside a PDF that is accessible for everyone ([P2](principles.md#p2)).
 
 ## Math formats and where they are read
 
@@ -80,17 +80,17 @@ Equations can reach a listener in several forms, and the terms are easy to confu
 | Tagged PDF | A PDF with a hidden structure (headings, figures, formulas, reading order) that screen readers use. An equation in a tagged PDF gets a formula tag, which can carry a written reading, MathML, or both |
 | PDF/UA | The accessibility standard for PDFs. Version 1 relies on written readings for formulas; version 2 requires MathML |
 | Alt text | Text attached to an object and read in its place. For an equation, a written reading such as "x squared" |
-| MathCAT | A free add-on for NVDA that reads math aloud from MathML or from Word's equations, lets the listener step through it, and can show it in braille |
+| MathCAT | A free math reader, built into NVDA from version 2026.1 and an add-on before that. It reads math aloud from MathML or from Word's equations, lets the listener step through it, and can show it in braille ([setup guide for students](../students/reading-equations-in-word-with-nvda.md)) |
 
 ### What a listener gets in each file
 
 - **A .pptx, opened in PowerPoint:** not reliable. In Slide Show, NVDA read neither PowerPoint's equations nor alt text written on them. Normal (editing) view is untested, but NVDA's documentation doesn't list PowerPoint's own equations among those it reads as math (it lists MathType equations in PowerPoint).
 - **A PDF exported from PowerPoint:** PowerPoint's own reading of each equation, once, as long as no alt text is added ([equations, E4](equations.md#e4)).
-- **The Word companion:** live math, which the listener can hear and explore piece by piece with a math add-on such as MathCAT ([equations, E3](equations.md#e3)).
+- **The Word companion:** live math, which the listener can hear and explore piece by piece with a math reader such as MathCAT ([equations, E3](equations.md#e3)).
 - **Knitted R Markdown HTML:** display equations are read and can be explored (MathJax). Inline math is read as a separate item, which breaks up the sentence.
 - **Knitted R Markdown PDF:** display equations are missed until a reading is added, because automatic tagging marks them as figures. Some inline symbols are misread.
 
-**Evidence:** found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), [NVDA with Word](../testing/README.md#nvda-with-word), [VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), and [VoiceOver with Safari](../testing/README.md#voiceover-with-safari-on-knitted-html), October 2026); the PDFs' tags found by [inspecting files](../testing/README.md#found-by-inspecting-files).
+**Evidence:** found in testing ([NVDA with PowerPoint](../observations/README.md#nvda-with-powerpoint), [NVDA with Word](../observations/README.md#nvda-with-word), [VoiceOver with Preview](../observations/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), and [VoiceOver with Safari](../observations/README.md#voiceover-with-safari-on-knitted-html), October 2026); the PDFs' tags found by [inspecting files](../observations/README.md#found-by-inspecting-files).
 
 ### MathML in PDFs
 

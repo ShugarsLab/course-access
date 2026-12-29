@@ -56,7 +56,7 @@ Items marked **(course preference)** are this course's preferences, often set at
 ### Quote marks and colons
 
 - **My choice:** keep to a minimum. None in the companion Word document (removed when it is built). Write new descriptions without them where a plain phrase works: a red distribution labeled Pre, rather than the red "Pre" distribution. Apostrophes are unaffected. Where quotes remain, match the surrounding document. In the companion's sentences, colons become commas or are dropped; colons in names, code, and headings stay.
-- **Evidence:** found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026).
+- **Evidence:** found in testing ([NVDA with PowerPoint](../observations/README.md#nvda-with-powerpoint), October 2026).
 
 ### Symbols, signs, and numbers
 
@@ -84,12 +84,12 @@ Items marked **(course preference)** are this course's preferences, often set at
 ### Punctuation and notation in visible slide text
 
 - **My choice:** minimize, but don't avoid, in slide text and alt text. Use a plain phrase where one works, but keep notation sighted students should see: writing squared instead of a superscript 2 on a slide helps a listener and costs everyone else the notation. Alt text still spells symbols out (above).
-- **Evidence:** found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026: NVDA voiced parentheses, quote marks, and colons, and did not read a superscript 2 as squared).
+- **Evidence:** found in testing ([NVDA with PowerPoint](../observations/README.md#nvda-with-powerpoint), October 2026: NVDA voiced parentheses, quote marks, and colons, and did not read a superscript 2 as squared).
 
 ### Greek letters and other symbols in slide text
 
 - **My choice:** no spelled-out name in slide text: alpha (α) on first use isn't needed. In alt text, the name is still used, per *Symbols, signs, and numbers*.
-- **Evidence:** that the screen reader doesn't need it was found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026: NVDA read inline μ, σ, and α correctly).
+- **Evidence:** that the screen reader doesn't need it was found in testing ([NVDA with PowerPoint](../observations/README.md#nvda-with-powerpoint), October 2026: NVDA read inline μ, σ, and α correctly).
 
 ---
 

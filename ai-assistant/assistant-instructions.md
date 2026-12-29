@@ -30,7 +30,7 @@ Before you edit anything, start your first reply by telling the instructor in a 
 
 1. **Check what you were given.**
    - **A PowerPoint deck,** including one exported from Keynote or Google Slides: [working on a deck](deck-workflow.md) is the work. Read it in full before you change or draft anything.
-   - **A PDF of slides:** ask for the source file (the .pptx, or the Keynote or Google Slides file exported to .pptx). The fixes are made there and the PDF exported again; keep the PDF as a view of the slides. If they don't have it, see [a PDF of slides](#a-pdf-of-slides-with-no-source-file). If the PDF was exported from a deck you or another assistant has already taken through its review, go to [the PDF](deck-workflow.md#7-the-pdf).
+   - **A PDF of slides:** ask for the source file (the .pptx, or the Keynote or Google Slides file exported to .pptx). The fixes are made there and the PDF exported again; keep the PDF as a view of the slides. If they don't have it, follow [a PDF of slides](../guide/slide-pdf.md). If the PDF was exported from a deck you or another assistant has already taken through its review, go to [the PDF](deck-workflow.md#7-the-pdf).
    - **Anything else,** such as a reading, an R Markdown worksheet or a Beamer deck: read its chapter ([section 4](#4-what-to-read)) and follow its *With an AI assistant* section, if it has one.
 2. **Check that you can see the pictures.** Before you describe anything, make sure you can see what each picture shows, as students will encounter it. If you can't, say so and ask for a view you can use. For slides, ask for a PDF export first (in PowerPoint, File › Save As or Export › PDF; on a Mac, *Best for printing*). If you still can't see the pictures, ask for PNG images of the slides (File › Export), a build or 10 slides at a time.
 3. **Work out the rest, and say what you assumed:** what the material is and the app that made it (a .pptx's properties name the app that last saved it); the course's subject and level, from the material, explaining more rather than less when unsure ([F1](../guide/figures.md#f1)); and every other choice from the course's house style if they have one (a `house-style.md` in the course folder, with a `course-notes.md` beside it if the course was set up), or otherwise from the **Default:** lines of the [house-style template](../guide/house-style-template.md).
@@ -59,15 +59,11 @@ Read each of these when the work reaches it, not all of them at the start. If yo
 |---|---|---|
 | A PowerPoint deck, including one exported from Keynote or Google Slides | [Working on a deck](deck-workflow.md), in full; it says what else to read, and when | Yes |
 | A PDF exported from a deck after its review, with the finished deck and its summary | [The PDF](deck-workflow.md#7-the-pdf). The review is done, so don't repeat it | Not yet |
-| A PDF of slides, with no source file | [Below](#a-pdf-of-slides-with-no-source-file) | Being tested |
+| A PDF of slides, with no source file | [A PDF of slides](../guide/slide-pdf.md) | Experimental |
 | A worksheet | [R Markdown worksheets](../guide/rmarkdown.md) | Not yet |
 | A Beamer deck | [Beamer](../guide/beamer.md). Fixes go in the .tex source, and the PowerPoint steps don't apply | Not yet |
-| A reading | [Readings](../guide/readings.md). First ask whether a fresh copy from the publisher or the library is available, since a better version may already exist, and a publisher's tagged file that has been through Acrobat's Autotag needs a fresh download ([Before you start](../guide/readings.md#before-you-start)). Its review sheet works differently from a deck's notes ([step 5](../guide/readings.md#5-check-and-review)) | Not yet |
-| A syllabus or a set of decks, to set up a whole course | [Setting up a course](semester-setup.md) | Being tested |
-
-### A PDF of slides, with no source file
-
-Read [figures](../guide/figures.md), [equations](../guide/equations.md) if it has any math, and [Ship](../guide/slides.md#ship) steps 4 to 6. Ask whether they want the PDF itself repaired or a Word copy, do that, and say which file you changed and which checks are left. A Word copy doesn't make the PDF accessible. Repairing a PDF of slides is experimental: repair its tags, descriptions, tables, title and language, and leave every page looking the same. List contrast problems and clipped text by slide, for whoever has the source file, and say what you didn't check. There are no speaker notes to review in, so put your questions in the chat.
+| A reading | [Readings](../guide/readings.md). In your first reply, ask whether a fresh copy from the publisher or the library is available, and carry on with the one you have meanwhile. A better version may already exist, and a publisher's tagged file that has been through Acrobat's Autotag needs a fresh download ([Before you start](../guide/readings.md#before-you-start)). Its review sheet works differently from a deck's notes ([step 5](../guide/readings.md#5-check-and-review)) | Once |
+| A syllabus or a set of decks, to set up a whole course | [Setting up a course](semester-setup.md) | Once |
 
 ### Other materials
 
@@ -98,4 +94,4 @@ Run the checks once more on the exact files you are handing back, since a change
 - that a [house style](../guide/house-style-template.md) records any change to the defaults for the next deck; if their answers at review show a pattern, propose recording it;
 - where the finished files are, and which file is the untouched copy.
 
-If you can work on the files, also save this summary as a short Word or text file beside the finished ones, named for the material, so it stays with them. For a deck, you saved it with the finished copy: update that one.
+If you can work on the files, also save this summary as a short Word or text file beside the finished ones, named for the material, so it stays with them. For a deck, you saved it with the finished copy: update that one. For a reading, the review sheet is the summary: bring it up to date after the replies, and hand it back with the files.

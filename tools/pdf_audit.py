@@ -446,7 +446,7 @@ def to_look_at(pdf, counts, items, heads, pages):
     '''What often goes wrong in the tags of a long document, for a person to look at.'''
     out, on = [], lambda ns: ', '.join(f'p{n}' for n in ns)
     n = len(pdf.pages)
-    slides = MADE_BY_SLIDES.search(made_with(pdf)) is not None
+    slides = made_from_slides(pdf)
     if n >= 8 and len(heads) < n / 8 and not slides:
         few = f'only {len(heads)}' if heads else 'no'
         out.append(f'{n} pages and {few} heading{"s" * (len(heads) != 1)}, so there may be '
@@ -494,6 +494,21 @@ def made_with(pdf):
     return ' '.join(str(info.get(k, '')) for k in ('/Creator', '/Producer'))
 
 
+def from_powerpoint(pdf):
+    '''The pages with the tag PowerPoint writes for each slide. PowerPoint for Mac doesn't name
+    itself in the file.'''
+    root, found = pdf.Root.get('/StructTreeRoot'), set()
+    pages = {p.objgen: i + 1 for i, p in enumerate(pdf.pages)}
+    if root is not None:
+        walk(root.get('/K'), pages, lambda x, n: found.add(n or first_page(x, pages))
+             if x.get('/S') == '/Slide' else None)
+    return found - {None}
+
+
+def made_from_slides(pdf):
+    return MADE_BY_SLIDES.search(made_with(pdf)) is not None or bool(from_powerpoint(pdf))
+
+
 def route(path):
     '''Print a proposed way to make one reading accessible, and what to expect (readings.md).'''
     pdf = pikepdf.open(path)
@@ -504,6 +519,18 @@ def route(path):
     shapes = [((b[3] - b[1]) / max(1, b[2] - b[0])) for b in boxes]
     print(f'===== {path}: {n} page{"s" * (n != 1)}')
     say = lambda what, why: print(f'  {what}\n    {why}')
+    tagged_slides = from_powerpoint(pdf)
+    if tagged_slides:
+        bare = [f'p{k}' for k in range(1, n + 1) if k not in tagged_slides]
+        say('slides from PowerPoint: ask for the deck first',
+            'if there is none, repair the PDF: guide/slide-pdf.md' if not bare else
+            f'no slide tag on {", ".join(bare)}: keep the other tags, and tag '
+            f'{"that page" if len(bare) == 1 else "those pages"} by hand (guide/slide-pdf.md)')
+        return
+    if made_from_slides(pdf):
+        say('slides from another program: ask for the deck first',
+            'its tags are usually no help; guide/slide-pdf.md says what is left to do')
+        return
     if pages is None:
         print('  not sorted: it needs pdfplumber, and a file that pdfplumber can read')
     elif not any(p.text for p in pages):
@@ -516,6 +543,15 @@ def route(path):
             'look for the page itself first, which may do; if not, draft_transcript.py')
     elif content >= 3 * n and len(loose_text(pdf)[0]) <= n / 4:
         say('tagged by its publisher: repair', 'keep the tags; --check, then fix_tags.py')
+    elif content >= 3 * n:                          # tagged, as Autotag leaves a file, or in part
+        say('tagged, with some text in no tag: repair',
+            'keep the tags, and don\'t run Autotag again: --check, then fix_tags.py' + (
+                '. If these are slides, ask for the deck first (guide/slide-pdf.md)'
+                if max(shapes) < 0.85 else ''))
+    elif max(shapes) < 0.85:                        # every page wider than it is tall
+        say('wide pages with no tags to use: are these slides?',
+            'if so, ask for the deck. If there is none, run Acrobat\'s Autotag, then correct '
+            'its tags (guide/slide-pdf.md)')
     else:
         say('no tags' if not content else f'too few tags to use ({content})',
             'repair: Acrobat\'s Autotag, then fix_tags.py draft')

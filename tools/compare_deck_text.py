@@ -70,7 +70,8 @@ SIGNS = [(r'\bnegative\s+(?=[$.\d])', ' -'),
          (r'\bplus or minus\b', '±'), (r'\b(?:is )?not equal to\b', '≠'),
          (r'\b(?:is )?not an element of\b', '∉'), (r'\bis an element of\b', '∈'),
          (r'\bis approximately\b', '~'),
-         (r'(?:\bis )?\babout\s+(?=[-$.\d])', '~'), (r'\bis distributed as\b', '~'),
+         (r'(?:\bis )?\babout\s+(?=[-$.\d])', '~'), (r'\b(?:is distributed as|tilde)\b', '~'),
+         (r'\bthe real numbers\b', 'R'),
          (r'-?\s*\bsquared\b', '^2'), (r'\bcubed\b', '^3'), (r'\bto the power of\b', '^'),
          (r'\bsub\s+', '_'), (r'\btimes\b', '×'), (r'\bequals\b', '='), (r'\bplus\b', '+'),
          (r'\bminus\b', '-'), (r',?(?:\s+all)?\s+divided by\b', '/'), (r'\s*\bpercent\b', '%'),
@@ -108,8 +109,8 @@ def signs(text):
     t = re.sub(r'\b(?:capital|lowercase) (?=[A-Za-zα-ω](?![A-Za-z]))', '', t)
     t = re.sub(r'(?<=[\d%k])\s*(?:to|and)\s*(?=[-$.\d])', '-', t)            # a range
     t = re.sub(r'\^(\d+)\s*_\s*(\w)', r'_\2^\1', t)                         # x^2_i, x_i^2
-    t = re.sub(r'(_\w+)\s+(bar|hat|tilde)\b', r' \2\1', t)                  # x_i bar, x bar_i
-    t = re.sub(r'^(\w(?: bar| hat)?(?:\([^)]*\))?) means ', r'\1 ', t)         # n: ..., n means
+    t = re.sub(r'(_\w+)\s+(bar|hat|~)(?!\w)', r' \2\1', t)                  # x_i bar, x bar_i
+    t = re.sub(r'^(\w(?: bar| hat)?(?:\([^)]*\))?) means(?: |$)', r'\1 ', t)         # n: ..., n means
     return t.lower()
 
 

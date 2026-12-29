@@ -90,9 +90,9 @@ After the instructor re-knits, open the HTML and check:
 
 The worksheet is not finished until this check is done on the re-knitted file. An assistant that can open the HTML file can run every check but the math rendering from the page source, and lists what fails.
 
-**Equations in the HTML.** MathJax, which shows the equations, adds hidden math markup that screen readers can use. With VoiceOver in Safari, display equations were read well and could be explored piece by piece, but inline math in a sentence was read as a separate item, breaking up the sentence, and every equation was a Tab stop. NVDA has not been tested ([test results](../testing/README.md#voiceover-with-safari-on-knitted-html)).
+**Equations in the HTML.** MathJax, which shows the equations, adds hidden math markup that screen readers can use. With VoiceOver in Safari, display equations were read well and could be explored piece by piece, but inline math in a sentence was read as a separate item, breaking up the sentence, and every equation was a Tab stop. NVDA has not been tested ([test results](../observations/README.md#voiceover-with-safari-on-knitted-html)).
 
-**Evidence:** our practice; equations found in testing ([VoiceOver with Safari](../testing/README.md#voiceover-with-safari-on-knitted-html), October 2026).
+**Evidence:** our practice; equations found in testing ([VoiceOver with Safari](../observations/README.md#voiceover-with-safari-on-knitted-html), October 2026).
 
 ---
 
@@ -180,7 +180,7 @@ Students who use screen readers can also work from the HTML, where MathJax store
 
 **Printing the HTML to a tagged PDF.** We printed a knitted HTML worksheet to PDF with Chromium, the open-source browser Chrome is built on, with tagging turned on. The result was tagged: figures carried their alt text, headings mirrored the HTML, the title and bookmarks were set, and code was readable as text. Two notes for anyone trying this: in Chrome, use its own Save as PDF, which uses the same engine; the macOS print dialog does not tag the file. Math was not tested. **Evidence:** found by inspecting files (a PDF saved from Chromium, October 2026).
 
-**maidr in every setup chunk.** `maidr::maidr_on()` makes the ggplot2 plots in the knitted HTML explorable by keyboard, sound, and braille. In our test it also dropped those plots' `fig.alt` text and captions from the HTML, removed them from the knitted PDF, left base R plots unchanged, and loaded its code from the web, unpinned, every time the page opened. We don't use it in posted documents. Turning it on for HTML output only (`if (knitr::is_html_output()) maidr::maidr_on()`) may avoid the PDF problem; we have not tested that. **Evidence:** found in testing and found by inspecting files (R 4.6.0, maidr 0.4.0, rmarkdown 2.31, and knitr 1.51, October 2026): a maidr plot opened from the console was explored by keyboard and heard ([test results](../testing/README.md#maidr-from-the-r-console)); what `maidr_on()` does to knitted documents was found in the [knitted files](../testing/README.md#found-by-inspecting-files). For students using maidr themselves, see [working in R with a screen reader](../students/working-in-r-with-a-screen-reader.md).
+**maidr in every setup chunk.** `maidr::maidr_on()` makes the ggplot2 plots in the knitted HTML explorable by keyboard, sound, and braille. In our test it also dropped those plots' `fig.alt` text and captions from the HTML, removed them from the knitted PDF, left base R plots unchanged, and loaded its code from the web, unpinned, every time the page opened. We don't use it in posted documents. Turning it on for HTML output only (`if (knitr::is_html_output()) maidr::maidr_on()`) may avoid the PDF problem; we have not tested that. **Evidence:** found in testing and found by inspecting files (R 4.6.0, maidr 0.4.0, rmarkdown 2.31, and knitr 1.51, October 2026): a maidr plot opened from the console was explored by keyboard and heard ([test results](../observations/README.md#maidr-from-the-r-console)); what `maidr_on()` does to knitted documents was found in the [knitted files](../observations/README.md#found-by-inspecting-files). For students using maidr themselves, see [working in R with a screen reader](../students/working-in-r-with-a-screen-reader.md).
 
 **Tagging at the source.** Quarto can render to a tagged PDF (`pdf-standard: ua-2`, with a recent TeX Live or Typst), where `fig-alt` reportedly carries into the PDF; LaTeX's own tagging (`\DocumentMetadata{tagging=on}`) does the same for documents written in LaTeX. Either could retire the Autotag step. We have not tried them.
 
@@ -190,7 +190,7 @@ Students who use screen readers can also work from the HTML, where MathJax store
 
 - **Nothing in the remediated PDFs has been heard with a screen reader.** The checks are structural: correct tags are necessary for a good listening experience, not proof of one.
 - **The inline-symbol fix** (4d) has not been heard with a screen reader.
-- **Equations in the HTML with NVDA.** VoiceOver in Safari read MathJax equations well; NVDA has not been tested ([test results](../testing/README.md#voiceover-with-safari-on-knitted-html)).
+- **Equations in the HTML with NVDA.** VoiceOver in Safari read MathJax equations well; NVDA has not been tested ([test results](../observations/README.md#voiceover-with-safari-on-knitted-html)).
 - **The language setting** in our own knitted HTML has not been checked.
 - **Equations in the HTML offline.** By default R Markdown loads MathJax from the web, even in a self-contained HTML file, so a file opened without an internet connection may show equations as LaTeX source. We have not checked this in our own files.
 - **Whether students should knit to HTML themselves,** rather than to PDF, is a teaching decision; HTML carries the alt text into their knits ([stage 1](#1-describe-figures-in-the-source)). We have left ours at PDF for now.

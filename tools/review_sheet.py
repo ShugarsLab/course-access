@@ -20,7 +20,7 @@ items.json:
    "text": ["Every word is in the copy, compared by script.",
             {"text": "Page 4: the scan is faint. Is this number 125?", "picture": "p4.png",
              "ask": true}],
-   "changed": [{"describes": "Photo", "text": "Rows of people at computers.",
+   "changed": [{"describes": "the photo", "text": "Rows of people at computers.",
                 "picture": "cafe.jpg"},
                "Added the full citation under the title. The original gives only the author."],
    "errors": ["\\"Febuary\\" on page 2."],
@@ -28,22 +28,34 @@ items.json:
 
 Each entry is words, or words with more: "picture" shows a picture under it (its path from
 items.json), "ask" marks one that needs an answer before students get the reading, and "describes"
-names the picture that the words describe. "first" is optional: it follows the opening line, which
-says whether anything needs an answer. The entries under "changed" and "errors" are numbered, and so
-is any entry under "text" that has more than words.
+names the picture that the words describe. "first" is optional: it follows the opening lines, which
+already say whether anything needs an answer and how to reply, so don't repeat them. The entries
+under "changed" and "errors" are numbered, and so is any entry under "text" that has more than
+words.
 
 An entry under "changed" starts with what was done, in the past tense (Added, Placed, Moved,
 Changed, Restored, Left out), and then says what the original has. "The full citation, under the
-title" could be either. A picture's description needs only the picture's name. If the original's
-own descriptions were kept, say how many under "structure".
+title" could be either. If the original's own descriptions were kept, say how many under
+"structure".
 
-read lists each item with the reply that names its number. With no reply, an item stays as it is,
-unless it needs an answer: then the reading isn't ready to post. A reply that names no item is
-listed too. Not everyone types in the space for replies, so it also reads a line typed under an
-item, a change typed into one, a Word comment, and anything typed with Track Changes on. For that it
-needs --sent, the copy that went out; if you didn't keep it, write makes it again from the same
-list. Every reply is in words, for you to read and carry out. write never writes over a file, since
-a sheet may hold replies.
+Things of one kind can be a group, under "changed": a line that says what was done, and its items.
+
+  {"text": "Added a spoken reading to each of the 42 equations, since the saved PDF has none. The
+            two on their own lines are below", "items": ["The mean: ...", "The variance: ..."]}
+
+The line has no number, since there is nothing in it to decide. The sheet adds which items it
+covers: "(items 7 and 8)". Pictures' descriptions always get one. If they aren't in a group, the
+sheet writes "Added alt text to 6 figures". Each then begins "Alt text for", so name the picture to
+follow that: "the photo", not "Photo". Use a group only when each item has something to check. When
+nothing does, one entry is enough: "Added header rows to 4 tables."
+
+read lists each item with the reply that names its number, or a range ("1 to 6"). With no reply, an
+item stays as it is, unless it needs an answer: then the reading isn't ready to post. A reply that
+names no item is listed too. Not everyone types in the space for replies, so it also reads a line
+typed under an item, a change typed into one, a Word comment, and anything typed with Track Changes
+on. For that it needs --sent, the copy that went out; if you didn't keep it, write makes it again
+from the same list. Every reply is in words, for you to read and carry out. write never writes over
+a file, since a sheet may hold replies.
 '''
 import argparse, json, os, re, sys
 
@@ -60,8 +72,9 @@ HOW = ('Type below: an item\u2019s number and what you want changed. With no rep
 ASKS = ' (needs an answer)'
 WIDTH, HEIGHT = 3.0, 2.0                        # inches, the largest a picture is shown
 DID = re.compile(r'(?:\w+ed|Left|Rebuilt|Split|Put|Set)\b')
-NUMBERS = re.compile(r'(?:items?\s+|#)?(\d{1,2}(?:\s*(?:,|and|&)\s*\d{1,2})*)\s*(?:[:.)]|-|\s)\s*'
-                     r'(?=\S)', re.I)
+COVERS = re.compile(r'\(items? \d+(?: (?:and|to) \d+)?\)')      # ends the line above a group
+NUMBERS = re.compile(r'(?:items?\s+|#)?(\d{1,2}(?:\s*(?:,|and|&|to)\s*\d{1,2})*)\s*'
+                     r'(?:[:.)]|-|\s)\s*(?=\S)', re.I)
 
 
 def entries(spec, part):
@@ -71,15 +84,55 @@ def entries(spec, part):
             for x in (found if isinstance(found, list) else [found])]
 
 
+def groups(spec, part):
+    '''A part's entries as [(the line above them or None, [entry])]. Pictures' descriptions that
+    follow one another are a group, whether or not the list makes them one.'''
+    found, loose = [], None
+    for it in entries(spec, part):
+        if it.get('items'):
+            found.append((it.get('text'), entries(it, 'items'))); loose = None
+        elif part == 'changed' and it.get('describes'):
+            if loose is None: loose = []; found.append(('', loose))
+            loose.append(it)
+        else: found.append((None, [it])); loose = None
+    return [(f'Added alt text to {len(its)} figure{"s" * (len(its) > 1)}' if line == '' else line,
+             its) for line, its in found]
+
+
+def covers(first, last):
+    '''Which items a group's line is about.'''
+    if first == last: return f'(item {first})'
+    return f'(items {first} {"and" if last == first + 1 else "to"} {last})'
+
+
+def named_in(text):
+    '''The numbers in "2", "2, 3 and 5" or "1 to 6".'''
+    found = []
+    for a, b in re.findall(r'(\d+)(?:\s*to\s*(\d+))?', text):
+        found += range(int(a), int(b or a) + 1) if int(b or a) >= int(a) else [int(a), int(b)]
+    return found
+
+
 def check_items(spec, folder):
     '''What is wrong with a list of items, as [sentence].'''
     wrong = [f'it needs "{k}"' for k in ('title', 'original', 'copy', 'done', 'text')
              if not spec.get(k)]
     for part in ('done', 'text', 'changed', 'errors', 'structure'):
+        listed = []
         for k, it in enumerate(entries(spec, part), 1):
-            where, words = f'"{part}" {k}', str(it.get('text') or '').strip()
+            listed.append((f'"{part}" {k}', it, False))
+            if 'items' not in it: continue
+            inside = entries(it, 'items')
+            if part != 'changed': wrong.append(f'"{part}" {k}: only "changed" can have "items"')
+            if not inside: wrong.append(f'"{part}" {k}: its "items" is empty')
+            if any('items' in x for x in inside):
+                wrong.append(f'"{part}" {k}: a group can\'t hold another group')
+            listed += [(f'"{part}" {k}, item {n}', x, True) for n, x in enumerate(inside, 1)]
+        for where, it, grouped in listed:
+            words = str(it.get('text') or '').strip()
             if not words: wrong.append(f'{where} has no "text"')
-            elif part == 'changed' and not it.get('describes') and not DID.match(words):
+            elif (part == 'changed' and not grouped and not it.get('describes')
+                  and not DID.match(words)):
                 wrong.append(f'{where}: start with what was done (Added, Placed, Moved, Changed, '
                              f'Restored, Left out), not "{words[:40]}"')
             if it.get('describes') and not it.get('picture'):
@@ -121,25 +174,32 @@ def write(spec, folder, out):
                           ('errors', ERRORS)):
         if not entries(spec, part): continue
         doc.add_heading(heading, 2)
-        for it in entries(spec, part):
-            words = even(it['text'])
-            if part == 'done' or part == 'text' and set(it) == {'text'}: line(words); continue
-            k += 1
-            if it.get('describes'): words = f'{even(it["describes"])}: \u201c{words}\u201d'
-            if it.get('ask'): asked.append(str(k))
-            p = line(f'{k}.{ASKS if it.get("ask") else ""} ', words)
-            if it.get('picture'):
+        for above, its in groups(spec, part):
+            if above:
+                p = line(f'{even(above).rstrip(".")} {covers(k + 1, k + len(its))}.')
                 p.paragraph_format.keep_with_next = True
-                p = doc.add_paragraph(); p.paragraph_format.left_indent = Inches(0.3)
-                pic = p.add_run().add_picture(os.path.join(folder, it['picture']))
-                fit = min(1, Inches(WIDTH) / pic.width, Inches(HEIGHT) / pic.height)
-                pic.width, pic.height = int(pic.width * fit), int(pic.height * fit)
-                pic._inline.docPr.set('descr', f'The picture for item {k}')
+            for it in its:
+                words = even(it['text'])
+                if part == 'done' or part == 'text' and set(it) == {'text'}: line(words); continue
+                k += 1
+                if it.get('describes'):
+                    words = f'Alt text for {even(it["describes"])}: \u201c{words}\u201d'
+                if it.get('ask'): asked.append(str(k))
+                p = line(f'{k}.{ASKS if it.get("ask") else ""} ', words)
+                if it.get('picture'):
+                    p.paragraph_format.keep_with_next = True
+                    p = doc.add_paragraph(); p.paragraph_format.left_indent = Inches(0.3)
+                    pic = p.add_run().add_picture(os.path.join(folder, it['picture']))
+                    fit = min(1, Inches(WIDTH) / pic.width, Inches(HEIGHT) / pic.height)
+                    pic.width, pic.height = int(pic.width * fit), int(pic.height * fit)
+                    pic._inline.docPr.set('descr', f'The picture for item {k}')
     many = ' and '.join(x for x in (', '.join(asked[:-1]), asked[-1]) if x) if asked else ''
     first.runs[0].text = (f'Item{"s" * (len(asked) > 1)} {many} need{"s" * (len(asked) == 1)} an '
                           'answer before students get this.' if asked else
-                          'Nothing needs an answer.')
+                          'This is a summary of what was done. The files are ready to use.')
     first.runs[0].bold = True
+    first.add_run(' The rest is a summary: reply only if you\u2019d like something changed.'
+                  if asked else ' If you\u2019d like anything changed, reply below.')
     if spec.get('first'): first.add_run(' ' + even(spec['first']))
     doc.add_heading(REPLY, 2)
     line(HOW + (', except where an answer is needed.' if asked else '.'))
@@ -182,6 +242,7 @@ def parts_of(path):
         m = re.match(r'(\d+)\.(' + re.escape(ASKS) + r')? ', text)
         if p.style.name.startswith('Heading') and text: under = None
         elif m and part not in (REPLY, STRUCTURE): under = int(m[1])
+        elif part == CHANGED and COVERS.search(text): under = None       # the line above a group
         for x in p._p.iter(qn('w:commentReference')):
             if comments.get(x.get(qn('w:id'))): said.append((under, comments[x.get(qn('w:id'))]))
         if p.style.name.startswith('Heading') and text: part = text; continue
@@ -207,7 +268,7 @@ def read(path, sent):
     said, whole, now = {n: [] for n in items}, [], []
     for line in replies:
         m = NUMBERS.match(line)
-        named = [int(x) for x in re.findall(r'\d+', m[1])] if m else []
+        named = named_in(m[1]) if m else []
         if named and all(n in items for n in named):
             now = named
             for n in now: said[n].append(line[m.end():])

@@ -73,7 +73,7 @@ These rules apply to any material.
 - **A symbol or two inside a sentence is the exception in the Word companion,** where it becomes words rather than live math (E17).
 - **A reading drafted by a script or an AI assistant is still a written reading:** `tools/mathspeech.py` drafts readings only for the cases above, and every one is reviewed (E11).
 
-**Evidence:** found in testing ([NVDA with Word](../testing/README.md#nvda-with-word) and [VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026); our practice.
+**Evidence:** found in testing ([NVDA with Word](../observations/README.md#nvda-with-word) and [VoiceOver with Preview](../observations/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026); our practice.
 
 <a id="e2"></a>
 
@@ -103,7 +103,7 @@ These rules are for slides: decks made in PowerPoint, or brought into it. For R 
 
 ### E3. Post a Word companion with live equations
 
-**When a student uses a screen reader, post a text-only Word companion for each deck alongside the PDF, with each equation copied in as a live Word equation on its own line.** In our testing, NVDA in Slide Show read neither PowerPoint's own equations nor alt text written on them. It did read native Word equations with a math add-on such as [MathCAT](https://github.com/NSoiffer/MathCAT), and the listener could move through an equation piece by piece (term, numerator, subscript) instead of hearing it once at speed. STEM accessibility specialists often provide math-heavy content in Word for this reason.
+**When a student uses a screen reader, post a text-only Word companion for each deck alongside the PDF, with each equation copied in as a live Word equation on its own line.** In our testing, NVDA in Slide Show read neither PowerPoint's own equations nor alt text written on them. It did read native Word equations with a math reader such as [MathCAT](https://github.com/NSoiffer/MathCAT), and the listener could move through an equation piece by piece (term, numerator, subscript) instead of hearing it once at speed. STEM accessibility specialists often provide math-heavy content in Word for this reason.
 
 Word and PowerPoint use the same equation format, so nothing has to be retyped. The companion is built from the remediated slides (`tools/pptx2word.py` does this automatically); see [the Word companion](word-companion.md).
 
@@ -111,7 +111,7 @@ Word and PowerPoint use the same equation format, so nothing has to be retyped. 
 
 - **This goes beyond what accessibility standards require.** WCAG doesn't ask for it: the accessible PDF, which every student gets, is the baseline (E4 to E6). The companion is a format designed for listening, for a course with a student who uses a screen reader, and isn't needed in every class.
 
-**Evidence:** found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint) and [NVDA with Word](../testing/README.md#nvda-with-word), October 2026); our practice.
+**Evidence:** found in testing ([NVDA with PowerPoint](../observations/README.md#nvda-with-powerpoint) and [NVDA with Word](../observations/README.md#nvda-with-word), October 2026); our practice.
 
 <a id="e4"></a>
 
@@ -125,7 +125,7 @@ Word and PowerPoint use the same equation format, so nothing has to be retyped. 
 - **This applies only to PowerPoint's own equations.** Equations with no native reading still need one written (E7 to E11).
 - **We heard this with VoiceOver in Preview,** which reads the spoken reading, not the MathML. The LaTeX Project reports the same doubling with MathCAT in PDFs that carry both alt text and MathML, which supports the rule for other screen readers too.
 
-**Evidence:** found in testing ([VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026), and by inspecting the exported PDF's tags; our practice since. The doubling with MathCAT from published documentation (the LaTeX Project).
+**Evidence:** found in testing ([VoiceOver with Preview](../observations/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026), and by inspecting the exported PDF's tags; our practice since. The doubling with MathCAT from published documentation (the LaTeX Project).
 
 <a id="e5"></a>
 
@@ -141,7 +141,7 @@ Word and PowerPoint use the same equation format, so nothing has to be retyped. 
 - Check how letters were entered where a reading inserts stray punctuation.
 - **Check letters in PowerPoint's mathematical alphabet.** PowerPoint writes equation letters in a special mathematical alphabet (a mathematical italic μ, not the ordinary Greek μ), which screen readers cover less consistently.
 
-**Evidence:** found in testing ([VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026); our practice since.
+**Evidence:** found in testing ([VoiceOver with Preview](../observations/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026); our practice since.
 
 <a id="e6"></a>
 
@@ -154,7 +154,7 @@ Word and PowerPoint use the same equation format, so nothing has to be retyped. 
 - **A knitted R Markdown PDF has no usable tags,** so it is Autotagged; check its equations afterwards ([R Markdown, step 4](rmarkdown.md#4-remediate-the-knitted-pdf)).
 - **A publisher's tagged article** is another case for leaving tags alone: on one well-tagged article, Autotag dropped the sections two heading levels, made the author's name a heading, and tagged the title twice ([readings, step 2](readings.md#get-the-tags)).
 
-**Evidence:** found by inspecting files (exported PDFs, Acrobat's readings, and a publisher's article; [test results](../testing/README.md#found-by-inspecting-files)).
+**Evidence:** found by inspecting files (exported PDFs, Acrobat's readings, and a publisher's article; [test results](../observations/README.md#found-by-inspecting-files)).
 
 ---
 
@@ -188,11 +188,11 @@ A text version of an equation is read out exactly as written, so it has to be in
 | x², 10⁻⁸, x⁴ | x squared, 10 to the power of negative 8, x to the power of 4 |
 | = | equals |
 | % | percent |
-| P(A) = .31 | the probability of A is 0.31 (a leading decimal point can be dropped, and function parentheses aren't read) |
+| P(A) = .31 | the probability of A is 0.31, or P of A equals 0.31 once P has been introduced ([E10](#e10)) (a leading decimal point can be dropped, and function parentheses aren't read) |
 
 The exact words are a house-style choice ([symbols, signs, and numbers](house-style-template.md#symbols-signs-and-numbers)); what this rule requires is that every symbol becomes words. Numbers and symbols elsewhere in a figure description, outside a quoted equation, follow the house style.
 
-**Evidence:** our practice; the punctuation problems were found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026: parentheses, quote marks, and colons were voiced, and a superscript 2 was not read as "squared").
+**Evidence:** our practice; the punctuation problems were found in testing ([NVDA with PowerPoint](../observations/README.md#nvda-with-powerpoint), October 2026: parentheses, quote marks, and colons were voiced, and a superscript 2 was not read as "squared").
 
 <a id="e9"></a>
 
@@ -212,7 +212,7 @@ The exact words are a house-style choice ([symbols, signs, and numbers](house-st
 
 **Details:** whatever the style, three things are always said, because leaving them out changes the meaning.
 
-- **Every boundary that matters:** where a fraction, root, or group starts, and where it ends if more of the equation follows ("e to the power of a plus b, end of the power, equals c"). After a short power or root, a comma is enough: "e to the power of a, plus b". We avoid reading brackets aloud ("open paren … close paren") and use words instead: "all squared" after a group raised to a power, "all of" before a group that something multiplies, divides or subtracts, "a fraction where" before a fraction, and a comma where the part ends. Say nothing where the order of operations already gives the grouping, as in 190 ± (1 × 6.5). ClearSpeak, a published style for speaking math, makes other choices, such as saying the parentheses (Frankel, L., Brownstein, B., Soiffer, N., & Hansen, E. G. (2016). *Development and initial evaluation of the ClearSpeak style for automated speaking of algebra* (ETS Research Report No. RR-16-23). [doi:10.1002/ets2.12103](https://doi.org/10.1002/ets2.12103)).
+- **Every boundary that matters:** where a fraction, root, or group starts, and where it ends if more of the equation follows ("e to the power of a plus b, end of the power, equals c"). After a short power or root, a comma is enough: "e to the power of a, plus b". The same goes for a long fraction, a log and an absolute value, except that a comma is always enough before an equals sign, which can't be part of them: "the denominator is 2, end of the fraction, minus q", but "the denominator is 2, equals 3". We avoid reading brackets aloud ("open paren … close paren") and use words instead: "all squared" after a group raised to a power, "all of" before a group that something multiplies, divides or subtracts, "a fraction where" before a fraction, and a comma where the part ends. Say nothing where the order of operations already gives the grouping, as in 190 ± (1 × 6.5). ClearSpeak, a published style for speaking math, makes other choices, such as saying the parentheses (Frankel, L., Brownstein, B., Soiffer, N., & Hansen, E. G. (2016). *Development and initial evaluation of the ClearSpeak style for automated speaking of algebra* (ETS Research Report No. RR-16-23). [doi:10.1002/ets2.12103](https://doi.org/10.1002/ets2.12103)).
 - **Every subscript, power, and accent.** In a course where μ̄ is the sample mean and μ the population mean, a reading that drops the bar says the wrong thing.
 - **The case, where capital and lowercase forms of the same letter appear together,** every time: "capital N samples of lowercase n observations." Whether to state a letter's case on its first few mentions when only one case appears is house style too ([letter case](house-style-template.md#letter-case)).
 
@@ -243,7 +243,7 @@ The exact words are a house-style choice ([symbols, signs, and numbers](house-st
 
 **Check every reading against the equation it reads, including readings carried over from earlier materials and readings drafted automatically.** `tools/mathspeech.py` turns short inline symbols into words for the Word companion (E17), and its readings of PowerPoint equations can serve as drafts for figure descriptions that quote an equation. The instructor reviews every one.
 
-Look for a literal "/", a digit right after ")" or a letter with no "squared" or "to the power of" before it, and any untranslated symbol. Then compare the reading against the equation itself. A reading that sounds smooth but puts the end of a root or fraction in the wrong place is worse than an awkward one that is correct.
+Look for a literal "/", a letter read as "times" inside a word or a name ("total times effect"), a digit right after ")" or a letter with no "squared" or "to the power of" before it, and any untranslated symbol. Then compare the reading against the equation itself. A reading that sounds smooth but puts the end of a root or fraction in the wrong place is worse than an awkward one that is correct.
 
 **Evidence:** our practice.
 
@@ -269,7 +269,7 @@ Describe the group like any other figure, and use the equation's spoken reading 
 
 - **In the PDF, the equations inside a group are still read after the description.** This can't be prevented from the slides (see *Untested or open*).
 
-**Evidence:** our practice. In PowerPoint's Slide Show, NVDA read neither group alt text nor the pieces' equation text (found in testing, [NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026), so in practice the description reaches the listener through the Word companion and the PDF. The repeat in the PDF was found in testing ([VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026).
+**Evidence:** our practice. In PowerPoint's Slide Show, NVDA read neither group alt text nor the pieces' equation text (found in testing, [NVDA with PowerPoint](../observations/README.md#nvda-with-powerpoint), October 2026), so in practice the description reaches the listener through the Word companion and the PDF. The repeat in the PDF was found in testing ([VoiceOver with Preview](../observations/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026).
 
 <a id="e13"></a>
 
@@ -310,7 +310,7 @@ These rules are for slides; for inline math in R Markdown, see the table above. 
 - **Leave Greek letters in the slides' own language.** In an English sentence they are symbols, not Greek words, and a screen reader that switches voices by language may say a letter marked as Greek the modern Greek way. Set another language only for a passage written in it.
 - **Type a lone symbol as plain text, not as a one-character equation.** In PowerPoint's PDF, a one-character equation is announced as "start equation mu" in the middle of the sentence.
 
-**Evidence:** found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026: Greek letters with no language of their own were read correctly); the voice switching is inferred, not tested; the one-character equation in the PDF found in testing ([VoiceOver with Preview](../testing/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026).
+**Evidence:** found in testing ([NVDA with PowerPoint](../observations/README.md#nvda-with-powerpoint), October 2026: Greek letters with no language of their own were read correctly); the voice switching is inferred, not tested; the one-character equation in the PDF found in testing ([VoiceOver with Preview](../observations/README.md#voiceover-with-preview-on-a-pdf-exported-from-powerpoint), October 2026).
 
 <a id="e16"></a>
 
@@ -328,19 +328,19 @@ These rules are for slides; for inline math in R Markdown, see the table above. 
 
 ## The Word companion
 
-These rules are for slides, in a course that posts a Word companion (E3): the companion is built from a deck. It carries the equations themselves, not their readings. Standalone equations are live Word equations on their own line, which the listener hears through the math add-on and can explore. A group of pure equation pieces becomes one live equation; a group with words or drawn parts stays a figure description.
+These rules are for slides, in a course that posts a Word companion (E3): the companion is built from a deck. It carries the equations themselves, not their readings. Standalone equations are live Word equations on their own line, which the listener hears through the math reader and can explore. A group of pure equation pieces becomes one live equation; a group with words or drawn parts stays a figure description.
 
 <a id="e17"></a>
 
 ### E17. In the Word companion, a lone symbol becomes words
 
-**In the Word companion, a symbol or two inside a sentence (mu, beta sub 1, alpha = 0.05) becomes words.** Word announces "begin equation" before each equation. For a full equation that helps: it tells the listener they can step into the equation with the math add-on. A symbol or two has nothing to explore, so there the announcement only interrupts the sentence. Full equations stay live math.
+**In the Word companion, a symbol or two inside a sentence (mu, beta sub 1, alpha = 0.05) becomes words.** Word announces "begin equation" before each equation. For a full equation that helps: it tells the listener they can step into the equation with the math reader. A symbol or two has nothing to explore, so there the announcement only interrupts the sentence. Full equations stay live math.
 
 **Details:**
 
-- **`tools/mathspeech.py` writes these words** for a short symbol with no structure (μ, β₁), and nothing longer; full equations are left as live math for the screen reader's math support.
+- **`tools/mathspeech.py` writes these words** for a short symbol with no structure (μ, β₁), and nothing longer. Anything with brackets after a letter, such as f(x), P(A) or N(0, 1), stays a live equation, however short: in words, a script would have to guess between "f of x" and "f times x". Full equations are left as live math for the screen reader's math support.
 
-**Evidence:** found in testing ([NVDA with Word](../testing/README.md#nvda-with-word), October 2026).
+**Evidence:** found in testing ([NVDA with Word](../observations/README.md#nvda-with-word), October 2026).
 
 <a id="e18"></a>
 
@@ -348,7 +348,7 @@ These rules are for slides, in a course that posts a Word companion (E3): the co
 
 **Put the name-and-symbol pairing from E10 in the companion's text before the first equation that uses the symbol alone:** in slide text, a symbol key ("n means sample size"), or a figure description. Readings written as alt text don't reach the companion.
 
-**Evidence:** our practice; found in testing ([NVDA with Word](../testing/README.md#nvda-with-word), October 2026).
+**Evidence:** our practice; found in testing ([NVDA with Word](../observations/README.md#nvda-with-word), October 2026).
 
 ---
 

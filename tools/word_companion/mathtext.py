@@ -17,18 +17,15 @@ def is_short_math(om):
     equation. Short means a symbol or two (mu, beta sub 1, alpha = 0.05): up to SHORT_MATH_CHARS
     characters, with no structure such as a fraction, root or sum. With SHORT_MATH 'single
     symbol', only a symbol with no sign or operator counts. Full equations stay live Word
-    equations, and so does f(x), which could be f of x or f times x: it is flagged.'''
+    equations, and so does anything with brackets after a letter or number: f(x) could be f of x or
+    f times x, and in a live equation nobody has to guess.'''
     lin = math_text(om).replace(' ', '')
     if not lin or len(lin) > ctx.S.SHORT_MATH_CHARS: return False
     if ctx.S.SHORT_MATH == 'single symbol' and (RELATION_RE.search(lin) or any(c in OPERATOR_TEXT for c in lin)):
         return False                                           # alpha = 0.05 stays an equation
     if any(local(e) in MATH_STRUCT for e in om.iter()
            if isinstance(e.tag, str) and e.tag.startswith('{%s}' % NS['m'])): return False
-    for typed in mathspeech.unclear([om]):
-        ctx.review.append(f'{ctx.notes.where}: "{typed}" stays an equation, since it could mean '
-                          f'"{typed[0]} of ..." or "{typed[0]} times ..."; write the words if it '
-                          'should be read in the sentence')
-        return False
+    if re.search(r'[\w)]\s*\(', lin): return False             # f(x), P(A), n(n-1): never words
     return True
 
 def math_words(om, where):
@@ -43,8 +40,9 @@ def math_words(om, where):
         ts[0].text = ts[0].text.lstrip()[1:]; ts[-1].text = ts[-1].text.rstrip()[:-1]
         return '(' + math_words(inner, where) + ')'
     s = mathspeech.speak([om]).strip()
-    if 'is distributed as' in s:
-        ctx.review.append(f'{where}: "{math_text(om)}" written as "{s}"; in a model formula say "tilde"')
+    if re.search('[~∼]', math_text(om)):
+        ctx.review.append(f'{where}: "{math_text(om)}" written as "{s}"; say "tilde" in a model '
+                          'formula, and "is distributed as" before a distribution')
     return s
 
 def strip_trailing_colon(math_el):

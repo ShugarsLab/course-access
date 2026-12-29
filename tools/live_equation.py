@@ -412,6 +412,8 @@ def main():
     prs.save(out)
     print(f'slide {a.slide}, id {a.id}: replaced {repr(text) if text else "a picture"}')
     print(f'  reads (a draft): {said}')
+    signs = mathspeech.unread(said)
+    if signs: print(f'  check: no words here for {" ".join(signs)}')
     print(f'  at {size:g} points')
     if warning: print(f'  check: {warning}')
     print(f'wrote {out}. Open it in PowerPoint, look at the equation, and save')

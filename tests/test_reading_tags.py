@@ -7,8 +7,8 @@ in a long document and sorts readings by route.
 Run from the repository's top folder: python3 -m unittest discover tests
 They need the packages in tools/requirements.txt. Those that compare pages also need poppler, and
 are skipped without it.'''
-import json, os, shutil, subprocess, sys, tempfile, unittest
-import pikepdf
+import json, os, re, shutil, subprocess, sys, tempfile, unittest
+import pdfplumber, pikepdf
 from docx import Document
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -80,6 +80,62 @@ class FixTagsTest(Files):
                                  'H3 p1 Sample', 'H2 p4 References'])
         check = run('pdf_audit.py', '--check', self.at('new.pdf'))
         self.assertIn('nothing flagged', check.stdout)
+
+    def test_a_pdf_of_slides(self):
+        p = Paper(2, title='Polls')
+        p.tag('Slide', p.tag('H1', p.text('Reading the polls this year'), up=False),
+              p.tag('Figure', p.text('', y=500), up=False))
+        p.tag('Slide', p.tag('P', p.text('No title here', page=2), up=False),
+              p.tag('Formula', p.text('+', y=600, page=2), up=False, alt='equation,'),
+              p.tag('Formula', p.text('m = 5', y=560, page=2), up=False, alt='m equals 5'))
+        run('fix_tags.py', 'draft', p.save(self.at('a.pdf')), '-o', self.at('fixes.json'))
+        with open(self.at('fixes.json')) as fh: draft = json.load(fh)
+        asked = ' '.join(draft['to_check'])
+        self.assertIn('page 1: figure 1 needs a description', asked)        # not taken for a logo
+        self.assertIn('page 2 has no heading', asked)
+        made = [(q['page'], q['nth']) for q in draft['fixes'] if q.get('is') == 'Formula']
+        self.assertEqual(made, [(2, 1)])
+
+    def test_figures_keep_their_numbers(self):
+        p = Paper(3, title='Polls')
+        p.tag('H1', p.text('Reading the polls this year'))
+        for k in range(3): p.tag('Figure', p.text('', y=500 - 50 * k, page=3))
+        pdf = p.save(self.at('a.pdf'))
+        run('fix_tags.py', 'draft', pdf, '-o', self.at('fixes.json'))
+        with open(self.at('fixes.json')) as fh: draft = json.load(fh)
+        for q in draft['fixes']:                        # skip the second, and describe the others
+            if q.get('is') == 'Figure' and q['nth'] == 2: q.pop('alt'); q['artifact'] = True
+            elif q.get('is') == 'Figure': q['alt'] = f'Figure {q["nth"]}'
+        draft['to_check'] = []
+        with open(self.at('fixes.json'), 'w') as fh: json.dump(draft, fh)
+        done = self.fix(pdf, self.at('fixes.json'))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        listed = run('fix_tags.py', 'list', self.at('new.pdf')).stdout
+        self.assertEqual(re.findall(r"ALT: '(Figure \d)'", listed), ['Figure 1', 'Figure 3'])
+
+    def test_skipped_text_is_listed(self):
+        p = Paper(title='Polls'); p.tag('H1', p.text('Reading the polls this year'))
+        p.tag('P', p.text('A sentence that matters.', y=500))
+        done = self.fix(p.save(self.at('a.pdf')), self.fixes(
+            {'is': 'P', 'starts': 'A sentence', 'artifact': True}))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("page 1: 'A sentence that matters.'", done.stdout)
+        p = Paper(4, title='Polls'); p.tag('H1', p.text('Reading the polls this year'))
+        for k, n in enumerate(('183.5', '196.5', '177', '203', '203')):       # four numbers, not two
+            p.tag('P', p.text(n, y=500 - 20 * k))
+        for n in range(1, 5): p.tag('P', p.text(str(n + 16), y=20, page=n))   # page numbers
+        os.remove(self.at('new.pdf'))
+        done = self.fix(p.save(self.at('b.pdf')), self.fixes(
+            {'is': 'P', 'matches': r'[\d.]+', 'count': 'any', 'artifact': True}))
+        for n in ('183.5', '196.5', '177'): self.assertIn(f"page 1: '{n}'", done.stdout)
+        self.assertIn("page 1 (2 times): '203'", done.stdout)
+        self.assertIn('page numbers 17 to 20, on pages 1, 2, 3, 4', done.stdout)
+
+    def test_a_long_tag_is_listed_in_full(self):
+        p = Paper(); p.tag('Figure', p.text(''), alt='word ' * 30 + 'end')
+        pdf = p.save(self.at('a.pdf'))
+        self.assertIn('...', run('fix_tags.py', 'list', pdf).stdout)
+        self.assertIn('word end', run('fix_tags.py', 'list', pdf, '--full').stdout)
 
     def test_a_publishers_good_headings_are_kept(self):
         p = Paper(3, title='Online Networks and Health')
@@ -204,6 +260,34 @@ class FixTagsTest(Files):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn('page 1: lost', done.stderr)
         self.assertFalse(os.path.exists(self.at('new.pdf')))
+
+    def unnamed(self, name, bullets, says=None, words='A point.'):
+        '''A one-page file whose bullets have no character of their own, or the one in says.'''
+        p = Paper(1); p.tag('P', p.text('\x7f' * bullets + words)); p.save(self.at(name))
+        with pikepdf.open(self.at(name), allow_overwriting_input=True) as pdf:
+            if says:
+                pdf.pages[0].Resources.Font.F1.ToUnicode = pdf.make_stream(
+                    ('/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n'
+                     '1 begincodespacerange <00> <FF> endcodespacerange\n'
+                     f'1 beginbfchar\n<7F> <{ord(says):04X}>\nendbfchar endcmap end end').encode())
+            pdf.save(self.at(name))
+        return self.at(name)
+
+    def test_a_guess_at_an_unnamed_character_is_not_damage(self):
+        good, guess = self.unnamed('good.pdf', 2), self.unnamed('guess.pdf', 2, '\u2039')
+        with pdfplumber.open(good) as pdf: self.assertIn('(cid:', pdf.pages[0].extract_text())
+        done = self.fix(guess, self.fixes({'orphans': True}), good)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn('page 1: 2 read as \u2039', done.stdout)
+
+    def test_other_damage_beside_an_unnamed_character_still_stops_it(self):
+        good = self.unnamed('good.pdf', 2)
+        for words in ('A paint.', 'A points.', 'A pont.'):         # changed, added, lost
+            other = self.unnamed('other.pdf', 2, '\u2039', words)
+            done = self.fix(other, self.fixes({'orphans': True}), good)
+            self.assertNotEqual(done.returncode, 0, words)
+            self.assertIn('page 1: lost', done.stderr)
+            self.assertFalse(os.path.exists(self.at('new.pdf')))
 
     def test_a_sideways_table_is_built_again(self):
         p = Paper(1)
@@ -435,6 +519,8 @@ class AuditOfReadingsTest(Files):
         p = Paper(); p.picture(); p.tag('P', p.text('Recognized text.'))
         self.assertIn('this looks like a scan', self.check(p))
         self.assertNotIn('scan', self.check(p, Creator='Microsoft PowerPoint'))
+        p = Paper(); p.picture(); p.tag('Slide', p.text('A slide.'))     # it doesn't name itself
+        self.assertNotIn('scan', self.check(p))
 
     def test_route(self):
         def route(p, tagged=True, **info):
@@ -452,6 +538,20 @@ class AuditOfReadingsTest(Files):
         self.assertIn('scan, with text from an earlier recognition', route(p, False))
         p = Paper(); p.picture()
         self.assertIn('scan, with no text', route(p, False))
+        p = paper(); p.tag('Slide', p.text('A slide.'))
+        self.assertIn('slides from PowerPoint: ask for the deck first', route(p))
+        self.assertIn('slides from another program', route(paper(), Creator='Keynote'))
+        p = Paper(2); p.tag('Slide', p.text('A slide.')); p.tag('P', p.text('Another.', page=2))
+        self.assertIn('no slide tag on p2: keep the other tags, and tag that page by hand',
+                      route(p))
+        slides = route(paper((960, 540)), False)
+        self.assertIn('are these slides?', slides)
+        for size in ((960, 540), (612, 792)):       # after Autotag, which leaves some text out
+            p = paper(size); p.text('A title in no tag.', y=750)
+            again = route(p)
+            self.assertIn('don\'t run Autotag again', again)
+            self.assertEqual('guide/slide-pdf.md' in again, size[0] > size[1])
+        self.assertIn('If there is none, run Acrobat\'s Autotag', slides)
 
 
 if __name__ == '__main__':

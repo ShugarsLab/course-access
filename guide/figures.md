@@ -350,7 +350,7 @@ A description written in the voice of a journal article is a different lecture f
 - **End any other description of a line, arrow or circle with a period,** and say what it marks, not how it's drawn: "The lower bound is 183.5." In the Word companion, a description with a period is a line of its own, and one without runs into the text after it.
 - In our testing the screen reader did **not** read alt text on arrows in PowerPoint's Slide Show mode, but narration reaches a listener reliably in the Word companion, where it is joined to the sentence it leads into.
 
-**Evidence:** our practice; arrows not read found in testing ([NVDA with PowerPoint](../testing/README.md#nvda-with-powerpoint), October 2026).
+**Evidence:** our practice; arrows not read found in testing ([NVDA with PowerPoint](../observations/README.md#nvda-with-powerpoint), October 2026).
 
 ---
 
@@ -365,7 +365,7 @@ When checking the work:
 
 ## Untested or open
 
-Our rules are based in part on limited [testing](../testing/README.md). We summarize open and untested items here, so they are not mistaken for settled practice.
+Our rules are based in part on limited [testing](../observations/README.md). We summarize open and untested items here, so they are not mistaken for settled practice.
 
 - **The slide PDF has been heard only with VoiceOver in Preview.** How NVDA and JAWS read it is inferred from its tags.
 - **Only NVDA (with PowerPoint and Word) and VoiceOver (with Preview) were tested.** JAWS and other combinations may behave differently.

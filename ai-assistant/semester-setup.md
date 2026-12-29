@@ -1,6 +1,6 @@
 # Setting up a course: instructions for an AI assistant
 
-> **Being tested.** This route is new and hasn't been tested end to end yet. For anything this page doesn't cover, follow the [instructions for an AI assistant](assistant-instructions.md).
+> **Tested once.** One session, with Claude, set up a course and took its first deck through review (December 2026). For anything this page doesn't cover, follow the [instructions for an AI assistant](assistant-instructions.md).
 
 The instructor wants to create consistent choices that apply to all content throughout a semester. This is achieved through establishing a house style and a record of course content (notation, figure types) that students are familiar with. Every remediated deck becomes part of the course record and settled choices become part of the house style so that every later deck needs a shorter review. The [instructions for an AI assistant](assistant-instructions.md) apply throughout: teaching decisions are the instructor's, and you take in nothing about students unless the instructor says they're cleared to share it.
 

@@ -219,7 +219,8 @@ class ReviewSheetTest(Files):
             'text': ['Every word is in the copy.',
                      {'text': 'Page 4 is faint. Is this number 125?', 'picture': 'chart.png',
                       'ask': True}],
-            'changed': [{'describes': 'Photo', 'text': 'A bar chart.', 'picture': 'chart.png'},
+            'changed': [{'describes': 'the photo', 'text': 'A bar chart.',
+                         'picture': 'chart.png'},
                         'Added the full citation. The original gives only the author.'],
             'errors': ['"Febuary" on page 2.'],
             'structure': ['The headline is the one heading.']}
@@ -251,16 +252,59 @@ class ReviewSheetTest(Files):
                          ['What was done', 'Is the text complete?', 'Added or changed',
                           'Possible errors, left as printed', 'Your replies', 'Structure'])
         self.assertEqual(text[1],
-                         'Item 1 needs an answer before students get this. Item 2 is worth a '
-                                  'look.')
+                         'Item 1 needs an answer before students get this. The rest is a summary: '
+                         'reply only if you\u2019d like something changed. Item 2 is worth a look.')
         self.assertIn('1. (needs an answer) Page 4 is faint. Is this number 125?', text)
-        self.assertIn('2. Photo: \u201cA bar chart.\u201d', text)
+        here = text.index('Added alt text to 1 figure (item 2).')
+        self.assertEqual(text[here + 1], '2. Alt text for the photo: \u201cA bar chart.\u201d')
         self.assertEqual(len(doc.inline_shapes), 2)
+
+    GROUPS = {'text': ['Every word is in the copy.'], 'errors': [],
+              'changed': [{'describes': f'chart {n}', 'text': 'A chart.', 'picture': 'chart.png'}
+                          for n in (1, 2, 3)] +
+                         [{'text': 'Added a reading to each of the 9 equations. Two are below.',
+                           'items': ['The mean: x bar.', 'The variance: s squared.']},
+                          'Added header rows to 4 tables.']}
+
+    def test_a_line_above_a_group(self):
+        done = self.sheet(**self.GROUPS)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        text = [p.text for p in Document(self.at('sheet.docx')).paragraphs if p.text.strip()]
+        here = text.index('Added or changed')
+        self.assertEqual(text[here + 1:here + 9],
+                         ['Added alt text to 3 figures (items 1 to 3).',
+                          '1. Alt text for chart 1: \u201cA chart.\u201d',
+                          '2. Alt text for chart 2: \u201cA chart.\u201d',
+                          '3. Alt text for chart 3: \u201cA chart.\u201d',
+                          'Added a reading to each of the 9 equations. Two are below (items 4 and '
+                          '5).', '4. The mean: x bar.', '5. The variance: s squared.',
+                          '6. Added header rows to 4 tables.'])
+        # the list's own line takes the place of the one the sheet would write
+        mine = [{'text': 'Added alt text to the 3 figures, since the PDF has none',
+                 'items': self.GROUPS['changed'][:3]}]
+        os.remove(self.at('sheet.docx'))
+        self.sheet(**{**self.GROUPS, 'changed': mine})
+        text = [p.text for p in Document(self.at('sheet.docx')).paragraphs]
+        self.assertIn('Added alt text to the 3 figures, since the PDF has none (items 1 to 3).',
+                      text)
+        self.assertFalse(any(x.startswith('Added alt text to 3') for x in text))
+
+    def test_replies_to_a_group(self):
+        self.sheet(**self.GROUPS)
+        items, whole = self.replies('1 to 3: shorten these', '4 and 5 are fine')
+        self.assertEqual([items[n] for n in range(1, 7)],
+                         ['shorten these'] * 3 + ['are fine'] * 2 + [None])
+        self.assertEqual(whole, [])
+        # typed onto the line above a group: it names no item, and isn't put on the item before it
+        items, whole = self.replies(edit=('Added a reading', ' Show me all nine'))
+        self.assertEqual(set(items.values()), {None})
+        self.assertTrue(any('Show me all nine' in x for x in whole))
 
     def test_nothing_to_answer(self):
         self.sheet(text=['Every word is in the copy.'], errors=[], first='')
         text = [p.text for p in Document(self.at('sheet.docx')).paragraphs]
-        self.assertEqual(text[1], 'Nothing needs an answer.')
+        self.assertEqual(text[1], 'This is a summary of what was done. The files are ready to use. '
+                                  'If you\u2019d like anything changed, reply below.')
         self.assertNotIn('Possible errors, left as printed', text)
 
     def test_replies(self):
@@ -320,7 +364,13 @@ class ReviewSheetTest(Files):
                             ({'changed': ['The full citation, under the title.']},
                              'start with what was done'),
                             ({'changed': [{'describes': 'Photo', 'text': 'A chart.'}]},
-                             'give the "picture"')):
+                             'give the "picture"'),
+                            ({'changed': [{'text': 'Added two readings', 'items': []}]},
+                             '"items" is empty'),
+                            ({'changed': [{'text': 'Two readings', 'items': ['x', 'y']}]},
+                             'start with what was done'),
+                            ({'errors': [{'text': 'Two typos', 'items': ['x', 'y']}]},
+                             'only "changed" can have "items"')):
             done = self.sheet(**change)
             self.assertNotEqual(done.returncode, 0)
             self.assertIn(why, done.stderr)
