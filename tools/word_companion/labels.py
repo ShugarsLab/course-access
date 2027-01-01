@@ -35,13 +35,16 @@ def collect_figures(slide):
 def covered_label(el, paras, math_els, text_only):
     '''A short label inside a described figure whose words its description already says (two
     Tail labels over a chart described as having arrows pointing to the tails). It should have
-    been grouped with the figure; the description covers it either way.'''
+    been grouped with the figure; the description covers it either way. A label with a number the
+    description doesn't give ("Mean = 52") says more, so it stays.'''
     words = re.findall(r'[A-Za-z]+', text_only)
     if math_els or len(paras) != 1 or not 1 <= len(words) <= 3: return False
     b = abs_box(el)
     if b is None: return False
     cx, cy = b[0] + b[2] / 2, b[1] + b[3] / 2
-    for fb, stems, _ in ctx.notes.fig_boxes:
+    number = r'\d+(?:[.,]\d+)*'
+    for fb, stems, d in ctx.notes.fig_boxes:
+        if not set(re.findall(number, text_only)) <= set(re.findall(number, d)): continue
         if fb[0] <= cx <= fb[0] + fb[2] and fb[1] <= cy <= fb[1] + fb[3] and word_stems(text_only) <= stems:
             return True
     return False

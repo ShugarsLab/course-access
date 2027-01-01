@@ -13,7 +13,7 @@ In your first reply, say in a sentence what you're setting up, and ask for what 
 
 ## 2. Draft the house style
 
-Make a copy of the [house-style template](../guide/house-style-template.md), named `house-style.md`, in the course folder, or hand it to the instructor to save there (the Word companion's converter looks for it there). Keep one copy of each course file, in the course folder; if your tool keeps project files too, point to the folder's copy rather than adding a second. Leave out the template's introduction, whose links work only beside the guide, or make its links full ones (https://github.com/ShugarsLab/course-access/blob/main/guide/...). Fill it in from the syllabus and the decks:
+Make a copy of the [house-style template](../guide/house-style-template.md), named `house-style.md`, in the course folder, or hand it to the instructor to save there (the Word companion's converter looks for it there). Keep one copy of each course file, in the course folder; if your tool keeps project files too, point to the folder's copy rather than adding a second. Leave out the template's introduction. The links in its entries work only beside the guide, so make them full ones (https://github.com/ShugarsLab/course-access/blob/main/guide/...). Fill it in from the syllabus and the decks:
 
 - the course and its students: level, prior knowledge, programming language, the text-only answer, and whether the PowerPoint is posted;
 - every other entry: its default, unless the materials show the course already does something else (a spelling variety, a notation, a palette); write what you saw in the entry's **Evidence** field;
@@ -26,7 +26,7 @@ Then show the instructor a short list: only the entries where you departed from 
 
 ## 3. Start a course record
 
-Beside the house style, write `course-notes.md`: the subject and level; the order of topics from the syllabus; and, week by week, the kinds of figures, tables and notation students meet for the first time. A later deck's descriptions say more the first time something appears ([F1](../guide/figures.md#f1)), so this is what tells you how much to say. Nothing about individual students goes in it.
+Beside the house style, write `course-notes.md`: the subject and level; the order of topics from the syllabus; and, week by week, the kinds of figures, tables and notation students meet for the first time. A later deck's descriptions say more the first time something appears ([F2](../guide/figures.md#f2)), so this is what tells you how much to say. Nothing about individual students goes in it.
 
 ## 4. A first deck
 

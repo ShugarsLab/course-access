@@ -49,7 +49,8 @@ sheet writes "Added alt text to 6 figures". Each then begins "Alt text for", so 
 follow that: "the photo", not "Photo". Use a group only when each item has something to check. When
 nothing does, one entry is enough: "Added header rows to 4 tables."
 
-read lists each item with the reply that names its number, or a range ("1 to 6"). With no reply, an
+read lists each item with the reply that names its number ("5: ...", "Please correct 5"), or a
+range ("1 to 6: ..."). With no reply, an
 item stays as it is, unless it needs an answer: then the reading isn't ready to post. A reply that
 names no item is listed too. Not everyone types in the space for replies, so it also reads a line
 typed under an item, a change typed into one, a Word comment, and anything typed with Track Changes
@@ -58,6 +59,7 @@ from the same list. Every reply is in words, for you to read and carry out. writ
 a file, since a sheet may hold replies.
 '''
 import argparse, json, os, re, sys
+from datetime import datetime, timezone
 
 from docx import Document
 from docx.oxml.ns import qn
@@ -73,8 +75,22 @@ ASKS = ' (needs an answer)'
 WIDTH, HEIGHT = 3.0, 2.0                        # inches, the largest a picture is shown
 DID = re.compile(r'(?:\w+ed|Left|Rebuilt|Split|Put|Set)\b')
 COVERS = re.compile(r'\(items? \d+(?: (?:and|to) \d+)?\)')      # ends the line above a group
-NUMBERS = re.compile(r'(?:items?\s+|#)?(\d{1,2}(?:\s*(?:,|and|&|to)\s*\d{1,2})*)\s*'
-                     r'(?:[:.)]|-|\s)\s*(?=\S)', re.I)
+LIST = r'(\d{1,2}(?:\s*(?:,|and|&)\s*\d{1,2})*)'
+RANGE = r'(\d{1,2}(?:\s*(?:,|and|&|to)\s*\d{1,2})*)'
+NUMBERS = re.compile(r'(?:item\s+' + LIST + r'|(?:items\s+|#)?' + RANGE +
+                     r')\s*(?:[:.)]|-|\s)\s*(?=\S)', re.I)
+# A reply that names its item after a few words: "Please correct 5.", "Please shorten item 3".
+# Without the word item, the number has to end the phrase, so "change 40 to 45" isn't item 40.
+# Only items can have a range: "shorten items 1 to 3", but "shorten item 3 to 2 sentences".
+NAMED = re.compile(r'(?:[a-z\'\u2019]+\s+){0,5}?(?:items\s+' + RANGE + r'|(?:item\s+|#)' + LIST +
+                   r')(?![\d%]|[.,]\d|\s*[-\u2013]\s*\d)'
+                   r'|(?:please\s+)?(?:correct|fix|change|undo|restore|remove|shorten|keep|for|on)'
+                   r'\s+' + LIST + r'(?=\s*(?:[.,:;!?](?!\d)|$))', re.I)
+# "1-3: shorten these" could be a range, or item 1 and a number, and "2.5 is right" is a number, so
+# a person places it.
+DASHED = re.compile(r'(?:items?\s+|#)?\d{1,2}(?:\s*[-\u2013]\s*\d{1,2}\b|\.\d)'
+                    r'|item\s+\d{1,2}\s+to\s+\d{1,2}\s*:', re.I)
+MENTIONS = re.compile(r'\bitems?\s*#?\d', re.I)
 
 
 def entries(spec, part):
@@ -146,6 +162,7 @@ def new_sheet(title):
     doc = Document()
     props = doc.core_properties
     props.title, props.author, props.comments = title, '', ''
+    props.created = props.modified = datetime.now(timezone.utc).replace(tzinfo=None)
     for name, size in (('Normal', 12), ('Heading 1', 18), ('Heading 2', 14)):
         style = doc.styles[name]
         style.font.size, style.font.color.rgb = Pt(size), RGBColor(0, 0, 0)
@@ -231,7 +248,7 @@ def comments_of(doc):
     return {}
 
 
-def parts_of(path):
+def parts_of(path, how=()):
     '''({number: its text}, the numbers that need an answer, the lines typed as replies, every other
     line as (the item it is under, its text), the comments in the same form).'''
     doc = Document(path)
@@ -248,8 +265,9 @@ def parts_of(path):
         if p.style.name.startswith('Heading') and text: part = text; continue
         if not text: continue
         if part == REPLY:
-            if not text.startswith(HOW[:40]):
-                replies += [x.strip() for x in text.split('\n') if x.strip()]
+            # the sheet's own instructions; a reply can be typed onto the end of them
+            own = next((h for h in how if text.startswith(h)), '')
+            replies += [x.strip() for x in text[len(own):].split('\n') if x.strip()]
         elif m and part != STRUCTURE:
             items[int(m[1])] = text[m.end():]
             if m[2]: asks.add(int(m[1]))
@@ -264,21 +282,30 @@ def read(path, sent):
     Primary function: ([{'n', 'text', 'reply', 'ask'}], the replies that name no item). sent is the
     copy that went out.
     '''
-    items, asks, replies, other, comments = parts_of(path)
+    before, asked, how, other_before, _ = parts_of(sent)
+    items, asks, replies, other, comments = parts_of(path, how)
+    asks |= asked                       # still needs an answer, even if those words were taken out
     said, whole, now = {n: [] for n in items}, [], []
     for line in replies:
-        m = NUMBERS.match(line)
-        named = named_in(m[1]) if m else []
+        dashed = DASHED.match(line)
+        m = not dashed and NUMBERS.match(line)
+        named = named_in(m[1] or m[2]) if m else []
         if named and all(n in items for n in named):
             now = named
             for n in now: said[n].append(line[m.end():])
-        elif not m and now:                              # the last reply, carried on
+        elif ((m := not dashed and NAMED.match(line))
+              and not NAMED.search(line, m.end())       # items in one place
+              and all(n in items for n in named_in(m[1] or m[2] or m[3]))):
+            now = named_in(m[1] or m[2] or m[3])
+            for n in now: said[n].append(line)
+        elif (now and not named and not dashed          # the last reply, carried on
+              and not MENTIONS.search(line) and not NAMED.search(line)):
             for n in now: said[n].append(line)
         else: whole.append(line); now = []
-    before, _, _, other_before, _ = parts_of(sent)
     for n, text in items.items():
         if text != before.get(n): said[n].append(f'(typed into the item) {text}')
-    whole += [f'item {n} was deleted: {before[n][:60]}' for n in before if n not in items]
+    whole += [f'item {n} was deleted{", and it needs an answer" * (n in asked)}: {before[n][:60]}'
+              for n in before if n not in items]
     known = {text for _, text in other_before}
     for how, lines in (('typed under the item', [x for x in other if x[1] not in known]),
                        ('a comment', comments)):
@@ -321,8 +348,13 @@ def main():
             what = it['reply'] or ('NO ANSWER YET' if it['ask'] else 'no reply: it stays as it is')
             print(f'{it["n"]:>3} {it["text"][:70]}\n      -> {what}')
         for x in whole: print(f'names no item: {x}')
-        if any(it['ask'] and not it['reply'] for it in items):
+        if whole: print('Place each of these before you leave any item as it is')
+        if (any(it['ask'] and not it['reply'] for it in items)
+                or any(', and it needs an answer: ' in x for x in whole)):
             print('An item still needs an answer, so the reading isn\'t ready to post')
+            typed = [str(it['n']) for it in items if '(typed into the item)' in (it['reply'] or '')]
+            if typed:
+                print(f'Words were typed into {", ".join(typed)}: check whether they answer it')
 
 
 if __name__ == '__main__':

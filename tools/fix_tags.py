@@ -87,6 +87,7 @@ except ImportError:
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ooxml
+from alt_audit import classify
 from pdf_audit import LANGUAGE, spaced
 
 EDGE = 0.17                     # how much of a page's height or width counts as its edge
@@ -963,12 +964,16 @@ def table_trouble(p, x):
             for _, y, _ in p.all() if y.S == Name.TR and inside(p, y, x)]
     rows = [r for r in rows if r]
     if len(rows) < 2: return 'it has fewer than two rows'
-    def width(c):
+    def span(c, which):
         parts = c.get('/A'); parts = list(parts) if isinstance(parts, Array) else [parts]
-        return next((int(a.ColSpan) for a in parts
-                     if isinstance(a, Dictionary) and '/ColSpan' in a), 1)
+        return next((int(a[which]) for a in parts if isinstance(a, Dictionary) and which in a), 1)
     if not any(c.S == Name.TH for c in rows[0]): return 'its first row has no headers'
-    if len({sum(map(width, r)) for r in rows}) > 1:
+    wide = [sum(span(c, '/ColSpan') for c in r) for r in rows]
+    for i, r in enumerate(rows):                        # a cell over several rows counts in each
+        for c in r:
+            for k in range(i + 1, min(len(rows), i + span(c, '/RowSpan'))):
+                wide[k] += span(c, '/ColSpan')
+    if len(set(wide)) > 1:
         return 'its rows have different numbers of cells'
     return None
 
@@ -1003,19 +1008,30 @@ def draft(p):
     heads = [(x, p.words(x)) for x, _ in tags if HEADING.fullmatch(kind(x)) and p.words(x)]
     even = lambda s: re.sub(r'\W+', '', s).lower()
     old = str(old or '').strip()
-    # the title: the last heading of the first three pages that says what an earlier one or the
+    # the title: the last heading of the first three pages that says what one on page 1 or the
     # file's own title does (a publisher's cover repeats it), or the first with a few words
     early = [(x, even(w)[:40]) for x, w in heads if (p.page_of(x) or 9) <= 3]
     again = [x for k, (x, w) in enumerate(early) if w and (
-        w == even(old)[:40] or w in [v for _, v in early[:k]])]
+        w == even(old)[:40] or w in [v for y, v in early[:k] if p.page_of(y) == 1])]
     top = min((rank(x) for x, _ in early), default=0)
     long = [x for x, w in heads if (p.page_of(x) or 9) <= 3 and rank(x) == top
             and len(w.split()) > 3]
     called = [x for x, _ in heads if kind(x) == 'Title']
     main = again[-1] if again else (long + called + [None])[0]
     title = p.words(main) if main is not None else old
-    ask.append(f'the title: {title!r}' + ('' if main is not None else '. No heading looks like it: '
-                                          'find its tag, and make it H1'))
+    # a cover has little on it, and the chapter's title is the first thing after it
+    cover = []
+    if main is not None and p.page_of(main) == 1 and sum(
+            len(cs) for m, cs in p.chars.items() if m[0] == 0) < 2000:
+        after = next((x for x, _ in tags if p.page_of(x) == 2 and x.S != Name.Sect
+                      and p.words(x)), None)
+        cover = [w for x, w in heads if after is not None and x.objgen == after.objgen]
+    ask.append(f'the title: {title!r}' + ('. No heading looks like it: find its tag, and make it H1'
+                                          if main is None else
+                                          '. If page 1 is a publisher\'s cover for a whole book, '
+                                          'the chapter\'s own title is H1 instead: '
+                                          f'{cover[0][:60]!r}?'
+                                          if cover else ''))
     lang = str(p.f.Root.get('/Lang', '')).strip()
     if not LANGUAGE.fullmatch(lang): ask.append('the language: "en-US" is a guess'); lang = 'en-US'
     fixes += draft_headings(p, heads, main, ask)
@@ -1033,7 +1049,8 @@ def draft(p):
         if x.S == Name.Figure and page:
             count[page] += 1
             pictures = figures.setdefault(page, [])
-            if str(x.get('/Alt', '')).strip(): continue
+            now = str(x.get('/Alt', '')).strip()
+            if now and classify(now, '') not in ('GENERIC', 'FILENAME'): continue
             find = {'is': 'Figure', 'page': page, 'nth': count[page]}
             words = p.words(x)
             if words:
@@ -1045,7 +1062,8 @@ def draft(p):
                 ask.append(f'page {page}: a picture near the start, skipped as a logo: is it one?')
             else:
                 pictures.append({**find, 'alt': ''})
-                ask.append(f'page {page}: figure {count[page]}{whereabouts(p, x)} needs a '
+                ask.append(f'page {page}: figure {count[page]}{whereabouts(p, x)}'
+                           + f', which says only {now!r},' * bool(now) + ' needs a '
                            'description, or "artifact": true if it is an ornament')
         elif x.S == Name.Table and page:
             count['Table', page] += 1
@@ -1109,7 +1127,7 @@ def is_name(words):
 def draft_headings(p, heads, main, ask):
     '''Fixes that make the title the one level-1 heading, what is above it and people's names plain
     text, and the rest follow with no level skipped.'''
-    out, seen, level = [], collections.Counter(), {}
+    out, level, now = [], {}, [kind(x) for x, _ in heads]       # now: each one's tag so far
     after = main is None
     rest = heads if main is None else (
         heads[[x.objgen for x, _ in heads].index(main.objgen) + 1:])
@@ -1127,7 +1145,7 @@ def draft_headings(p, heads, main, ask):
     used = sorted({rank(x) for x, w in rest if not end(w)})
     level = {r: min(i, 6) for i, r in enumerate(used, 2)}
     last = 1
-    for x, words in heads:
+    for at, (x, words) in enumerate(heads):
         k, page = kind(x), p.page_of(x)
         if main is not None and x.objgen == main.objgen: to, after = 'H1', True
         elif not after or aside(x, words): to = 'P'
@@ -1137,10 +1155,11 @@ def draft_headings(p, heads, main, ask):
         starts = words[:40]
         if to != k:
             q = {'is': k, 'page': page, 'starts': starts, 'tag': to}
-            same = sum(kind(y) == k and p.page_of(y) == page and w.startswith(starts)
-                       for y, w in heads)
-            if same > 1: seen[k, page, starts] += 1; q['nth'] = 1
-            out.append(q)
+            # which one it is, by the time the fixes above this one are made
+            same = [i for i, (y, w) in enumerate(heads)
+                    if now[i] == k and p.page_of(y) == page and w.startswith(starts)]
+            if len(same) > 1: q['nth'] = same.index(at) + 1
+            out.append(q); now[at] = to
         ask.append(f'page {page}: {words[:60]!r} '
                    + ('becomes plain text' if to == 'P' else f'is {to}'))
     return out

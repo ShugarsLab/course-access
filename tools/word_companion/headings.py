@@ -5,7 +5,7 @@
 import difflib, re
 import ooxml
 from . import context as ctx
-from .common import clean_text, clean_title, is_decorative, q, stats_inc
+from .common import clean_text, clean_title, is_decorative, local, ph_info, q, stats_inc, unwrap
 from .text import _lvl_ppr, _ph_match, para_level
 
 def agenda_items(slide, emphasis=False):
@@ -66,6 +66,12 @@ def is_bold(ap, sp=None, slide=None):
     return bool(para_default) and not ap.findall(q('a', 'r'))   # runs that all say otherwise win
 
 def norm_title(t): return re.sub(r'[^a-z0-9]+', ' ', t.lower()).strip()
+
+def same_words(t):
+    '''A title as compared to tell whether two are the same: only spaces, and a mark at the end that
+    changes nothing (a colon, a period, an ellipsis), don't count. Case, signs, numbers and Greek
+    letters do: "p < 0.05" and "p > 0.05" are two titles.'''
+    return re.sub(r'\s*(?:[:.\u2026]+)$', '', ' '.join(t.split()))
 
 def close_titles(a, b):
     a, b = norm_title(a), norm_title(b)
@@ -147,10 +153,23 @@ def join_lines(lines):
         else: out += ', ' + l
     return out
 
+def plain_boxes(s):
+    '''The title slide's text boxes up to the first with an equation in it. That one and any after it
+    are written like another slide's, in order, since only plain text goes in the front matter.'''
+    out, shapes = [], {sh._element: sh for sh in s.shapes}
+    for child in s.shapes._spTree:          # one with a live equation isn't in s.shapes
+        el = unwrap(child)
+        if el is None or local(el) not in ('sp', 'grpSp'): continue
+        title = local(el) == 'sp' and (ph_info(el) or ('', ''))[0] in ('title', 'ctrTitle')
+        math = el.find('.//' + q('m', 'oMath')) is not None
+        if math and not title and not is_decorative(el): break
+        if el in shapes and shapes[el].has_text_frame: out.append(shapes[el])
+    return out
+
 def title_slide_lines(s, skip=None):
     '''[[line, ...] per text shape] on the title slide, in reading order, decorative skipped.'''
     out = []
-    for sh in s.shapes:
+    for sh in plain_boxes(s):
         if not sh.has_text_frame or is_decorative(sh._element) or sh._element is skip: continue
         lines = [' '.join(p.text.split()) for p in sh.text_frame.paragraphs]
         lines = [l for l in lines if l]

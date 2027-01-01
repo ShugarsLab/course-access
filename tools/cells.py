@@ -62,7 +62,7 @@ P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
 M = 'http://schemas.openxmlformats.org/officeDocument/2006/math'
 A14 = 'http://schemas.microsoft.com/office/drawing/2010/main'
 
-# A cell counts as covered when one shape hides at least this share of it.
+# A cell counts as covered when the shapes over it together hide at least this share of it.
 COVER_FRAC = 0.75
 
 # The shared answers (ooxml.py): a shape's box from its own transform, placed on the slide
@@ -121,12 +121,15 @@ def _cell_boxes(frame):
     return out
 
 
-def _overlap(a, b):
-    '''Share of box a (a cell) that box b (a shape) covers, from 0 to 1.'''
-    ix = max(0, min(a[2], b[2]) - max(a[0], b[0]))
-    iy = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+def _covered(a, boxes):
+    '''Share of box a (a cell) that the boxes (shapes) cover together, from 0 to 1.'''
+    inside = [(max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])) for b in boxes]
+    inside = [b for b in inside if b[0] < b[2] and b[1] < b[3]]
+    xs, ys = (sorted({b[k] for b in inside} | {b[k + 2] for b in inside}) for k in (0, 1))
+    hidden = sum((x1 - x0) * (y1 - y0) for x0, x1 in zip(xs, xs[1:]) for y0, y1 in zip(ys, ys[1:])
+                 if any(b[0] <= x0 and x1 <= b[2] and b[1] <= y0 and y1 <= b[3] for b in inside))
     area = (a[2] - a[0]) * (a[3] - a[1])
-    return (ix * iy) / area if area else 0.0
+    return hidden / area if area else 0.0
 
 
 def detect(deck):
@@ -135,7 +138,7 @@ def detect(deck):
     Reports them for review; does not make any changes to the file.
     Returns [(slide, shape_id, row, col, text, frac)], where shape_id is the
     table's id (what blank takes as table_id) and frac is the share of the cell
-    that the covering shape hides.
+    that the shapes over it hide.
     '''
     prs = Presentation(deck)
     found = []
@@ -154,15 +157,11 @@ def detect(deck):
             later = [k for k in kids[i + 1:] if _is_opaque_fill(k)]
             tbl = kid.find(f'.//{{{A}}}tbl')
             rows = tbl.findall(f'{{{A}}}tr')
-            # A cell counts as covered when one shape hides at least COVER_FRAC of it
+            # A cell counts as covered when the shapes over it hide at least COVER_FRAC of it
             # and the cell has text to give away.
+            covers = [_to_slide(k, _bbox(k)) for k in later if _bbox(k)]
             for (r, c), cb in sorted(boxes.items()):
-                frac = 0.0
-                for k in later:
-                    kb = _bbox(k)
-                    if kb:
-                        kb = _to_slide(k, kb)
-                        frac = max(frac, _overlap(cb, kb))
+                frac = _covered(cb, covers)
                 if frac < COVER_FRAC:
                     continue
                 tc = rows[r].findall(f'{{{A}}}tc')[c]

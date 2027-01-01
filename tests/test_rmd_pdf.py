@@ -17,8 +17,9 @@ import pikepdf
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
-sys.path.insert(0, TOOLS)
+sys.path.insert(0, HERE); sys.path.insert(0, TOOLS)
 import remediate_rmd_pdf, rmd_pdf
+from papers import Paper
 
 CHART = 'A scatter plot of income against years of schooling, rising steadily.'
 READING = 'y hat equals 15784 plus 108 x'
@@ -443,6 +444,54 @@ class OnAPdf(unittest.TestCase):
         self.assertIn('refusing to overwrite', done.stderr)
         with open(out, 'rb') as fh:
             self.assertEqual(fh.read(), before)
+
+    def test_a_kept_table_gets_its_missing_cell_and_its_headers(self):
+        '''Autotag leaves an empty cell out, which moves the ones after it a column to the left.'''
+        p = Paper()
+        table = p.table([['Term', 'Model 1', 'Model 2'], ['Age', '0.24', '0.31'], ['Party', '', '0.5']])
+        row = table.K[2]
+        row.K = pikepdf.Array([row.K[0], row.K[2]])
+        fixer = remediate_rmd_pdf.Fixer(p.save(self.path('model.pdf')))
+        table = next(e for e, _ in fixer.elems() if str(e.S) == '/Table')
+        fixer.fix_table(table)
+        rows = [[(str(c.S), fixer.text(c)) for c in fixer.kids(r)] for r in fixer.kids(table)]
+        self.assertEqual(rows[0], [('/TH', 'Term'), ('/TH', 'Model 1'), ('/TH', 'Model 2')])
+        self.assertEqual(rows[2], [('/TH', 'Party'), ('/TD', ''), ('/TD', '0.5')])
+
+    def test_a_table_with_merged_cells_is_left_as_it_was(self):
+        p = Paper()
+        p.table([[('Models', 2), 'Cost'], ['A', 'B', 'C'], ['1', '2', '3']])
+        fixer = remediate_rmd_pdf.Fixer(p.save(self.path('merged.pdf')))
+        table = next(e for e, _ in fixer.elems() if str(e.S) == '/Table')
+        fixer.fix_table(table)
+        first = fixer.kids(fixer.kids(table)[0])
+        self.assertEqual([fixer.text(c) for c in first], ['Models', 'Cost'])
+        self.assertEqual(int(first[0].A.ColSpan), 2)
+        self.assertIn("merged cells, such as 'Models'", fixer.log[-1])
+
+    def test_a_label_over_two_rows_is_filled_as_before(self):
+        '''Autotag tags a regression table's labels this way: each covers an estimate and the
+        interval under it.'''
+        p = Paper()
+        table = p.table([['Term', 'Model 1'], ['Age', '0.24'], ['', '(0.1, 0.4)']])
+        table.K[1].K[0].A = pikepdf.Dictionary(O=pikepdf.Name.Table, RowSpan=2)
+        table.K[2].K = pikepdf.Array([table.K[2].K[1]])
+        fixer = remediate_rmd_pdf.Fixer(p.save(self.path('labels.pdf')))
+        table = next(e for e, _ in fixer.elems() if str(e.S) == '/Table')
+        fixer.fix_table(table)
+        rows = [[(str(c.S), fixer.text(c)) for c in fixer.kids(r)] for r in fixer.kids(table)]
+        self.assertEqual(rows[1:], [[('/TH', 'Age'), ('/TD', '0.24')],
+                                    [('/TH', ''), ('/TD', '(0.1, 0.4)')]])
+
+    def test_no_pass_writes_over_a_file(self):
+        src = tagged_pdf(self.path('worksheet.pdf'), self.blocks())
+        with open(src, 'rb') as fh: before = fh.read()
+        for script in ('remediate_rmd_pdf.py', 'rmd_pdf_postfix.py', 'rmd_pdf_inline_math.py'):
+            done = subprocess.run([sys.executable, os.path.join(TOOLS, script), src, src, self.cfg],
+                                  capture_output=True, text=True)
+            self.assertNotEqual(done.returncode, 0)
+            self.assertIn('refusing to overwrite', done.stderr)
+            with open(src, 'rb') as fh: self.assertEqual(fh.read(), before)
 
 
 if __name__ == '__main__':

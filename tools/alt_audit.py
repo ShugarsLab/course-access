@@ -72,7 +72,12 @@ FILE_EXT   = re.compile(r'\.(png|jpe?g|gif|tiff?|pdf|mov|svg|heic|emf|wmf)$', re
 SCREENSHOT = re.compile(r'^(?:(?:screen\s?shot|screenshot)(?:[\s_-]*\d|\s*$)|pasted(?:[\s_-]*(?:image|graphic|movie|file))?[\s_-]*\d*\s*$)', re.I)
 GENERIC    = re.compile(
     r'^(image|picture|graphic|photo|shape|line|object|equation|content placeholder'
-    r'|pasted[- ]?(image|movie|file))([ _-]?\d+)?$', re.I)
+    r'|pasted[- ]?(image|movie|file)|fig(ure)?\.?|chart|graph|diagram|table)'
+    r'([ _-]?\d+([.-]\d+)?[a-z]?)?$', re.I)
+# PowerPoint's own draft of a description, which nobody has checked (once someone has, they take
+# this sentence out).
+AUTO_ALT   = re.compile(r'(?:description automatically generated|ai-generated content may be'
+                        r' incorrect)', re.I)
 REPEATWORD = re.compile(r'^(\w+)( \1)+$', re.I)      # e.g. 'Line Line'
 # A review label left at the start of a description: '[a] ', '[b2] ' (review_notes.py's labels).
 LABEL      = re.compile(r'^\[[a-z]\d*\]\s*')
@@ -88,8 +93,8 @@ MIN_USEFUL_LEN = 15
 def classify(alt, shape_name):
     '''Step 1: a verdict from the alt text alone. Checked in this order, first match wins:
     MISSING (empty), FILENAME (ends in .png etc., or a screenshot's name: "Screen Shot 2022-04-09 at
-    10.32.11"), GENERIC
-    ("Image", "Picture 3", "Line Line"), ECHOES_NAME (same as the shape's name in the
+    10.32.11"), GENERIC ("Image", "Picture 3", "Line Line", or PowerPoint's own draft, such as
+    "A graph ... Description automatically generated"), ECHOES_NAME (same as the shape's name in the
     Selection Pane), TOO_SHORT (under MIN_USEFUL_LEN characters), else SUBSTANTIVE.
     (Pictures already marked decorative get DECORATIVE in audit() and never reach this.)'''
     alt = (alt or '').strip()
@@ -97,7 +102,7 @@ def classify(alt, shape_name):
         return 'MISSING'
     if FILE_EXT.search(alt) or SCREENSHOT.match(alt):
         return 'FILENAME'
-    if GENERIC.match(alt) or REPEATWORD.match(alt):
+    if GENERIC.match(alt) or REPEATWORD.match(alt) or AUTO_ALT.search(alt):
         return 'GENERIC'
     if alt.lower() == (shape_name or '').strip().lower():
         return 'ECHOES_NAME'
@@ -140,8 +145,7 @@ def covering_group(shape):
 
 def _title(slide):
     '''A slide's title, normalized, for telling which slides make up one build.'''
-    t = ooxml.title_shape(slide)
-    return ' '.join(t.text_frame.text.split()).lower() if t is not None and t.has_text_frame else ''
+    return ' '.join(ooxml.title_text(slide).split()).lower()
 
 
 def audit(path):
@@ -175,7 +179,11 @@ def audit(path):
             first = first_in_run.setdefault((run, digest), index)
             # Share of the slide the picture covers (0.03 = 3%).
             try:
-                size = (shape.width * shape.height) / slide_area
+                own = ooxml.own_box(shape._element)
+                if own is None: size = shape.width * shape.height / slide_area
+                else:                       # as shown: a scaled group draws it larger or smaller
+                    x0, y0, x1, y1 = ooxml.to_slide(shape._element, own)
+                    size = abs((x1 - x0) * (y1 - y0)) / slide_area
             except Exception:
                 size = 0.0
             # Step 1: a decorative flag already set wins, then a group's description or flag;
@@ -338,6 +346,7 @@ KINDS = {
                 'ungroup a callout box (stage 1); describe a figure whose labels are text'),
     'figure': ('groups with no text', 'describe each figure, or mark it decorative'),
     'chart': ('charts or diagrams', 'describe them'),
+    'ink': ('drawings or handwriting made with a pen', 'describe them'),
     'textured': ('text boxes filled with a picture or texture',
                  'expected: PowerPoint counts the fill as a picture, but the PDF reads the text. '
                  'Don\'t let its Quick Fix mark one decorative unless its words can go'),
@@ -387,7 +396,7 @@ def undescribed(path):
             c = ooxml.cnvpr(el) if el is not None else None
             if c is None or (c.get('descr') or '').strip() or ooxml.is_decorative(el):
                 continue
-            k = kind_of(el, builds)
+            k = 'ink' if ooxml.is_ink(el) else kind_of(el, builds)
             if k:
                 out.append((n, ooxml.is_hidden(slide), k, c.get('id'), c.get('name') or ''))
     return out

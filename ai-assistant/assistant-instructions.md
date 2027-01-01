@@ -33,7 +33,7 @@ Before you edit anything, start your first reply by telling the instructor in a 
    - **A PDF of slides:** ask for the source file (the .pptx, or the Keynote or Google Slides file exported to .pptx). The fixes are made there and the PDF exported again; keep the PDF as a view of the slides. If they don't have it, follow [a PDF of slides](../guide/slide-pdf.md). If the PDF was exported from a deck you or another assistant has already taken through its review, go to [the PDF](deck-workflow.md#7-the-pdf).
    - **Anything else,** such as a reading, an R Markdown worksheet or a Beamer deck: read its chapter ([section 4](#4-what-to-read)) and follow its *With an AI assistant* section, if it has one.
 2. **Check that you can see the pictures.** Before you describe anything, make sure you can see what each picture shows, as students will encounter it. If you can't, say so and ask for a view you can use. For slides, ask for a PDF export first (in PowerPoint, File › Save As or Export › PDF; on a Mac, *Best for printing*). If you still can't see the pictures, ask for PNG images of the slides (File › Export), a build or 10 slides at a time.
-3. **Work out the rest, and say what you assumed:** what the material is and the app that made it (a .pptx's properties name the app that last saved it); the course's subject and level, from the material, explaining more rather than less when unsure ([F1](../guide/figures.md#f1)); and every other choice from the course's house style if they have one (a `house-style.md` in the course folder, with a `course-notes.md` beside it if the course was set up), or otherwise from the **Default:** lines of the [house-style template](../guide/house-style-template.md).
+3. **Work out the rest, and say what you assumed:** what the material is and the app that made it (a .pptx's properties name the app that last saved it); the course's subject and level, from the material, explaining more rather than less when unsure ([F2](../guide/figures.md#f2)); and every other choice from the course's house style if they have one (a `house-style.md` in the course folder, with a `course-notes.md` beside it if the course was set up), or otherwise from the **Default:** lines of the [house-style template](../guide/house-style-template.md).
 4. **Ask anything else only when the work reaches it:** teaching decisions as OPEN items, each with its default ([the review loop](review-loop.md)); and, when you hand back the review copy, the question about a text-only version ([Handing back the review copy](deck-workflow.md#4-handing-back-the-review-copy)). If the instructor has already said a student needs a text-only version, don't ask again: the work includes a [Word companion](../guide/word-companion.md).
 
 If you can run code, get the scripts first ([section 3](#3-getting-the-scripts)).
@@ -51,6 +51,8 @@ The scripts check and convert. They need Python 3.9 or later and the packages in
 
 Read each of these when the work reaches it, not all of them at the start. If you can read only a few files, read this one and the page or chapter for the material.
 
+**Print one page per command.** Some tools cut off long output and keep only the start. If yours does, read the rest before you go on. To learn a script, read the top of its file: the tools page is long.
+
 **For any material,** start with the course's files, if its folder has them: `house-style.md`, and `course-notes.md`, what students have already met. Without a house style, use the [template](../guide/house-style-template.md)'s defaults: read only its headings and its **Default:** lines (`grep -E '^### |Default:' guide/house-style-template.md`), and a whole entry only when its choice comes up.
 
 **For the material you were given,** read its page or chapter before you change anything:
@@ -62,12 +64,13 @@ Read each of these when the work reaches it, not all of them at the start. If yo
 | A PDF of slides, with no source file | [A PDF of slides](../guide/slide-pdf.md) | Experimental |
 | A worksheet | [R Markdown worksheets](../guide/rmarkdown.md) | Not yet |
 | A Beamer deck | [Beamer](../guide/beamer.md). Fixes go in the .tex source, and the PowerPoint steps don't apply | Not yet |
-| A reading | [Readings](../guide/readings.md). In your first reply, ask whether a fresh copy from the publisher or the library is available, and carry on with the one you have meanwhile. A better version may already exist, and a publisher's tagged file that has been through Acrobat's Autotag needs a fresh download ([Before you start](../guide/readings.md#before-you-start)). Its review sheet works differently from a deck's notes ([step 5](../guide/readings.md#5-check-and-review)) | Once |
+| A reading | [Readings](../guide/readings.md). In your first reply, ask whether a fresh copy from the publisher or the library is available, and carry on with the one you have meanwhile. If it is a PDF with no tags, and not a scan or a saved web page, also ask for a copy with Acrobat's Autotag run on it, and wait for that copy: a rebuilt version loses the look of the original, so make one only if they agree. A better version may already exist, and a publisher's tagged file that has been through Acrobat's Autotag needs a fresh download ([Before you start](../guide/readings.md#before-you-start)). Its review sheet works differently from a deck's notes ([step 5](../guide/readings.md#5-check-and-review)) | Three times |
+| A syllabus or another Word document, to make accessible | [What every posted file needs](../guide/pipeline.md#what-every-posted-file-needs). Ask how it will be posted: as a Word document, a PDF, or a web page | Not yet |
 | A syllabus or a set of decks, to set up a whole course | [Setting up a course](semester-setup.md) | Once |
 
 ### Other materials
 
-Read the chapter first, then the rules in [figures](../guide/figures.md) and [equations](../guide/equations.md) that it calls for.
+Read the chapter first, then the rules in [figures](../guide/figures.md) and [equations](../guide/equations.md) that it calls for. If you can run code, print those rules with `python3 read_guide.py figures` or `equations`, which leaves out what you don't need.
 
 **Only if you need it:** the [principles](../guide/principles.md), why the rules are what they are, for a case the rules don't settle.
 

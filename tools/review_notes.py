@@ -97,8 +97,18 @@ def boundary_lost(text, sent=None):
     '''Whether the *** line that keeps the instructor's notes out of the review block is gone or
     changed ("**", "****", "***Remind them"), so the block would run on over those notes. With
     sent, the slide's notes in the copy sent, a line deleted whole is noticed too: the copy sent
-    had one, and there is text below the items that wasn't in the block sent.'''
+    had one, and there is text below the items that wasn't in the block sent, or the first line of
+    the instructor's notes is now in the block, or the notes have fewer *** lines than were sent
+    (theirs can have some too, and which one is gone can't be told once they are edited).'''
     lines = [l.strip() for l in re.split(r'[\n\x0b]', split_notes(text)[0])]
+    sent_block, sent_mine = split_notes(sent or '')
+    first = next((norm(l) for l in sent_mine.split('\n') if l.strip()), None)
+    dividers = lambda t: sum(l.strip() == INSTRUCTOR for l in (t or '').split('\n'))
+    if lines[0] and dividers(sent) > max(dividers(text), 1): return True
+    if first and lines[0]:              # their notes had a *** of their own, and ours is gone
+        mine = {norm(l) for l in split_notes(text)[1].split('\n')}
+        if first in {norm(l) for l in lines} and first not in mine \
+                and first not in {norm(l) for l in sent_block.split('\n')}: return True
     if not lines[0] or any(l.strip() == INSTRUCTOR for l in text.split('\n')): return False
     block, mine = split_notes(sent or '')
     if block and not mine: return False                  # the copy sent had no notes to keep apart
@@ -158,7 +168,7 @@ PROPOSED_RE = re.compile(r'^\s*If OK, (\S+) will (.*)$')
 def parse_block(block, who):
     '''Items [{n, section, tag, text, proposed, default}] and the instructor's reply lines. Replies
     are the lines under the reply marker, up to the --- line; anything typed on the marker line
-    after its closing ---; any other line among the items, which is a reply to the item above it
+    after its closing ---, or inside it; any other line among the items, a reply to the item above
     (among()), since render() writes each item on one line and its other lines below it; and any
     line typed below the reply area's closing ---, which is a reply for the whole slide, even on a
     slide with no items. An exact copy of an earlier version's reply line is skipped. Blocks in earlier
@@ -173,6 +183,9 @@ def parse_block(block, who):
             if s.startswith(MARKERS[0]):         # text typed after the marker's closing ---
                 end = s.find('---', 3)
                 rest = s[end + 3:].strip() if end >= 0 else ''
+                line = s[:end + 3] if end >= 0 else s
+                if line not in (REPLY_LINE, REPLY_NONE):        # an answer typed inside it
+                    replies.append(f'(typed into the reply line) {line}')
                 if rest: replies.append(rest)
             continue
         if in_reply:
@@ -197,6 +210,41 @@ def parse_block(block, who):
         if s and (section or below):            # typed among the items by the instructor
             replies.append(among(s, cur['n'], who) if cur else s)
     return items, replies
+
+
+# The lines render() may write above the items, longest first, so each is matched whole.
+LEGENDS = sorted((LEGEND, LEGEND_DONE, LEGEND_FIRST, 'NO ACTION NEEDED'), key=len, reverse=True)
+
+
+def typed_above(block, sent_block='', next_steps=False):
+    '''What the instructor typed above the items, or above the reply marker on a slide with nothing
+    open: replies for the whole slide, which parse_block() doesn't see. With sent_block, the same
+    block in the copy sent, that is every line there that wasn't sent. Without it, it is any line
+    or part of a line that render() doesn't write; next_steps says the block is the first slide's,
+    whose next steps can't be told from a reply, so there only text typed on the line above them,
+    or higher, counts. A block in an earlier version's format, with none of LEGENDS, gives
+    nothing.'''
+    def top(text):
+        lines = []
+        for l in re.split(r'[\n\x0b]', text)[1:]:
+            if re.match(r'(?:OPEN|DONE)$|OPEN: NO ACTION NEEDED$', l.strip()) \
+                    or l.strip().startswith(MARKERS):
+                break
+            if l.strip(): lines.append(l.strip())
+        return lines
+    lines = top(block)
+    if sent_block:
+        was = {norm(l) for l in top(sent_block)}
+        return [l for l in lines if norm(l) not in was]
+    at, legend = next(((i, g) for i, l in enumerate(lines) for g in LEGENDS if l.startswith(g)),
+                      (None, None))
+    if at is None: return []
+    # above the line that says what to do there is one more, the kind of review and its date,
+    # except on a slide with nothing to review
+    typed = lines[:at] if legend == 'NO ACTION NEEDED' else lines[1:at]
+    typed.append(lines[at][len(legend):].strip())
+    if legend != LEGEND_FIRST and not next_steps: typed += lines[at + 1:]
+    return [t for t in typed if t]
 
 
 class Placed(str):
@@ -389,16 +437,18 @@ def notes_text(slide):
     return tf.text if tf is not None else ''
 
 
-def slide_state(slide, sent=None, expect_block=False):
+def slide_state(slide, sent=None, expect_block=False, first=False):
     '''(decided, slide replies, unread, requests) for one slide, as read() reports them. sent is
     the same slide in the copy sent (compare() with its block); expect_block, without sent, lists a
-    slide with no block.'''
+    slide with no block; first says it is the deck's first slide, whose block can hold next steps
+    (typed_above()).'''
     block, mine = split_notes(notes_text(slide))
     who = HEADER_RE.match(block.split('\n')[0]).group(1).upper() if block else 'CLAUDE'
     items, replies = parse_block(block, who) if block else ([], [])
     extra = []
+    sent_block = split_notes(notes_text(sent))[0] if sent is not None else ''
+    if block: replies = typed_above(block, sent_block, first) + replies
     if sent is not None:
-        sent_block, _ = split_notes(notes_text(sent))
         if sent_block and not block:
             extra.append('the review block sent on this slide is missing: ask, or write it again')
         elif sent_block:
@@ -426,11 +476,11 @@ def deck_states(prs, sent_path=None):
     for n, s in enumerate(prs.slides, 1):
         was, ss = sent.get(s.slide_id, (None, None))
         if sent_path and ss is None:
-            st = slide_state(s)
+            st = slide_state(s, first=n == 1)
             added = 'a slide not in the copy sent (added since): review it, or ask'
             st = (st[0], st[1], st[2] + [added], st[3])
         else:
-            st = slide_state(s, ss, expect_block=any_block and not sent_path)
+            st = slide_state(s, ss, expect_block=any_block and not sent_path, first=n == 1)
             seen.add(s.slide_id)
         out.append((n, was, st))
     gone = sorted(k for sid, (k, _) in sent.items() if sid not in seen)
@@ -558,7 +608,7 @@ def write(deck, items_path, out, handled=False, sent=None):
         had = s.has_notes_slide
         tf = s.notes_slide.notes_text_frame
         old_block, _ = split_notes(tf.text if had else '')
-        if old_block and parse_block(old_block, '')[1]:
+        if old_block and (parse_block(old_block, '')[1] or typed_above(old_block, '', n == 1)):
             replied.append(n)
         mine = instructor_paragraphs(tf) if had else []
         block = render(n, slides.get(n, {}), cfg)

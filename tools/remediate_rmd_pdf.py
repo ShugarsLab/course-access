@@ -388,13 +388,20 @@ class Fixer:
             self.log.append(f'  moved {len(before)} text item(s) before and {len(after)} after the chart into /P')
         e.Alt = pikepdf.String(alt)
 
+    def spans(self, cell, *keys):
+        '''Whether a table cell covers more than one row or column (or one of keys, if given).'''
+        a = cell.get('/A')
+        return any(int(x.get(k, 1)) > 1 for x in (a if isinstance(a, Array) else [a])
+                   if isinstance(x, Dictionary) for k in keys or ('/RowSpan', '/ColSpan'))
+
     def fix_table(self, t):
         '''A real table (modelsummary) kept as a table. Autotag leaves out empty cells (the corner, a
         coefficient a model doesn't have), which shifts every later cell in that row one column left.
         Put each cell in the column whose center is nearest, fill gaps with empty cells, then make
-        the first row column headers and the first column row headers.'''
-        if not hasattr(self, '_pos'):
-            self._pos = self.char_positions(self.pdf.filename)
+        the first row column headers and the first column row headers. A table with a heading
+        over several columns, or another cell merged that way, is left as it was, and the log says
+        so: filling its gaps would break the heading. A row's label over two rows is not one.'''
+        if self._pos is None: self._pos = self.char_positions(self.path)
         rows = []
         def collect(e):
             for c in self.kids(e):
@@ -410,6 +417,15 @@ class Fixer:
             xs = [x for pg, mc, _, _ in self.refs(c, rpg[r.objgen])
                   for (_, _, x, ch) in self._pos.get((pg, mc), []) if ch.strip()]
             return (min(xs) + max(xs)) / 2 if xs else None
+        # a row's label over two rows (an estimate, and the interval under it) is fine to fill
+        merged = [c for r in rows for j, c in enumerate(x for x in self.kids(r) if self.is_elem(x))
+                  if self.spans(c, '/ColSpan') or j and self.spans(c, '/RowSpan')]
+        if merged:
+            where = f'page {tpg + 1}: ' if tpg is not None else ''
+            self.log.append(f'  LOOK: {where}a table with merged cells, such as '
+                            f'{self.text(merged[0]).strip()[:40]!r}, is left as Autotag tagged it. '
+                            'Check its rows and header cells by hand, in Acrobat')
+            return
         cells = [[c for c in self.kids(r) if self.is_elem(c) and str(c.S) in ('/TH', '/TD')] for r in rows]
         ncols = max(len(cs) for cs in cells)
         full = [cs for cs in cells if len(cs) == ncols]
@@ -801,6 +817,10 @@ def remove_temp_pdfs():
         try: os.remove(TEMP_PDFS.pop())
         except OSError: pass
 
+def refuse_existing(out):
+    '''Stop before writing over a file.'''
+    if os.path.exists(out): sys.exit(f'{out} exists; refusing to overwrite')
+
 def main():
     '''Run the corrections, then rebuild any code block whose reading order still jumps back (up
     to three rounds), and save. With --dry-run, print the corrections without saving.'''
@@ -809,6 +829,7 @@ def main():
                  'Usually run by rmd_pdf.py fix, which runs every pass in order: '
                  'python3 rmd_pdf.py fix --help')
     src, dst, cfgp = sys.argv[1:4]
+    if '--dry-run' not in sys.argv: refuse_existing(dst)
     with open(cfgp, encoding='utf-8') as fh: cfg = json.load(fh)
     f = Fixer(src)
     before = f.audit()

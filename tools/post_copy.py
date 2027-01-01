@@ -13,11 +13,14 @@ decorative (a callout box), listing each by slide, gives every object a short na
 comments. Screen readers read speaker notes too, but only the instructor knows which are meant for
 students, so the slides with notes are listed; --drop-notes removes them, with everything their
 notes pages hold (a link's target too). An animated GIF would keep moving for anyone who opens
-the file, so each is listed, to be made a still picture, and so is each video that isn't online. A
-hidden slide is left out of the exported
-PDF but stays in a posted PowerPoint file, where a student can open it (an answer key, say), so a
-deck with hidden slides is copied only once the instructor has chosen: --hidden keep, or --hidden
-drop, which removes them. Without a choice, the script lists the hidden slides and writes nothing.
+the file, so each is listed, to be made a still picture, and so is each video that isn't online.
+With the builds gone, an object that a build took off the slide stays on it, and may cover
+something; an object turned off in the Selection Pane can be turned on again; and a chart carries
+the workbook it was made from. Each of these is listed too, to check. A hidden slide is left out of
+the exported PDF but stays in a posted PowerPoint file, where a student can open it (an answer key,
+say), so a deck with hidden slides is copied only once the instructor has chosen: --hidden keep, or
+--hidden drop, which removes them. Without a choice, the script lists the hidden slides and writes
+nothing.
 
 Usage:
     python3 post_copy.py deck.pptx [-o out.pptx] [--drop-notes] [--hidden keep|drop]
@@ -100,8 +103,8 @@ def has_text(el):
 
 
 def dissolve(slide):
-    '''Dissolve the slide's groups of text that have no description and aren't decorative, those
-    inside them too once they are on the slide. Returns ([ids dissolved], [(id, why kept)]).'''
+    '''Dissolve the slide's groups of text that have no description and aren't decorative or turned
+    off in the Selection Pane, those inside them too once they are on the slide. Returns ([ids dissolved], [(id, why kept)]).'''
     done, kept, tried = [], [], set()
     while True:
         todo = None
@@ -109,7 +112,8 @@ def dissolve(slide):
             if local(el) != 'grpSp': continue
             c = ooxml.cnvpr(el)
             gid = c.get('id')
-            if gid in tried or (c.get('descr') or '').strip() or ooxml.is_decorative(el): continue
+            if (gid in tried or (c.get('descr') or '').strip() or ooxml.is_decorative(el)
+                    or c.get('hidden') in ooxml.TRUE): continue
             tried.add(gid)
             if not has_text(el):
                 kept.append((gid, 'no text and no description'))
@@ -125,6 +129,22 @@ def dissolve(slide):
 
 
 # ---------------------------------------------------------------- names
+def left_in(slide):
+    '''What a posted copy of this slide holds that the class didn't see, looked for before its
+    animations are removed: (objects a build takes off the slide, objects turned off in the
+    Selection Pane, each by name and id; whether a chart on it carries its workbook).'''
+    named = lambda el: f'{ooxml.cnvpr(el).get("name")!r} (id {ooxml.cnvpr(el).get("id")})'
+    timing, leaves = slide._element.find(P + 'timing'), set()
+    for step in timing.iter(P + 'cTn') if timing is not None else ():
+        if step.get('presetClass') == 'exit':
+            leaves |= {t.get('spid') for t in step.getparent().iter(P + 'spTgt')}
+    taken = [named(sh._element) for sh in ooxml.walk(slide.shapes) if str(sh.shape_id) in leaves]
+    charts = [r.target_part for r in slide.part.rels.values()
+              if not r.is_external and r.reltype == RT.CHART]
+    book = any(r.reltype == RT.PACKAGE for c in charts for r in c.rels.values())
+    return taken, [named(el) for el in ooxml.unseen(slide)], book
+
+
 def kind(el):
     '''What an object is, as its short name says: Title, Text, Shape, Picture, Table, Chart,
     Object, Line or Group.'''
@@ -285,6 +305,7 @@ def post_copy(deck, out, drop_notes=False, hidden=None):
         '''A slide's number, and its number in the copy where that differs.'''
         now = n - sum(h < n for h in gone)
         return f'{word}{n}' if now == n else f'{word}{n} ({word}{now} in this copy)'
+    inside = {n: left_in(s) for n, s in enumerate(prs.slides, 1) if n not in gone}
     totals = {'animations': 0, 'transitions': 0, 'groups': 0, 'named': 0}
     dissolved = []                     # (slide, [group ids])
     for n, slide in enumerate(prs.slides, 1):
@@ -328,6 +349,17 @@ def post_copy(deck, out, drop_notes=False, hidden=None):
         print(f'videos that aren\'t online, on slide(s) {on(sorted({n for n, _ in played}))}: '
               'before posting, replace each with a still picture:')
         for n, name in played: print(f'  {said(n)}: {name}')
+    for k, what in ((0, 'objects that a build took off the slide, and that now stay on it: check '
+                        'that none covers something'),
+                    (1, 'objects turned off in the Selection Pane, which a student can turn on: '
+                        'delete any they shouldn\'t see')):
+        if any(found[k] for found in inside.values()): print(f'{what}:')
+        for n, found in inside.items():
+            if found[k]: print(f'  {said(n)}: {", ".join(found[k])}')
+    books = [n for n, found in inside.items() if found[2]]
+    if books:
+        print(f'charts that carry their workbook, on slide(s) {on(books)}: a student can open its '
+              'data; if they shouldn\'t, replace the chart with a picture and its description')
     for n, name in links:
         print(f'{said(n)}: the link on {name} to a removed slide was taken off')
     if dissolved:                      # a figure with text labels and no description looks the same

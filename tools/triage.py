@@ -230,8 +230,11 @@ def title_problem(slide):
     decorative = False
     for ph in titles:
         sp = ph.getparent().getparent().getparent()          # p:ph < p:nvPr < p:nvSpPr < p:sp
-        text = ''.join(t.text or '' for t in sp.iter(A + 't')).strip()
-        if sp.getparent() is not tree:
+        text = ''.join(t.text or '' for t in sp.iter() if _local(t) == 't').strip()
+        holder = sp.getparent()
+        if _local(holder) == 'Fallback': continue       # the picture kept beside an equation
+        if _local(holder) == 'Choice': holder = holder.getparent().getparent()
+        if holder is not tree:
             return 'title inside a group'
         if text and not _decorative(_cnvpr(sp)):
             return None

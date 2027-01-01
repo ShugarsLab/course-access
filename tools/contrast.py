@@ -26,9 +26,11 @@ Font sizes are scaled to a standard 13.33-inch-wide slide for the large-text tes
 Keynote's size draws 36-point text at the size a standard slide draws 18-point). Not checked:
 graphics (WCAG 1.4.11's 3:1 for lines and markers).
 '''
-import argparse, colorsys, functools, io, sys
+import argparse, colorsys, functools, io, math, os, sys
 from lxml import etree
 from pptx import Presentation
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ooxml
 
 # XML namespace for DrawingML: colors, fills, text runs and their properties, positions and sizes,
 # tables, and the theme.
@@ -217,17 +219,28 @@ def picture_pixels(pic, pbox, part, tbox):
     return [tuple(v / 255 for v in raw[i:i + 4]) for i in range(0, len(raw), 4)]
 
 
+def picture_opacity(pic):
+    '''How opaque PowerPoint draws a picture (alphaModFix), from 0 to 1; 1 unless it is set.'''
+    m = pic.find(P + 'blipFill/' + A + 'blip/' + A + 'alphaModFix')
+    return min(int(m.get('amt', '100000')) / 100000, 1.0) if m is not None else 1.0
+
+
+def shows_through(pic, pixels):
+    '''Whether a picture lets what is under it show: it is faded, or some of its pixels are.'''
+    return picture_opacity(pic) < 1 or any(c[3] < 1 for c in pixels)
+
+
 def picture_effects(pic, pixels, under):
     '''The pixels, as RGB, as PowerPoint draws the picture, so far as its effects can be followed:
     brightness and contrast (a:lum, or Office 2010's brightnessContrast), then the picture's
-    transparency (alphaModFix) and each pixel's own, blended over the color under the picture
-    (under: the slide's background). None if the picture lets through something whose color isn't
-    known (under is None).'''
+    transparency (picture_opacity()) and each pixel's own, blended over the color under the picture
+    (under: the nearest fill, or the slide's background). If that color isn't known (under is None):
+    None, unless only a few pixels let it show (PICTURE_PASS, such as the rim of a cutout), which
+    are then laid over black and over white, to count whichever reads worse.'''
     blip = pic.find(P + 'blipFill/' + A + 'blip')
-    amt = 1.0
-    m = blip.find(A + 'alphaModFix') if blip is not None else None
-    if m is not None: amt = min(int(m.get('amt', '100000')) / 100000, 1.0)
-    if under is None and (amt < 1 or any(c[3] < 1 for c in pixels)): return None
+    amt, faded = picture_opacity(pic), shows_through(pic, pixels)
+    if under is None and faded:
+        if amt < 1 or sum(c[3] < 1 for c in pixels) / len(pixels) > PICTURE_PASS: return None
     rgb = [c[:3] for c in pixels]
     if blip is None: return rgb
     bright = contrast = 0.0
@@ -238,8 +251,10 @@ def picture_effects(pic, pixels, under):
     if bright or contrast:
         adj = lambda v: min(max((v - 0.5) * (1 + contrast) + 0.5 + bright, 0), 1)
         rgb = [tuple(adj(v) for v in c) for c in rgb]
-    if amt < 1 or any(c[3] < 1 for c in pixels):
-        rgb = [blend((c, amt * p[3]), under) for c, p in zip(rgb, pixels)]
+    if faded:
+        unders = [under] if under is not None else [[0, 0, 0], [1, 1, 1]]
+        rgb = [blend((c, amt * p[3]), u) for c, p in zip(rgb, pixels)
+               for u in (unders if amt * p[3] < 1 else unders[:1])]
     return rgb
 
 
@@ -256,17 +271,23 @@ def has_effects(pic):
     return any(isinstance(e.tag, str) and e.tag.split('}')[1] not in FOLLOWED for e in blip.iter())
 
 
-def over_picture(fg, pixels, need):
-    '''What text in color fg reads against the picture pixels behind it: ('pass', ratio) if at most
+def over_picture(fg, pixels, need, near=None):
+    '''What text in color fg reads against the picture pixels behind its box, and near, those behind
+    the words alone (text_area(), an estimate); if the two disagree, the result is mixed, to look
+    at. ('pass', ratio) if at most
     PICTURE_PASS of them fall short of need (ratio: the worst once those are set aside); ('fail',
     ratio, share) if at least PICTURE_FAIL do (ratio: the tenth percentile, against the picture's
     worst parts); otherwise ('mixed', low, high), the fifth to ninety-fifth percentiles.'''
     rs = sorted(ratio(fg, c) for c in pixels)
     share = sum(r < need for r in rs) / len(rs)
     at = lambda q: rs[min(int(len(rs) * q), len(rs) - 1)]
-    if share <= PICTURE_PASS: return 'pass', at(PICTURE_PASS)
-    if share >= PICTURE_FAIL: return 'fail', at(0.10), share
-    return 'mixed', at(0.05), at(0.95)
+    if share <= PICTURE_PASS: found = 'pass', at(PICTURE_PASS)
+    elif share >= PICTURE_FAIL: found = 'fail', at(0.10), share
+    else: return 'mixed', at(0.05), at(0.95)
+    words = over_picture(fg, near, need) if near else found
+    if words[0] == found[0]: return found
+    both = [at(0.05), at(0.95), words[1], words[2] if words[0] == 'mixed' else words[1]]
+    return 'mixed', min(both), max(both)
 
 
 def fill_of(sppr, scheme, group_fill=None, part=None):
@@ -664,6 +685,34 @@ def text_box(b, body, el, inherited):
     return [x, b[1], widest, b[3]]
 
 
+def text_area(words, b, body, el, inherited):
+    '''Roughly where the lines of text themselves are, in their box b: words (text_box()) without
+    the box's margins, and as high as the lines. None if the text runs sideways, or fills the box.'''
+    pr = body.find(A + 'bodyPr')
+    get = lambda k, usual: int(pr.get(k, usual)) if pr is not None else usual
+    if pr is not None and pr.get('vert', 'horz') != 'horz': return None
+    left, right = get('lIns', 91440), get('rIns', 91440)
+    top, bottom = get('tIns', 45720), get('bIns', 45720)
+    x, wide, high = b[0] + left, max(b[2] - left - right, 1), 0
+    for para in body.iter(A + 'p'):
+        width, size = 0, 0
+        for r in para.iter(A + 'r', A + 'fld', M + 'r'):
+            text = ''.join(t.text or '' for t in r.iter(A + 't', M + 't'))
+            pt = 12700 * size_bold(r, para, inherited, body)[0]
+            width, size = width + pt * text_width(text), max(size, pt)
+        high += 1.2 * size * (math.ceil(width / wide) + len(para.findall(A + 'br')))
+    if words[2] < wide:
+        aside = words[0] - b[0], b[0] + b[2] - words[0] - words[2]      # how far from each side
+        x = (b[0] + left if aside[0] <= aside[1] * 0.01 else
+             b[0] + b[2] - right - words[2] if aside[1] <= aside[0] * 0.01 else words[0])
+        wide = words[2]
+    y, room, anchor = b[1], b[3] - top - bottom, pr.get('anchor') if pr is not None else None
+    if anchor is None and ooxml.is_placeholder(el) or high >= room:
+        high = b[3]                             # a placeholder's layout may set it lower
+    else: y += top + {'ctr': 0.5, 'b': 1}.get(anchor, 0) * (room - high)
+    return None if wide >= b[2] - left - right and high == b[3] else [x, y, wide, high]
+
+
 def underlay(slide, scheme):
     '''What the master and layout draw under the slide's own shapes (unless the slide or layout hides them).'''
     layout = slide.slide_layout
@@ -689,8 +738,8 @@ def check(path, show_all=False, wcag_large=False):
         whole table, banded rows and columns, first and last row and column);
       * a fill taken from the group it sits in (grpFill);
       * otherwise the nearest filled shape underneath it: earlier in the drawing order, on the
-        slide or on its layout and master, covering the middle and at least half of the text box,
-        or nearly all of its words where the box is wider than they are (text_box())
+        slide or on its layout and master, covering the middle of its words and at least half of
+        the text box, or nearly all of its words where the box is wider than they are (text_box())
         (for a freeform, inside its outline, not just its box);
       * or else the slide's background (its own, or its layout's or master's).
     A see-through fill is blended with what is under it, whether it is the text box's own or a
@@ -698,9 +747,13 @@ def check(path, show_all=False, wcag_large=False):
     and lays each see-through fill over what it finds); over a picture, what is behind the text
     lies between the fill laid over black and over white, so text that passes against both passes
     (marked "at worst"). Text over a picture is measured against the picture's pixels behind the
-    text box (picture_pixels(), over_picture()), with its brightness, contrast and transparency
+    text box, and behind the words alone, as near as can be told (picture_pixels(), text_area(),
+    over_picture()), with its brightness, contrast and transparency
     applied (picture_effects()) and a see-through fill blended over them; effects that can't be
     followed (artistic effects, recoloring) aren't, and the report says so where there are some.
+    Where a picture is faded or has see-through parts, the search goes on below it, and it is laid
+    over the fill found there, or the slide; over another picture, a gradient, or a color that can't
+    be worked out, the text is listed as not checked.
     A picture fill close to one color (a paper or linen texture) counts as its average color, and
     the report says so. An equation's text is checked like any other run. Theme colors go through
     the slide's own master's theme and color map, with their modifiers. A run with no color of its
@@ -722,6 +775,7 @@ def check(path, show_all=False, wcag_large=False):
     print(f'===== {path}' + (f'   (font sizes scaled by {scale:.2f} to a 13.33-inch slide)' if abs(scale - 1) > 0.01 else ''))
     for n, slide in enumerate(prs.slides, 1):
         if slide._element.get('show') in ('0', 'false'): hidden.add(n)
+        ooxml.take_off_unseen(slide)            # turned off, so neither read nor behind anything
         scheme = theme_colors(slide)
         sbg, sbg_note = slide_background(slide, scheme)
         items = underlay(slide, scheme) + drawn(slide.shapes._spTree, scheme, slide.part)
@@ -748,23 +802,38 @@ def check(path, show_all=False, wcag_large=False):
                 if body is None: continue
                 bg, note, tex = None, None, kind == 'texture'
                 pic, pixels = None, None    # a picture behind the text, and its colors there
+                near = None                 # and just behind the words, as near as can be told
                 layers = []                 # see-through shapes under the text, top first
+                floor, lower = sbg, []      # under a see-through picture: a color, and any
+                                            # see-through shapes between it and the picture
                 if kind in ('solid', 'texture'): bg = fc
                 elif kind == 'other': note = f'a {fc} fill'
                 elif kind == 'unknown': note = "a fill whose color couldn't be worked out"
                 else:                    # see-through (or partly): what is drawn underneath, or the slide
                     if b is not None:
-                        cx, cy = b[0] + b[2] / 2, b[1] + b[3] / 2
+                        # the words, which may fill only one side of a wide box
+                        words = text_box(b, body, el, inherited)
+                        cx, cy = words[0] + words[2] / 2, b[1] + b[3] / 2
                         for under, ug, upart in reversed(items[:k]):
                             ub = box(under, slide)
                             if ub is None or not (ub[0] <= cx <= ub[0] + ub[2] and ub[1] <= cy <= ub[1] + ub[3]): continue
                             if covered(b, ub) < 0.5:               # a small shape (an icon) the text only runs over,
-                                words = text_box(b, body, el, inherited)      # unless the words fit in it
-                                if covered(words, ub) < WORDS_FIT: continue
+                                if covered(words, ub) < WORDS_FIT: continue   # unless the words fit
                             if not inside_outline(under, ub, cx, cy): continue   # a freeform's box is not its outline
                             if under.tag == P + 'pic':
-                                note, pic = 'a picture', (under, ub, upart); break
+                                if pic is not None: floor = None; break    # a picture under another
+                                note, pic = 'a picture', (under, ub, upart)
+                                pixels = picture_pixels(under, ub, upart, b)
+                                area = text_area(words, b, body, el, inherited)
+                                near = area and picture_pixels(under, ub, upart, area)
+                                if pixels and shows_through(under, pixels): continue
+                                break
                             uk, uc = shape_fill(under, scheme, ug, upart, slide)
+                            if pic is not None:             # what shows through the picture
+                                if uk == 'alpha': lower.append(uc); continue
+                                if uk in ('solid', 'texture') and uc: floor = uc; break
+                                if uk in ('other', 'unknown'): floor = None; break
+                                continue
                             if uk in ('solid', 'texture') and uc: bg, tex = uc, uk == 'texture'; break
                             if uk == 'alpha': layers.append(uc); continue   # look under it too
                             if uk == 'other': note = f'a {uc} fill'; break
@@ -783,10 +852,13 @@ def check(path, show_all=False, wcag_large=False):
                 span = None
                 if fills and note == 'a picture':
                     span = (over([0, 0, 0]), over([1, 1, 1]))
-                if pic is not None and b is not None:
-                    pixels = picture_pixels(pic[0], pic[1], pic[2], b)
-                    if pixels: pixels = picture_effects(pic[0], pixels, sbg)
-                    if pixels and fills: pixels = [over(c) for c in pixels]
+                if pixels:
+                    if floor is not None:
+                        floor = functools.reduce(lambda acc, f: blend(f, acc), lower[::-1], floor)
+                    pixels, near = (picture_effects(pic[0], c, floor) if c else None
+                                    for c in (pixels, near))
+                    if fills:
+                        pixels, near = ([over(c) for c in x or []] for x in (pixels, near))
                 for para in body.iter(A + 'p'):
                     for r in para.iter(A + 'r', A + 'fld', M + 'r'):     # text, fields, equations
                         text = ''.join(t.text or '' for t in r.iter(A + 't', M + 't'))
@@ -809,7 +881,7 @@ def check(path, show_all=False, wcag_large=False):
                         large_note = ''
                         over = None                     # text over a picture, judged by its pixels
                         if run_note == 'a picture' and worst is None and pixels:
-                            over = over_picture(fg, pixels, need)
+                            over = over_picture(fg, pixels, need, near)
                             if over[0] == 'mixed':
                                 over, lo, hi = None, over[1], over[2]
                                 run_note = f'a picture ({lo:.1f}:1 to {hi:.1f}:1 behind the text)'

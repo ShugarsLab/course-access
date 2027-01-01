@@ -9,6 +9,7 @@ what each font is, and this copies the text out, in order, for build_transcript.
 Usage:
     python3 draft_transcript.py fonts reading.pdf               # the fonts, with a sample of each
     python3 draft_transcript.py odd reading.pdf                 # wrong letters under the page
+    python3 draft_transcript.py tables reading.pdf              # its tables, ready to paste in
     python3 draft_transcript.py draft reading.pdf rules.json -o body.md
 
 rules.json:
@@ -30,6 +31,10 @@ Text that no rule covers is left out of the draft and listed, by page. Give it a
 included, until nothing is listed that belongs to the article. Links, italics and bold are kept, and
 a paragraph that runs over a page is joined. Text is copied from the PDF, never retyped. It never
 writes over a file.
+
+The draft mixes up a table's columns. Skip the table's text there, and paste in what tables prints:
+each table with lines or shading around its cells, as rows for build_transcript.py. A set of columns
+with no lines isn't found, so type that one from the page.
 
 A draft isn't finished: read it beside the page. Then add the lines at the top and the pictures
 (build_transcript.py says how), and run compare_reading_text.py on the finished copy. Needs
@@ -93,6 +98,24 @@ def odd_letters(path):
             seen = [x for w in g for x in where[(*k, w)]]
             out.append(f'{k[0][-26:]} {k[1]!r} width {g[0]}: {len(seen)} times, {seen[:5]}')
     return out
+
+
+def tables(path):
+    '''Print each table as rows for the transcript. Pages are laid out in boxes too, so a table has
+    at least two rows with every cell filled.'''
+    found = 0
+    even = lambda t: ' '.join(re.sub(r'(?<=\w-)\n(?=\w)', '', t or '').split()).replace('*', '\\*')
+    with pdfplumber.open(path) as pdf:
+        for n, page in enumerate(pdf.pages, 1):
+            for t in page.find_tables():
+                rows = [[even(c) for c in row] for row in t.extract()]
+                if sum(len(r) > 1 and all(r) for r in rows) < 2: continue
+                found += 1; print(f'p{n} y{int(t.bbox[1])}')
+                for r in rows:
+                    if len([c for c in r if c]) > 1: print('| ' + ' | '.join(r) + ' |')
+                    elif any(r): print(f'  one cell across the table: {"".join(r)}')
+                print()
+    if not found: print('no table with lines around its cells')
 
 
 # ------------------------------------------------------------- the draft
@@ -304,6 +327,7 @@ def main():
                                              'fonts.')
     sub = ap.add_subparsers(dest='cmd', required=True)
     for name, what in (('fonts', 'list the fonts'), ('odd', 'find letters stored wrong'),
+                       ('tables', 'list the tables, as rows'),
                        ('draft', 'write the draft')):
         s = sub.add_parser(name, help=what); s.add_argument('pdf')
         if name == 'draft':
@@ -312,6 +336,7 @@ def main():
     a = ap.parse_args()
     if not os.path.isfile(a.pdf): sys.exit(f'not found: {a.pdf}')
     if a.cmd == 'fonts': return fonts(a.pdf)
+    if a.cmd == 'tables': return tables(a.pdf)
     if a.cmd == 'odd':
         print('\n'.join(odd_letters(a.pdf)) or 'no letters that look stored wrong'); return None
     ooxml.check_output(a.out, [a.pdf, a.rules])

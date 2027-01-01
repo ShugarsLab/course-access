@@ -29,19 +29,21 @@ keeps its place):
     left out, changed, added    the words on the slide itself, titles and punctuation included
     now skipped                 text a screen reader read before and doesn't now: marked decorative,
                                 or in a group with a description
-A table's cells are compared by row and column, and a slide that is now hidden, or no longer hidden,
-counts as changed.
+A table's cells are compared by row and column. A slide that is now hidden, or no longer hidden,
+counts as changed, and so does text turned off, or back on, in the Selection Pane.
 Descriptions and speaker notes aren't compared.
 
 A line is a place to look, not a verdict: an instructor may have asked for the change. The companion
 needs a heading for every slide ("Slide 7: ..."). Text inside a chart, a SmartArt diagram or a
 picture isn't read; slides with a chart or diagram are named. The order of the lines isn't compared.
-Hidden slides are left out of a comparison with a companion, as in the PDF. A lost root or bracket
+Hidden slides, and objects turned off in the Selection Pane, are left out of a comparison with a
+companion, as in the PDF. A lost root or bracket
 in an equation shows between two decks, but not against a companion, which may have it in words.
 
 Exit status: 0 if nothing is left out, changed or added, 1 if something is.
 '''
 import argparse, difflib, os, re, sys, unicodedata
+from collections import Counter
 from docx import Document
 from docx.oxml.ns import qn
 from pptx import Presentation
@@ -96,6 +98,7 @@ POINTER = re.compile(r'(?:the same as|as|is|shown|repeated|continued)(?: \w+)? o
                      r'|^Columns: .*Rows: ', re.I)
 LEAD = re.compile(r'^(?:Figure|Table notes?|Note|Table)[.:]\s+')
 UNDESCRIBED = '[no description]'
+RAISED = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻'
 SAME = 0.6              # lines at least this alike (difflib's ratio) are one line, changed
 
 
@@ -118,7 +121,8 @@ def tokens(text):
     '''A line as its words, numbers and signs. A hyphen between words isn't a sign, nor is a dash on
     its own, unless a number or a single letter is on both sides.'''
     t = ' '.join(text.split())
-    for sign, put in (('²', '^2'), ('³', '^3'), ('½', '1/2'), ('→', ' to '), ('->', ' to ')):
+    t = re.sub(f'[{RAISED}]+', lambda m: '^' + unicodedata.normalize('NFKC', m[0]), t)      # 10⁻³
+    for sign, put in (('½', '1/2'), ('→', ' to '), ('->', ' to ')):
         t = t.replace(sign, put)
     # accents come off below; the stroke in ≠ or ∉ is the sign's meaning, so it stays
     apart = [(c, unicodedata.normalize('NFD', c)) for c in unicodedata.normalize('NFKC', t)]
@@ -276,6 +280,13 @@ def slide_tables(slide, heard=True):
     return out
 
 
+def unseen_text(slide):
+    '''The lines of text in the objects turned off in the Selection Pane, those in a group that is
+    turned off included. Each paragraph counts once, in a group in a group too.'''
+    paragraphs = dict.fromkeys(ap for el in ooxml.unseen(slide) for ap in el.iter(A + 'p'))
+    return [' '.join(paragraph_text(ap).split()) for ap in paragraphs if tokens(paragraph_text(ap))]
+
+
 def filled(rows):
     '''A table without its empty rows and columns, every row the same length.'''
     wide = max(map(len, rows), default=0)
@@ -395,6 +406,7 @@ def deck_to_word(deck, docx):
     (word, grids), slides = sections(docx), Presentation(deck).slides
     found, run, last = [], [], None
     shown = [(ppt, s) for ppt, s in enumerate(slides, 1) if not ooxml.is_hidden(s)]
+    for _, s in shown: ooxml.take_off_unseen(s)         # not on the slide, nor in the companion
     for n, (ppt, slide) in enumerate(shown, 1):
         label = f'slide {n}' + (f' (slide {ppt} in PowerPoint)' if ppt != n else '')
         title = title_tokens(slide)
@@ -482,6 +494,13 @@ def deck_to_deck(before, after):
                 kinds['changed'].append(('(a table)', '(it has other rows or columns)')); continue
             kinds['changed'] += [(x, y) for x, y in cells_changed(was[i], now[i], str.__eq__)
                                  if x.split(': ', 1)[1] not in told]
+        off = [Counter(unseen_text(s)) for s in (old[slide.slide_id], slide)]
+        seen = [Counter(x.text for x in lines) - gone for lines, gone in zip((a, b), off)]
+        names = ' (turned off in the Selection Pane)', ' (shown)'
+        for i, j in ((0, 1), (1, 0)):           # turned on, then turned off: how many of each line
+            for x, n in (off[i] - off[j]).items():
+                n = min(n, seen[j][x] - seen[i][x])
+                kinds['changed'] += [(x + names[i], x + names[j])] * n
         hid = [ooxml.is_hidden(s) for s in (old[slide.slide_id], slide)]
         if hid[0] != hid[1]:
             kinds['changed'].append(tuple('(the slide is hidden)' if h else '(the slide is shown)'

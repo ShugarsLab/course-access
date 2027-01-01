@@ -11,12 +11,14 @@ import json, os, re, shutil, subprocess, sys, tempfile, unittest
 from docx import Document
 from docx.table import Table
 from docx.text.paragraph import Paragraph
+from pptx import Presentation
+from pptx.util import Inches
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
 EXAMPLE = os.path.join(os.path.dirname(HERE), 'guide', 'house-style-example.md')
 sys.path.insert(0, HERE)
-from decks import (A, agenda_deck, basics_deck, case_deck, fill_in_deck, math_deck, meaning_deck,
+from decks import (A, BETA0, M, inline_math, agenda_deck, basics_deck, case_deck, fill_in_deck, math_deck, meaning_deck,
                    repeats_deck, slips_deck)
 
 def body(path):
@@ -417,14 +419,21 @@ class Mistakes(unittest.TestCase):
         self.assertIn('same title', r.stdout)                            # the message names the choices
 
     def test_an_existing_output_is_replaced(self):
-        '''Naming an existing file with -o replaces it (only the deck, the house style and the other
-        outputs are protected; without -o, an edited <deck>.docx is kept).'''
+        '''Naming an existing file with -o replaces it, after a dated copy in _snapshots/, since it
+        may have been edited (only the deck, the house style and the other outputs are protected;
+        without -o, an edited <deck>.docx is kept).'''
         d = tempfile.mkdtemp(dir=self.dir)
         out = os.path.join(d, 'x.docx')
-        with open(out, 'wb') as fh: fh.write(b'an earlier run')
+        cli(self.deck, '-o', out, '--house-style', 'none')
+        self.assertFalse(os.path.exists(os.path.join(d, '_snapshots')))     # nothing was there
+        with open(out, 'wb') as fh: fh.write(b'an edited one')
         r = cli(self.deck, '-o', out, '--house-style', 'none')
         self.assertEqual(r.returncode, 0, r.stderr[-300:])
         self.assertIn(('p', 'Heading 1', 'Week 1: A Test Deck'), body(out))
+        (kept,) = os.listdir(os.path.join(d, '_snapshots'))
+        self.assertIn(kept, r.stdout)
+        with open(os.path.join(d, '_snapshots', kept), 'rb') as fh:
+            self.assertEqual(fh.read(), b'an edited one')
         shutil.rmtree(d)
 
 FORCE_FAILURE = '''
@@ -965,6 +974,12 @@ class Meaning(unittest.TestCase):
         self.assertEqual(Document(self.out).core_properties.title, 'lesson')
         self.assertIn('the document title is the file name, "lesson"', self.done.stdout)
 
+    def test_the_word_file_is_not_dated_2013_or_signed_by_the_library(self):
+        props = Document(self.out).core_properties
+        self.assertEqual((props.author, props.comments), ('', ''))
+        self.assertGreater(props.created.year, 2025)
+        self.assertEqual(props.created, props.modified)
+
 class Slips(unittest.TestCase):
     '''Slips seen in the companion on the demo deck: a title's colon followed by a comma, a space
     left before ?? where quote marks were removed, a capital kept after a colon became a comma,
@@ -1016,6 +1031,158 @@ class Slips(unittest.TestCase):
         self.assertIn('the label "mu equals 190" on a figure is left out; its description already '
                       'says it', out)
         self.assertIn('the label "mu equals 190" on a figure is written as words', out)
+
+
+class NumbersAndHiddenObjects(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def convert(self, *boxes):
+        '''The companion's lines, and the converter's output, for a slide with these text boxes:
+        (text, left, top in inches, turned off in the Selection Pane).'''
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[5])
+        s.shapes.title.text = 'A fair die'
+        for text, x, y, off in boxes:
+            box = s.shapes.add_textbox(Inches(x), Inches(y), Inches(3 if len(text) > 2 else 0.6),
+                                       Inches(0.5))
+            box.text_frame.text = text
+            if off: box._element.nvSpPr.cNvPr.set('hidden', '1')
+        deck, out = (os.path.join(self.tmp.name, n) for n in ('die.pptx', 'die.docx'))
+        prs.save(deck)
+        done = convert_deck(deck, out)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return [(p.style.name, p.text) for p in Document(out).paragraphs][2:], done.stdout
+
+    def test_an_answer_is_not_the_next_lines_step_number(self):
+        lines, _ = self.convert(('Probability of rolling a 7?', 1, 2, False), ('0', 5, 2, False),
+                                ('Probability of rolling a 4?', 1, 3, False), ('42', 5, 3, False),
+                                ('Is the die fair, then?', 1, 5, False))
+        self.assertEqual([t for _, t in lines],
+                         ['Probability of rolling a 7?', '0', 'Probability of rolling a 4?', '42',
+                          'Is the die fair, then?'])
+        self.assertNotIn('List Number', [style for style, _ in lines])
+
+    def test_a_number_beside_its_step_still_numbers_it(self):
+        lines, _ = self.convert(('1', 0.5, 2, False), ('Roll the die once', 1.3, 2, False),
+                                ('2', 0.5, 3, False), ('Write down the number', 1.3, 3, False))
+        self.assertEqual(lines, [('List Number', 'Roll the die once'),
+                                 ('List Number', 'Write down the number')])
+
+    def test_an_object_turned_off_is_left_out(self):
+        lines, said = self.convert(('What is the chance of a 7?', 1, 2, False),
+                                   ('There is no 7 on a die', 1, 3, True))
+        self.assertEqual([t for _, t in lines], ['What is the chance of a 7?'])
+        self.assertIn('slide 1: turned off in the Selection Pane, so left out', said)
+
+    def test_an_answer_above_the_next_question(self):
+        lines, _ = self.convert(('How many?', 1, 2, False), ('42', 1, 2.6, False),
+                                ('Why?', 1, 3.2, False))
+        self.assertEqual([t for _, t in lines], ['How many?', '42', 'Why?'])
+
+    def test_an_answer_with_punctuation_is_an_answer_too(self):
+        for answer in ('42.', '02', '7)'):
+            lines, _ = self.convert(('How many?', 1, 2, False), (answer, 1, 2.6, False),
+                                    ('Why?', 1, 3.2, False))
+            self.assertEqual([t for _, t in lines], ['How many?', answer, 'Why?'])
+            self.assertNotIn('List Number', [style for style, _ in lines])
+
+    def test_steps_after_a_question(self):
+        lines, _ = self.convert(('How do we test it?', 1, 1.5, False),
+                                ('1.', 0.5, 2.5, False), ('State a hypothesis', 1.3, 2.5, False),
+                                ('2.', 0.5, 3.5, False), ('Collect the data', 1.3, 3.5, False))
+        self.assertEqual(lines[1:], [('List Number', 'State a hypothesis'),
+                                     ('List Number', 'Collect the data')])
+
+    def test_steps_above_their_text(self):
+        lines, said = self.convert(('01', 1, 2, False), ('Plan the survey', 1, 2.6, False),
+                                   ('02', 5, 2, False), ('Draft the questions', 5, 2.6, False),
+                                   ('07', 1, 6, False))
+        self.assertEqual(lines, [('List Number', 'Plan the survey'),
+                                 ('List Number', 'Draft the questions'), ('Normal', '07')])
+        self.assertIn('a box holding only the number 07', said)
+
+    def test_an_equation_beside_the_title_slides_text(self):
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[0])
+        s.shapes.title.text = 'The model'
+        s.placeholders[1].text = 'Statistics 101'
+        for y, text, math in ((5, 'Coefficient: ', True), (5.8, 'Read chapter 2', False),
+                              (6.6, '', True)):
+            box = s.shapes.add_textbox(Inches(1), Inches(y), Inches(3), Inches(0.5))
+            box.text_frame.text = text
+            if math: box.text_frame.paragraphs[0]._p.append(inline_math(BETA0))
+        deck, out = (os.path.join(self.tmp.name, n) for n in ('t.pptx', 't.docx'))
+        prs.save(deck)
+        self.assertEqual(convert_deck(deck, out).returncode, 0)
+        doc = Document(out)
+        self.assertEqual([p.text for p in doc.paragraphs][1:],
+                         ['Slide 1: The model', 'Statistics 101', 'Coefficient: beta sub 0',
+                          'Read chapter 2', ''])
+        self.assertEqual(len(list(doc.element.body.iter('{%s}oMath' % M))), 1)
+
+    def test_an_equation_made_live_on_the_title_slide_keeps_its_place(self):
+        '''live_equation.py wraps the whole box, which python-pptx then leaves out of its shapes.'''
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[0])
+        s.shapes.title.text = 'The model'
+        s.placeholders[1].text = 'Statistics 101'
+        for y, text in ((5, 'x=3'), (5.8, 'Now substitute the value above.')):
+            box = s.shapes.add_textbox(Inches(1), Inches(y), Inches(4), Inches(0.5))
+            box.text_frame.text = text
+            if text == 'x=3': number = box.shape_id
+        deck, live, out = (os.path.join(self.tmp.name, n)
+                           for n in ('t.pptx', 'live.pptx', 't.docx'))
+        prs.save(deck)
+        done = subprocess.run([sys.executable, os.path.join(TOOLS, 'live_equation.py'), deck,
+                               '--slide', '1', '--id', str(number), '--latex', 'x = 3', '-o', live],
+                              capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(convert_deck(live, out).returncode, 0)
+        lines = [p.text or ('(equation)' if p._p.find('.//{%s}oMath' % M) is not None else '')
+                 for p in Document(out).paragraphs]
+        self.assertEqual(lines[1:], ['Slide 1: The model', 'Statistics 101', '(equation)',
+                                     'Now substitute the value above.'])
+
+    def test_titles_that_differ_by_a_sign_are_two_slides(self):
+        for one, two in (('p < 0.05', 'p > 0.05'), ('Mean = \u22122', 'Mean = 2'),
+                         ('\u03b1', '\u03b2')):
+            prs = Presentation()
+            for title in (one, two):
+                s = prs.slides.add_slide(prs.slide_layouts[5])
+                s.shapes.title.text = title
+                s.shapes.add_textbox(Inches(1), Inches(3), Inches(8), Inches(1)) \
+                    .text_frame.text = 'Reject the null hypothesis'
+            deck, out = (os.path.join(self.tmp.name, n) for n in ('two.pptx', 'two.docx'))
+            prs.save(deck)
+            done = run_settings(deck, out, SLIDE_HEADINGS=True, BUILD_RANGES=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual([p.text for p in Document(out).paragraphs][1:],
+                             [f'Slide 1: {one}', 'Reject the null hypothesis',
+                              f'Slide 2: {two}', 'Reject the null hypothesis'])
+
+    def test_a_limit_is_never_rounded(self):
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[5])
+        s.shapes.title.text = 'Limits'
+        lines = ('It holds when the count is less than 1,049',
+                 'It costs less than $10,001.50 for each one', 'We asked about 1,749 people in all',
+                 'We asked about 170,800 people in all', 'It cost about 1,200,000,000 in all',
+                 'It holds when the cost is less than 123,456,700,000')
+        s.shapes.add_textbox(Inches(1), Inches(2), Inches(8), Inches(3)) \
+            .text_frame.text = '\n'.join(lines)
+        deck, out = (os.path.join(self.tmp.name, n) for n in ('n.pptx', 'n.docx'))
+        prs.save(deck)
+        for rule, said in (('digits', ('1049', '1749', 'less than 123456.7 million')),
+                           ('words', ('one thousand forty', 'one thousand seven hundred',
+                                      'less than 123456.7 million'))):
+            self.assertEqual(run_settings(deck, out, NUMBER_RULE=rule).returncode, 0)
+            text = '\n'.join(p.text for p in Document(out).paragraphs)
+            for x in (*said, '10001.50 dollars', '170.8 thousand', '1.2 billion'):
+                self.assertIn(x, text)
 
 
 if __name__ == '__main__':

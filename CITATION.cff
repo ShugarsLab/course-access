@@ -2,19 +2,20 @@ cff-version: 1.2.0
 message: 'If you use these materials, please cite them as below.'
 title: 'course-access: Accessible teaching materials'
 type: software
+abstract: 'Guidance and scripts for making course materials accessible, especially quantitative
+  content for students who use a screen reader, with the instructor making the teaching decisions.'
 authors:
   - family-names: 'Shugars'
     given-names: 'Sarah'
     orcid: 'https://orcid.org/0000-0002-1917-4313'
     affiliation: 'Rutgers University'
   - family-names: 'So'
-    given-names: 'Philip'
+    given-names: 'Chung Ho Philip'
     affiliation: 'Rutgers University'
-license:
-  - MIT
-  - CC-BY-4.0
+license: MIT
 repository-code: 'https://github.com/ShugarsLab/course-access'
-version: '0.0.1'
+version: '1.0.0'
+date-released: '2027-01-04'
 keywords:
   - accessibility
   - screen readers

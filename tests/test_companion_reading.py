@@ -78,6 +78,21 @@ class ArrowsAndLines(unittest.TestCase):
                                        '(Ignore this for a moment)', '= 4'])
         self.assertIn('Equals 4.', d.report)
 
+    def test_a_shape_whose_description_has_no_period_is_listed(self):
+        '''It runs on into the next text, as a lead-in should; most aren't one.'''
+        cloud, listed = 179, 'the description of a shape'
+        for said, flagged in (('Normal curve with the right tail shaded', True),
+                              ('Normal curve with the right tail shaded.', False),
+                              ('The shaded area is the', False)):
+            d = Deck(); s = d.slide('Area')
+            describe(s.shapes.add_shape(cloud, Inches(1), Inches(2), Inches(3), Inches(2)), said)
+            place(s, 'Area under the curve is 1.', 1, 5, w=5)
+            d.convert()
+            self.assertEqual(f'slide 1: {listed}, "{said}", runs on' in d.report, flagged, said)
+        d = Deck(); s = d.slide('Predicting')
+        arrow(s, 'v sub i means'); place(s, 'a single observed value', 3, 3)
+        self.assertNotIn(listed, d.convert().report)
+
     def test_the_rest_of_the_label_stays_with_its_lead_in(self):
         d = Deck(); s = d.slide('Variance')
         arrow(s, 'v sub i means')
@@ -169,6 +184,25 @@ class Labels(unittest.TestCase):
             label.text_frame.paragraphs[0]._p.append(inline_math(RUN % 'μ=190'))
             d.convert()
             self.assertEqual(d.lines[1:], ['Figure. ' + said] + extra)
+
+
+    def test_a_label_with_a_number_the_description_leaves_out(self):
+        '''Its words alone are in the description: "mean", "group", "Democrats".'''
+        for said, label, extra in (
+                ('A histogram of sample means, with the mean marked by a line.', 'Mean = 52', True),
+                ('Support by party: Democrats highest, then Republicans.', 'Democrats 81%', True),
+                ('By party: Democrats 81%, then Republicans 5.23%.', 'Democrats 81%', False),
+                ('By party: Democrats 81%, then Republicans 5.23%.', 'Republicans 23%', True),
+                ('A curve with a shaded tail at each end.', 'Tail', False)):
+            d = Deck(); s = d.slide('Results')
+            chart = s.shapes.add_group_shape()
+            for x in (1, 3.5):
+                chart.shapes.add_shape(BOX, Inches(x), Inches(2.5), Inches(2.5), Inches(3))
+            describe(chart, said)
+            place(s, label, 2.5, 3)
+            d.convert()
+            self.assertEqual(len(d.lines[2:]), int(extra), label)
+            if extra: self.assertRegex(d.lines[2], re.escape(label.split()[0]))
 
 
 class TableLabels(unittest.TestCase):

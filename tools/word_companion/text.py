@@ -213,7 +213,7 @@ def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, 
         if m and not any(ctx.S.MONO_RE.search(f) or f in ctx.S.MONO for f in (run_face(r, ap, tb).lower() for r in ap.iter(q('a', 'r')))):
             ctx.review.append(f'{ctx.notes.where}: "{txt.strip()[:50]}" has what looks like code ({m.group(0).strip()}…) in no code font, so it is read as prose; if it is a line of code, give it a monospace font in the deck')
     if into is not None:
-        p = into; ctx.notes.this_slide.add(key); lead_in = False
+        p = into; ctx.notes.heard(key); lead_in = False
         if not p.text.endswith((' ', '\u00a0')): p.add_run(' ')
         ap = copy.deepcopy(ap)
         first = next((x for x in ap.iter(q('a', 't'), q('m', 't')) if (x.text or '').strip()), None)
@@ -230,7 +230,7 @@ def emit_text_paragraph(ap, placeholder_body, tb=None, bold=False, force=False, 
             ctx.review.append(f'{ctx.notes.where}: narration "{prefix_was[:60]}" joined to a lone symbol "{key_text(key).strip()}"; check what the arrow points to')
         if num is None and style is None and ctx.notes.pending_number is not None:
             num = ('arabicPeriod', ctx.notes.pending_number, (ctx.notes.where, 'lone numbers'))
-            ctx.notes.pending_number = None; stats_inc('number boxes as list numbers')
+            ctx.notes.pending_number = ctx.notes.number_el = None; stats_inc('number boxes as list numbers')
         if num is not None and style is None:
             ctx.notes.number(p, num[0], num[1], num[2], lvl or 0)
         elif kind == 'char' and style is None and ctx.S.REAL_BULLETS:
@@ -538,19 +538,33 @@ def emit_textbody(sp, placeholder_body=False):
         bkey = 'CODE|' + '\n'.join(para_key(ap) for ap in paras)
         if bkey in ctx.notes.prev_slide and ctx.notes.same_title:
             ctx.notes.this_slide.add(bkey); ctx.notes.stats['repeats skipped'] += len(paras)
-            for ap in paras: ctx.notes.this_slide.add(para_key(ap))
+            for ap in paras: ctx.notes.heard(para_key(ap))
             return True
         ctx.notes.this_slide.add(bkey); force_all = True
     # A repeated line that a new line continues ("Residuals if" / "beta sub 1 = .6") is kept, or
     # the new half would stand alone. Worked from the end, so a sentence over three lines holds.
     bus = [bu_of(ap) for ap in paras]
     keep = set()
+    keys, new = [para_key(ap) for ap in paras], []
+    for i, key in enumerate(keys): new.append(ctx.notes.is_new(key, keys[:i].count(key)))
     for i in range(len(paras) - 2, -1, -1):
         nxt = paras[i + 1]
-        if (ctx.S.JOIN_FRAGMENTS and ctx.notes.same_title and para_key(paras[i]) in ctx.notes.prev_slide
-                and (para_key(nxt) not in ctx.notes.prev_slide or id(nxt) in keep)
+        if (ctx.S.JOIN_FRAGMENTS and ctx.notes.same_title and not new[i]
+                and (new[i + 1] or id(nxt) in keep)
                 and continues(paras[i], nxt, tb, placeholder_body, bus[i], bus[i + 1])):
             keep.add(id(paras[i]))
+    # So is a repeated bullet that gets a new item under it, or the item would be read under the
+    # wrong one. A plain line over a list counts too, where the box has two or more.
+    over = [i for i in range(len(paras) - 1) if bus[i][0] == 'none' != bus[i + 1][0]]
+    for i in range(len(paras)):
+        if bus[i][0] == 'none' or not new[i]: continue
+        level = bus[i][1]
+        for j in range(i - 1, -1, -1):
+            if j in over:
+                if len(over) > 1: keep.add(id(paras[j]))
+                break
+            if bus[j][0] != 'none' and bus[j][1] < level:
+                keep.add(id(paras[j])); level = bus[j][1]
     for ap in tb.findall(q('a', 'p')):
         if not para_key(ap).strip('|'): continue
         lvl, an, num = para_level(ap), autonum_of(ap, sp), None

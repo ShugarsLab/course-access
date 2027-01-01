@@ -1,5 +1,7 @@
 # course-access: Accessible teaching materials
 
+**Version 1.0, January 2027.** Changes are listed in the [changelog](CHANGELOG.md).
+
 This repository helps instructors make their content more accessible. We focus specifically on making quantitative content—including equations, figures, and code—accessible to students using a screen reader. The included guidance and tools are developed more broadly for instructors working to meet federal accessibility requirements (WCAG 2.1 Level A and AA, under the ADA Title II rule). Support for specific elements of WCAG is tracked in [WCAG coverage](guide/wcag-coverage.md). For more details on the principles underlying this repository, jump to [making learning accessible](#making-learning-accessible).
 
 ## Using this repository
@@ -22,7 +24,7 @@ Please help me make this accessible. Use this repository and follow its instruct
 
 Following the guidance in this repository, the assistant makes a first pass, hands back its work for you to review, and then makes the finished version.
 
-**For a slide deck,** the review is in the speaker notes. Once the deck is finished, you export the PDF from PowerPoint, and the assistant checks it. **For a reading,** the assistant gives you a one-page review sheet. Either way, the assistant tells you what it has done (marked DONE in a deck) and what needs your answer (marked OPEN). You can ask it to adjust or undo anything it has done. See [slides](guide/slides.md), [readings](guide/readings.md), or the full [guide](guide/README.md) for more details.
+**For a slide deck,** the review is in the speaker notes. Once the deck is finished, you export the PDF from PowerPoint, and the assistant checks it. **For a reading,** the assistant gives you a short review sheet. Either way, the assistant tells you what it has done (marked DONE in a deck) and what needs your answer (marked OPEN). You can ask it to adjust or undo anything it has done. See [slides](guide/slides.md), [readings](guide/readings.md), or the full [guide](guide/README.md) for more details.
 
 If you know a student in the course uses a **screen reader**, add to the prompt: "A student in this course uses a screen reader, so please include a text-only Word version."
 
@@ -74,7 +76,7 @@ We build on existing tools wherever we can: the accessibility features and check
 
 - **Hidden is not silent.** A table revealed one cell at a time, by covering cells with shapes, still holds every answer, and a screen reader reads them on every slide of the build, starting with the first. [`cells.py`](tools/README.md#covered-cells) finds and empties the covered cells.
 
-- **What is written isn't always what is heard.** In our testing, raw PowerPoint slides and remediated PDFs didn't reliably deliver content to a screen reader ([what we observed](observations/README.md)). Every deck and reading gets an accessible PDF. For a course with a student who uses a screen reader, we recommend a text-only Word version as well. For slides, that is the [Word companion](guide/word-companion.md), which [`pptx2word.py`](tools/README.md#word-companion) builds from a remediated deck. The [readings chapter](guide/readings.md#4-make-a-word-version-if-a-student-wants-one) covers readings.
+- **What is written isn't always what is heard.** In our testing, raw PowerPoint slides and remediated PDFs didn't reliably deliver content to a screen reader ([what we observed](observations/README.md)). Every deck and reading gets an accessible PDF. For a course with a student who uses a screen reader, we recommend a text-only Word version as well. For slides, that is the [Word companion](guide/word-companion.md), which [`pptx2word.py`](tools/README.md#word-companion) builds from a remediated deck. The [readings chapter](guide/readings.md#4-make-a-word-version-if-a-student-needs-one) covers readings.
 
 ## The pipeline
 
@@ -86,10 +88,10 @@ Whether done with an AI assistant, by scripts, or by hand, our remediation pipel
 |---|---|---|
 | [`guide/`](guide/) | Principles, the pipeline, house style, rules for figures and equations, WCAG coverage, and chapters for slides, the Word companion, a PDF of slides, R Markdown, and readings; all doable by hand | Slides, figures, and equations are the most used. Chapters still in draft say so at the top |
 | [`tools/`](tools/) | Python scripts: the Word companion converter, checks and fixes for decks and PDFs, and R Markdown and readings tools | Working, with tests |
-| [`tests/`](tests/) | Automated tests of the scripts, for contributors: the Word companion converter and the checks and fixes (alt text, contrast, equations and their readings, reading order, structure, titles, decorative flags, covered cells, the review notes, the copy to post, open decks and snapshots, reuse from earlier decks, PDF tags and alt text, the R Markdown PDF checks, the picture sheet, the reading tools), on small files the tests build themselves; GitHub runs them on every push | Every script, except the passes that correct an Autotagged R Markdown PDF |
+| [`tests/`](tests/) | Automated tests of the scripts, for contributors: the Word companion converter and the checks and fixes (alt text, contrast, equations and their readings, reading order, structure, titles, decorative flags, covered cells, the review notes, the copy to post, open decks and snapshots, reuse from earlier decks, PDF tags and alt text, the R Markdown PDF checks, the picture sheet, the reading tools), on small files the tests build themselves, and of the links between pages; GitHub runs them on every push | Every script, though the passes that correct an Autotagged R Markdown PDF only in part |
 | [`ai-assistant/`](ai-assistant/) | Working with an AI assistant: what to give it, prompts for any AI chat tool, a rubric | The deck route tested with Claude and Codex (December 2026); one prompt for chat-only tools, tested once |
-| [`examples/`](examples/) | A short deck before and after, with the full review in between | One deck |
-| [`students/`](students/) | Guides for students: [reading equations in Word with NVDA](students/reading-equations-in-word-with-nvda.md), [choices in the Word companion](students/word-companion-choices.md), and [working in R with a screen reader](students/working-in-r-with-a-screen-reader.md) | The R guide is a draft |
+| [`examples/`](examples/) | A short deck before and after, with the full review in between, and an R Markdown worksheet before and after | One deck, one worksheet |
+| [`students/`](students/) | Guides for students: [reading equations in Word with NVDA](students/reading-equations-in-word-with-nvda.md), [choices in the Word companion](students/word-companion-choices.md) with a [listening sheet](students/listening-sheet.docx), and [working in R with a screen reader](students/working-in-r-with-a-screen-reader.md) | The NVDA and R guides each end with what has been tested |
 | [`observations/`](observations/) | What we heard with screen readers and found by inspecting files (the evidence the guide's rules cite), and test kits to run with a screen reader | Two screen readers so far; one kit, partly tested |
 
 Also at the top level: the [roadmap](ROADMAP.md), how to [contribute](CONTRIBUTING.md), and the [changelog](CHANGELOG.md).
@@ -100,17 +102,17 @@ Also at the top level: the [roadmap](ROADMAP.md), how to [contribute](CONTRIBUTI
 
 **What it covers.** The repository has only been tested with English-language materials, and most thoroughly with PowerPoint decks. We are still building out support for readings, R Markdown worksheets, and slides that exist only as a PDF. Google Slides and Keynote decks need to be exported to PowerPoint first. Support for Beamer is planned, but very preliminary.
 
-**How it's been tested.** The guide's conventions were established in a specific course, informed by listening tests with two screen readers in October 2026 (NVDA on Windows, VoiceOver on a Mac); the results are in [observations](observations/README.md). Each rule in the guide says [where it comes from](guide/README.md#where-each-rule-comes-from), and what has not been tested is listed as such. The scripts were built on that course's decks, then tried on other decks. Other instructors have used the repository on their own slides. The route with an AI assistant was tested with Claude and with Codex, in about 50 runs in December 2026 ([what we found](ai-assistant/prompt-test-log.md#the-deck-route-with-an-ai-assistant)). The readings pipeline has been tried on 29 readings from one course, and one short scan with an assistant. Setting up a semester with an assistant has been tested once.
+**How it's been tested.** The guide's conventions were established in a specific course, informed by listening tests with two screen readers in October and December 2026 (NVDA on Windows, VoiceOver on a Mac); the results are in [observations](observations/README.md). Each rule in the guide says [where it comes from](guide/README.md#where-each-rule-comes-from), and what has not been tested is listed as such. The scripts were built on that course's decks, then tried on other decks. Other instructors have used the repository on their own slides. The route with an AI assistant was tested with Claude and with Codex, in about 50 runs in December 2026 ([what we found](ai-assistant/prompt-test-log.md#the-deck-route-with-an-ai-assistant)). The readings pipeline has been tried on 36 readings, seven of them with an assistant. Setting up a semester with an assistant has been tested once.
 
 **Known limits:**
 - **An assistant's work varies** by model and from run to run. In 11 of the 13 runs we made on one day, the assistant said it had checked more than it had. Review every description and change.
 - **Word companions usually need a few fixes by hand** after the converter runs. It lists what to check.
 - **Previews differ from PowerPoint.** An assistant sees the slides as another program draws them, and PowerPoint's PDF can swap a font for a wider one. Page through the final PDF yourself.
-- **No one listened to the finished files from the assistant runs.** What we know about how files sound comes from the October tests.
+- **No one listened to the finished files from the assistant runs.** What we know about how files sound comes from the October and December tests.
 - **Captions for lecture recordings and assigned videos** aren't covered.
 - **Passing the checks is not the same as meeting WCAG.** [WCAG coverage](guide/wcag-coverage.md) lists what isn't checked, and has a [final checklist](guide/wcag-coverage.md#final-checklist).
 
-Rule numbers (F1, E1, …) are provisional until the first formal release; from then on, changes are recorded in the [changelog](CHANGELOG.md). The scripts were written for decks exported from Keynote and PowerPoint and carry some of one course's habits; their README lists them.
+The scripts were written for decks exported from Keynote and PowerPoint and carry some of one course's habits; their README lists them.
 
 ## Feedback
 
@@ -131,13 +133,13 @@ We developed the conventions and workflow while remediating our own course mater
 
 ## Authors
 
-Sarah Shugars ([ORCID 0000-0002-1917-4313](https://orcid.org/0000-0002-1917-4313)) and Philip So, Rutgers University.
+Sarah Shugars ([ORCID 0000-0002-1917-4313](https://orcid.org/0000-0002-1917-4313)) and Chung Ho Philip So, Rutgers University.
 
 ## Citing
 
-Shugars, S., & So, P. (2026). *course-access: Accessible teaching materials* (Version 0.0.1) [Computer software]. GitHub. https://github.com/ShugarsLab/course-access
+Shugars, S., & So, C. H. P. (2027). *course-access: Accessible teaching materials* (Version 1.0.0) [Computer software]. GitHub. https://github.com/ShugarsLab/course-access
 
-GitHub's "Cite this repository" button gives the same citation in other formats, from [CITATION.cff](CITATION.cff). A DOI will be added at the first formal release.
+GitHub's "Cite this repository" button gives the same citation in other formats, from [CITATION.cff](CITATION.cff).
 
 ## License
 

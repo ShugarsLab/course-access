@@ -2,7 +2,7 @@
 
 This guide is for students who use NVDA or instructors looking to check how their materials read. Some courses post their lecture notes as Word documents whose equations are real Word equations, not pictures, such as the [Word companion](../guide/word-companion.md) to a slide deck. NVDA can read these equations aloud as math, and let you move through them piece by piece, with a math reader called MathCAT. Setup takes about ten minutes.
 
-You need NVDA 2026.1 or later and the desktop version of Microsoft Word (Microsoft 365). Word in a web browser is not covered here. On a Mac, we haven't tested how VoiceOver reads equations in Word.
+You need NVDA 2026.1 or later and the desktop version of Microsoft Word (Microsoft 365). Word in a web browser is not covered here. On a Mac, VoiceOver read an equation in Word aloud in our testing, but we didn't find how to move through its parts ([test results](../observations/README.md#voiceover-with-word)).
 
 ## Step 1: check your NVDA version
 
@@ -16,9 +16,15 @@ The NVDA key is Insert, or Caps Lock if you chose that when you set NVDA up.
 
 If you can't update NVDA (on a shared or managed computer, for example), ask whoever manages it, or your institution's disability services office.
 
-## Step 2: let NVDA read Word equations
+## Step 2: try an equation
 
-NVDA reads Word equations only when it uses a Windows feature called UI Automation in Word. Without it, an equation can come out as single letters and numbers, or as the word "graphic".
+1. Open a Word document from your course that has equations. If Word opens it in Protected View, the document is read-only and NVDA may not reach the equations: press F6 until you reach the message bar, then choose Enable Editing. Do this only for a file you know came from your course. If you aren't sure, or your computer doesn't allow it, ask your instructor.
+2. Arrow down to the first equation. You should hear the whole equation spoken as math. If you hear single letters, or the word "graphic", go to Step 3. If you hear "numerator" and "end numerator", that is [Word reading it](#word-or-mathcat-telling-who-is-reading).
+3. Press NVDA key plus Alt plus M. MathCAT reads the equation; try the arrow keys, then press Escape. If this works, skip Step 3.
+
+## Step 3: if equations don't read as math, change one setting
+
+NVDA reads Word equations only when it uses a Windows feature called UI Automation in Word. Without it, an equation can come out as single letters and numbers, or as the word "graphic". On Windows 11 with a current version of Word, NVDA uses it on its own ([NVDA's user guide](https://api.nvaccess.org/documentation/userGuide.html)). On Windows 10, or with an older Word, you have to turn it on. On Windows 11, do the same if equations still don't read as math:
 
 1. Press NVDA key plus N, then choose Preferences, then Settings.
 2. In the list of categories, choose Advanced.
@@ -28,7 +34,7 @@ NVDA reads Word equations only when it uses a Windows feature called UI Automati
 
 One trade-off: with this setting, equations made with the separate MathType program can read as "graphic". Word's own equations, which the Word companion uses, read correctly.
 
-## Step 3: choose how math is spoken (optional)
+## Step 4: choose how math is spoken (optional)
 
 The defaults work well. To change them, open NVDA's settings (NVDA key plus N, Preferences, Settings) and choose the Math category.
 
@@ -66,15 +72,9 @@ Word has its own way of reading equations, and in our testing (October 2026) it 
 
 A single Greek letter inside a sentence, such as mu, may be stored as a one-symbol equation, and Word may say "start equation mu". Word companions built with this repository write a symbol or two in a sentence as words instead.
 
-## Try it
-
-1. Open a Word document from your course that has equations. If Word opens it in Protected View, the document is read-only and NVDA may not reach the equations: press F6 until you reach the message bar, then choose Enable Editing. Do this only for a file you know came from your course. If you aren't sure, or your computer doesn't allow it, ask your instructor.
-2. Arrow down to the first equation. You should hear the whole equation spoken as math. If you hear single letters, or the word "graphic", go back to Step 2. If you hear "numerator" and "end numerator", that is Word reading it (see above).
-3. Press NVDA key plus Alt plus M. MathCAT reads the equation; try the arrow keys, then press Escape.
-
 ## If something doesn't work
 
-- **Equations read as single letters, or as "graphic":** check Step 2, and restart Word after changing the setting.
+- **Equations read as single letters, or as "graphic":** check Step 3, and restart Word after changing the setting.
 - **Equations sound like "numerator … end numerator", "start equation", or "begin over bar":** Word is reading, not MathCAT. Press NVDA key plus Alt plus M on the equation.
 - **NVDA key plus Alt plus M still gives Word's reading, or there is no beep:** in the Math settings, make sure "Use native math support in Word and Outlook" is not checked. If there is no Math category in the settings at all, NVDA is older than 2026.1 (Step 1).
 - **NVDA key plus Alt plus M says nothing:** the cursor is beside the equation, not in it. Press Right arrow once and try again.

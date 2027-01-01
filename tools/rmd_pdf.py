@@ -24,7 +24,9 @@ config.json (all texts approved by the instructor before they are written):
   headings        {"2": [...], "3": [...]}  heading text by level
   keep_lists      [...]  text identifying real lists to keep as lists
   keep_tables     [...]  text identifying real tables (modelsummary) to keep, with header cells;
-                  a table that starts with ##, as R's printed output does, is never kept
+                  a table that starts with ##, as R's printed output does, is never kept, and one
+                  with a heading over several columns is left as Autotag tagged it, for you to
+                  check by hand
   merge_fragments [[fragment, target], ...]  a heading fragment to join to its paragraph
   not_headings    [...]  text starting a heading that isn't one (the course line, the date, a bold
                   lead-in such as "Covariates.")
@@ -454,6 +456,10 @@ def check(path, cfg_path, rmd=None, against=None):
     report(not broken, 'every link tag reaches a link on a page', f'{len(broken)} don\'t: '
            + '; '.join(repr(f.text(e).strip()[:40]) for e in broken[:3]) if broken else '')
     report(not undescribed, 'every link described', f'{len(links)} links' + (f'; not: {undescribed[:3]}' if undescribed else ''))
+    merged = [e for e, _ in f.elems() if str(e.S) in ('/TH', '/TD') and f.spans(e)]
+    if merged:
+        print(f'  LOOK merged cells in a table, such as {f.text(merged[0]).strip()[:40]!r}: check its '
+              'rows and header cells by hand')
     jumps = f.backward_jumps(f.char_positions(path))
     report(not jumps, 'no reading order jumping back', f'{len(jumps)} left, at ' + '; '.join(
         f'page {a[0] + 1} MCID {a[1]} then {b[1]}' for a, b in jumps[:3])

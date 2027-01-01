@@ -4,7 +4,7 @@ What we plan to add after version 1.0. The sections are directions, without date
 
 ## Version 1.0 (January 2027)
 
-An instructor can take one English-language PowerPoint deck through review, by hand or with an AI assistant that can return a changed deck, keep the teaching decisions, and know which files to post and what still needs checking. The chapters on R Markdown worksheets, readings, Keynote, and Beamer are included with their own labels. Repairing a PDF of slides without its source file and the scripts for readings are included as experimental.
+An instructor can take one English-language PowerPoint deck through review, by hand or with an AI assistant that can edit a deck, keep the teaching decisions, and know which files to post and what still needs checking. The chapters on R Markdown worksheets, readings, Keynote, and Beamer are included with their own labels. Repairing a PDF of slides without its source file and the scripts for readings are included as experimental.
 
 After 1.0 we expect to spend most of our time on feedback and fixes. The plans below come after that.
 
@@ -17,7 +17,6 @@ Without an order, as time allows:
 - One installable command-line tool (`pip install …`), with a settings file for the habits now built into the scripts (agenda slides, fonts).
 - The remaining prompts for AI chat tools that can't change files: setup, planning a deck, reviewing descriptions, the structure and reading-order checklists, readings, R Markdown, and the weekly review.
 - A route through ChatGPT's regular chat. Codex, ChatGPT's coding tool, already works with the [quick start](README.md#quick-start-with-an-ai-assistant).
-- A listening sheet for students who use a screen reader: the same content written two or three ways, so a student can say which they prefer and the instructor can record it in the house style.
 - For a disability services office that receives an instructor's posted PDF of slides: a Word companion made from the PDF, with the instructor's answers to the questions only they can settle.
 
 ## Later

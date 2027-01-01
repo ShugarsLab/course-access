@@ -4,7 +4,7 @@ This chapter provides guidance on how to write the alt text that conveys a figur
 
 We've aimed to keep this guidance general and appropriate for a range of pedagogical contexts. Choices that are more subjective, such as spelling and preferred terms, are kept in a separate house style. See the template, [house-style-template.md](house-style-template.md), and the worked example: [house-style-example.md](house-style-example.md).
 
-This chapter serves as a detailed reference for an [AI assistant](../ai-assistant/README.md) to follow or for an instructor to look things up. The same set of guidelines is used to describe figures in [slides](slides.md), [R Markdown worksheets](rmarkdown.md), and other course artifacts. Descriptions are written into the source file and carried into the files students get: for slides, a tagged PDF and a text-only [Word companion](word-companion.md), in which each figure is replaced by its description; for R Markdown worksheets, the knitted HTML and PDF ([how to check and deliver alt text](#how-to-check-and-deliver-alt-text)). Rules are numbered F1, F2, … so they can be referenced. *The numbering is provisional until the first formal release, while the order is still being reviewed; from then on, numbers won't change.*
+This chapter serves as a detailed reference for an [AI assistant](../ai-assistant/README.md) to follow or for an instructor to look things up. The same set of guidelines is used to describe figures in [slides](slides.md), [R Markdown worksheets](rmarkdown.md), and other course artifacts. Descriptions are written into the source file and carried into the files students get: for slides, a tagged PDF and a text-only [Word companion](word-companion.md), in which each figure is replaced by its description; for R Markdown worksheets, the knitted HTML and PDF ([how to check and deliver alt text](#how-to-check-and-deliver-alt-text)). Rules are numbered F1, F2, … so they can be referenced.
 
 ## A pedagogical approach to alt text
 
@@ -20,33 +20,53 @@ Each rule gives the rule itself, the reason, an example from our own slides, any
 
 | ID | Rule | Section |
 |---|---|---|
-| [F1](#f1) | Match depth to how new the idea is | How much to say |
-| [F2](#f2) | Let the surrounding text set the depth | How much to say |
-| [F3](#f3) | Lead with the key fact | How much to say |
-| [F4](#f4) | State the interpretation, and flag what it reveals | How much to say |
-| [F5](#f5) | Give real numbers, as precisely as a sighted student can read them | How much to say |
-| [F6](#f6) | Signal a sequence before it starts | Builds and repetition |
-| [F7](#f7) | Across a build, describe only what changed, and name it | Builds and repetition |
-| [F8](#f8) | Describe what is visible at this stage | Builds and repetition |
-| [F9](#f9) | Mark repeats on consecutive slides decorative | Builds and repetition |
-| [F10](#f10) | Describe the rendered figure, not the file behind it | What to describe |
-| [F11](#f11) | Turn pictures of text and tables into real text and tables | What to describe |
-| [F12](#f12) | One description, one figure | What to describe |
-| [F13](#f13) | Axes first, then the marks | What to describe |
-| [F14](#f14) | Don't let color carry meaning alone | What to describe |
-| [F15](#f15) | Explain what a labeled symbol or new term stands for | Symbols and notation |
-| [F16](#f16) | Introduce notation progressively | Symbols and notation |
-| [F17](#f17) | Keep the teaching voice | Voice |
-| [F18](#f18) | Narrate an arrow between the items it joins | Voice |
+| [F1](#f1) | Describe what carries meaning, and mark the rest decorative | What needs a description |
+| [F2](#f2) | Match depth to how new the idea is | How much to say |
+| [F3](#f3) | Let the surrounding text set the depth | How much to say |
+| [F4](#f4) | Lead with the key fact | How much to say |
+| [F5](#f5) | State the interpretation, and flag what it reveals | How much to say |
+| [F6](#f6) | Give real numbers, as precisely as a sighted student can read them | How much to say |
+| [F7](#f7) | Signal a sequence before it starts | Builds and repetition |
+| [F8](#f8) | Across a build, describe only what changed, and name it | Builds and repetition |
+| [F9](#f9) | Describe what is visible at this stage | Builds and repetition |
+| [F10](#f10) | Mark repeats on consecutive slides decorative | Builds and repetition |
+| [F11](#f11) | Describe the rendered figure, not the file behind it | What to describe |
+| [F12](#f12) | Turn pictures of text and tables into real text and tables | What to describe |
+| [F13](#f13) | One description, one figure | What to describe |
+| [F14](#f14) | Give the axes before the marks | What to describe |
+| [F15](#f15) | Don't let color carry meaning alone | What to describe |
+| [F16](#f16) | Say what an arrow, circle, or box points out | What to describe |
+| [F17](#f17) | Explain what a labeled symbol or new term stands for | Symbols and notation |
+| [F18](#f18) | Introduce notation progressively | Symbols and notation |
+| [F19](#f19) | Keep the teaching voice | Voice |
 
+
+---
+
+## What needs a description
+
+<a id="f1"></a>
+
+### F1. Describe what carries meaning, and mark the rest decorative
+
+**For each picture or graphic, write a description if it conveys meaning a student would otherwise miss, and mark it decorative if not.** A chart, a diagram, or a photo that the lesson discusses needs a description. A logo, a background, a divider, or a photo there only for looks doesn't. Leave nothing with neither: a screen reader may announce it anyway, and the listener can't tell whether it mattered.
+
+**Details:**
+
+- **The same picture can be either, depending on its context.** A chart needs a description when it first appears. Repeated unchanged on the next slide, it is usually decorative. Brought back ten slides later, it needs a description again ([F10](#f10)).
+- **Arrows, circles, and boxes often carry meaning:** they tie things together or single something out. [F16](#f16) covers how to put that into words.
+- **A useful test:** would the instructor mention it, or would a student ask about it? If an assistant can't tell, it asks the instructor ([P1](principles.md#p1)).
+- **The pieces of a described figure** need no description of their own ([slides, stage 1](slides.md#1-structure)).
+
+**Evidence:** our practice; published documentation, WCAG 2.2 success criterion 1.1.1 Non-text content.
 
 ---
 
 ## How much to say
 
-<a id="f1"></a>
+<a id="f2"></a>
 
-### F1. Match depth to how new the idea is
+### F2. Match depth to how new the idea is
 
 **Explain how a figure encodes its information the first time students meet that kind of figure, then drop the explanation once it is established.** The same chart can need a long description in one lecture and a short one a few weeks later. Note that the depth of description on first mention should be calibrated to the level of the course ([course level and prior knowledge](house-style-template.md#the-course-and-its-students), in the house style). Figures students are not expected to be familiar with need richer description.
 
@@ -64,9 +84,9 @@ In our decks a new chart type got a description of about 280 characters; an esta
 
 **Evidence:** our practice; naming the kind of figure and explaining the plot before its data inferred from edits, then confirmed; the length limit is advice we received, not observed in our testing.
 
-<a id="f2"></a>
+<a id="f3"></a>
 
-### F2. Let the surrounding text set the depth
+### F3. Let the surrounding text set the depth
 
 **Read the slide, or the text around a figure in a document, before describing the figure.** If the slide already names the concept, the figure illustrates a stated idea and wants a sentence. If the figure *is* the evidence, it wants the numbers.
 
@@ -74,15 +94,19 @@ In our decks a new chart type got a description of about 280 characters; an esta
 >
 > Better: "The uniform distribution expected for rolling a fair six-sided die. All values 1 through 6 have an equal 1/6 probability of being rolled."
 
-This is F1 keyed to what the slide is doing rather than to where it sits in the course. The heaviest cuts to draft descriptions in our first remediated lecture were all this mistake.
+This is F2 keyed to what the slide is doing rather than to where it sits in the course. The heaviest cuts to draft descriptions in our first remediated lecture were all this mistake.
+
+**Then read the description straight after the sentence before it.** A listener hears the two together. In one article, a description of an unnamed person in a news photo followed a sentence about someone else, and seemed to describe them.
 
 **Evidence:** inferred from edits, then confirmed.
 
-<a id="f3"></a>
+<a id="f4"></a>
 
-### F3. Lead with the key fact
+### F4. Lead with the key fact
 
 **Open with what the figure is there to show, and cut what the lesson doesn't use.** On a histogram of bootstrap estimates used to judge whether an effect differs from zero, the key piece of information is where zero falls relative to the tails. Using a word like lopsided to describe the distribution draws attention to the wrong details. Don't mention what isn't there unless its absence matters ("the paths have no letter labels"). Accurate detail beyond what the lesson needs costs the listener time.
+
+**In order:** what the figure is and what it is there to show, then how to read it if that is new (for a chart, its axes and then its marks, [F14](#f14)), then the values that matter.
 
 **Details:**
 
@@ -92,9 +116,9 @@ This is F1 keyed to what the slide is doing rather than to where it sits in the 
 
 **Evidence:** inferred from edits, then confirmed (the instructor's edits to worksheets and blind review of drafts).
 
-<a id="f4"></a>
+<a id="f5"></a>
 
-### F4. State the interpretation, and flag what it reveals
+### F5. State the interpretation, and flag what it reveals
 
 **State what the figure shows: the interpretation the instructor would give aloud.**
 
@@ -108,9 +132,9 @@ A sighted student gets the interpretation from the instructor's voice while look
 
 **Evidence:** our practice; the flag adopted after a prompt test, where withholding the answer by rule was stricter than the instructor's own judgment.
 
-<a id="f5"></a>
+<a id="f6"></a>
 
-### F5. Give real numbers, as precisely as a sighted student can read them
+### F6. Give real numbers, as precisely as a sighted student can read them
 
 **Give concrete values, with the precision the figure shows.** Where the figure labels a value, give it as labeled. Where students would read it off the axes, give an estimate and say so ("around 204", "about 215"), no finer than the axes allow.
 
@@ -129,11 +153,11 @@ A sighted student can see roughly where an unlabeled peak falls, but not its exa
 
 ## Builds and repetition
 
-Builds are a feature of slides, in PowerPoint and in Beamer, where each step of an overlay is its own PDF page. The rules in this section follow from one fact: listening is serial. A sighted student sees what changed at a glance, while a listener has to hear the content again to find it ([P6](principles.md#p6)). In a document, the same reasoning applies when a later plot redraws an earlier one with something added: name the plot and what changed (F7).
+Builds are a feature of slides, in PowerPoint and in Beamer, where each step of an overlay is its own PDF page. The rules in this section follow from one fact: listening is serial. A sighted student sees what changed at a glance, while a listener has to hear the content again to find it ([P6](principles.md#p6)). In a document, the same reasoning applies when a later plot redraws an earlier one with something added: name the plot and what changed (F8).
 
-<a id="f6"></a>
+<a id="f7"></a>
 
-### F6. Signal a sequence before it starts
+### F7. Signal a sequence before it starts
 
 **Tell the listener when a build is coming.**
 
@@ -143,15 +167,15 @@ Telling the listener a build is coming lets them pace themselves, rather than di
 
 **Evidence:** our practice.
 
-<a id="f7"></a>
+<a id="f8"></a>
 
-### F7. Across a build, describe only what changed, and name it
+### F8. Across a build, describe only what changed, and name it
 
 **Each slide in a build states only what changed from the slide before.**
 
 > "Same histogram plot as last slide, but now with the data filled in."
 
-The change has to be named, not gestured at. "Same plot as the previous slide" is not a description of what changed; the listener can't see the previous slide either. In our first remediated lecture, every draft that stopped there was rewritten, and those rewrites were the largest edits in the set. Where nothing changed at all, the answer is usually the decorative flag rather than a description (F9).
+The change has to be named, not gestured at. "Same plot as the previous slide" is not a description of what changed; the listener can't see the previous slide either. In our first remediated lecture, every draft that stopped there was rewritten, and those rewrites were the largest edits in the set. Where nothing changed at all, the answer is usually the decorative flag rather than a description (F10).
 
 Descriptions written this way depend on each other: rewriting one can leave the next saying "the same result again" about something no longer described anywhere. Draft and review a build as a unit.
 
@@ -161,9 +185,9 @@ Descriptions written this way depend on each other: rewriting one can leave the 
 
 **Evidence:** our practice; naming the change, and purpose first, inferred from edits, then confirmed (the instructor's blind review of drafts).
 
-<a id="f8"></a>
+<a id="f9"></a>
 
-### F8. Describe what is visible at this stage
+### F9. Describe what is visible at this stage
 
 **Where a build reveals an object a piece at a time, the description covers what is visible on this slide only.** Parts still hidden are described on the slide that reveals them. Describing the whole object on the first slide would give away the ending and make the rest of the build redundant.
 
@@ -171,12 +195,13 @@ Descriptions written this way depend on each other: rewriting one can leave the 
 
 - **A later addition to an object already revealed is itself a change:** once a table is complete, a slide that adds a bracket over two of its rows describes the bracket, not the table again.
 - **Cells hidden under shapes in a table build are still read,** so the listener hears the answers early. Empty the covered cells ([slides, stage 2](slides.md#2-plan)).
+- **Where a sentence is shown in pieces, give it whole once,** after the last piece: "Together, this line reads: Large Language Models can predict what you are going to."
 
-**Evidence:** our practice.
+**Evidence:** our practice; the sentence in pieces inferred from edits, then confirmed.
 
-<a id="f9"></a>
+<a id="f10"></a>
 
-### F9. Mark repeats on consecutive slides decorative
+### F10. Mark repeats on consecutive slides decorative
 
 **When a slide repeats something from the slide just before it (an unchanged chart, callout, bullet, or table), mark that copy decorative so a screen reader skips it, and keep the first copy readable.** There will be exceptions; the main one is a repeat that something new on the slide needs, such as a formula its new labels explain, a question its answers belong to, or a sentence that introduces a symbol or abbreviation the new content uses. Keep that one readable. **Identical content on slides that are not consecutive should almost always be repeated**: by then the listener can't be expected to hold it in mind.
 
@@ -194,9 +219,9 @@ The reasoning: many repeated elements are there mainly as visual decoration, or 
 
 ## What to describe
 
-<a id="f10"></a>
+<a id="f11"></a>
 
-### F10. Describe the rendered figure, not the file behind it
+### F11. Describe the rendered figure, not the file behind it
 
 **Describe the figure as students see it: on the rendered slide (in PowerPoint's Normal view or Slide Show, or a PDF export) or in the knitted document, not from the image file stored in the .pptx or the code that drew the plot.** On a slide, the stored image and what students see can be different images. Between them sit crops, overlays, arrows, labels, and shaded regions drawn in PowerPoint, and on a build slide most of the meaning often lives there rather than in any picture. In one of our lectures, most of the figures needing descriptions were overlays with no image file behind them at all, and one cropped picture showed only a chart's legend while the stored file held the whole chart.
 
@@ -205,12 +230,13 @@ Look at the stored image only when the slide is too small to read a dense plot. 
 **Details:**
 
 - **In R Markdown, describe from the knitted output, not from the code.** The code says what was asked for; the figure shows what came out, including values. Check any value quoted in a description against the printed output ([R Markdown, step 1](rmarkdown.md#1-describe-figures-in-the-source)).
+- **Text inside a drawn control belongs in its description:** "An empty answer box with the prompt Type your answer here." Group the text with the drawing, so it isn't read twice.
 
 **Evidence:** inferred from edits, then confirmed.
 
-<a id="f11"></a>
+<a id="f12"></a>
 
-### F11. Turn pictures of text and tables into real text and tables
+### F12. Turn pictures of text and tables into real text and tables
 
 **Replace a picture of text with real text, and a picture of a table with a real table.** A screenshot of a pull quote, an article, an encyclopedia entry, a definition, or a block of code is carrying *text*. A verbatim transcript in a real text box reflows, scales, can be selected and searched, is exported to PDF as text, and needs no alt text at all. Write the transcript plainly: no "Screenshot of…" framing, no summary.
 
@@ -221,43 +247,42 @@ A real table, in PowerPoint, Word, or HTML, is exposed to a screen reader as a t
 - **Code is always text.** On slides, screenshots of code and output become monospace text boxes, and the change is made in the source deck so it doesn't have to be redone next year.
 - **A screenshot can stay a picture when it highlights a snippet and shows it in context** (a highlighted region of program output). This is the instructor's call. Its alt text then says what is highlighted. A clue: the same screenshot on several consecutive slides usually means a different part is highlighted on each.
 - **Two kinds of table picture stay pictures:** the same table repeated across slides with selected cells highlighted, and a table that is illustrative rather than there to convey its data. The description then says what is highlighted, or what the table is for, not its values ("a dense grid of 200 values, 20 rows by 10 columns, standing in for a typical dataset").
-- **Tables revealed over a build:** keep a real table and empty the cells not yet revealed (F8). The Word companion says what each slide adds to the table, and shows the finished one as a real table.
+- **Tables revealed over a build:** keep a real table and empty the cells not yet revealed (F9). The Word companion says what each slide adds to the table, and shows the finished one as a real table.
 - **A table with no headers, where each row is a set of its own** (seven sets of survey answers, say), can be hard to follow cell by cell. Offer it as a list in the Word companion, one line for each set.
 - **An annotated figure** keeps its picture and is described as a figure.
 - **Header flags help a listener who navigates to a particular cell.** They do nothing for one reading straight through. In our decks they survived into the exported PDF as header cells.
-- **Color is never the only signal in a table** (F14): every colored header is also a marked header cell.
+- **Color is never the only signal in a table** (F15): every colored header is also a marked header cell.
 
 **Evidence:** inferred from edits, then confirmed; code as text and header flags are our practice; header cells in the PDF found by inspecting files (the exported PDF's tags), not by ear; the table exported as a picture found by inspecting files (one table, PowerPoint for Mac, December 2026), and so was the illustrative table exported as one described figure (one lecture, October 2026; its description was on the group that held it, and the Word companion used it too. A description on a table with no group reaches the PDF, but not the companion, which lists it).
 
-<a id="f12"></a>
+<a id="f13"></a>
 
-### F12. One description, one figure
+### F13. One description, one figure
 
 **Where two panels on a slide are separate objects, each with its own description, each description covers its own panel.** Opening the first with "two scatterplots sit side by side" promises the listener both, then delivers one. If the panels are to be described together, group them and give the group one description.
 
 **Details:**
 
-- **Text inside a drawn control belongs in its description:** "An empty answer box with the prompt Type your answer here." Group the text with the drawing, so it isn't read twice.
-- **Where a sentence is shown in pieces, give it whole once,** after the last piece: "Together, this line reads: Large Language Models can predict what you are going to."
 - **In R Markdown, one chunk, one plot.** Where a chunk draws two plots, split it into two chunks, each with its own description ([R Markdown, step 1](rmarkdown.md#1-describe-figures-in-the-source)). A single image with several panels (facets, say) is one figure with one description.
 
 **Evidence:** inferred from edits, then confirmed (the instructor's blind review of drafts).
 
-<a id="f13"></a>
+<a id="f14"></a>
 
-### F13. Axes first, then the marks
+### F14. Give the axes before the marks
 
-**For a chart, give the horizontal axis, then the vertical axis, then what the marks are:** "living area on the horizontal axis, log sale price on the vertical axis; each gray circle is a house." Saying what a circle is before the listener knows where it sits leaves them nowhere to put it.
+**For a chart, give the horizontal axis, then the vertical axis, then what the marks are:** "living area on the horizontal axis, log sale price on the vertical axis; each gray circle is a house." Saying what a circle is before the listener knows where it sits leaves them nowhere to put it. What the chart is there to show still comes first ([F4](#f4)).
 
 **Details:**
 
+- **For a diagram,** give its overall shape first, then its parts in the order the lesson follows.
 - **A legend or symbol key is described as part of its figure,** rather than read one entry at a time after it.
 
-**Evidence:** inferred from edits, then confirmed (the instructor's blind review of drafts); legends and keys from advice we received, adopted as our practice.
+**Evidence:** inferred from edits, then confirmed (the instructor's blind review of drafts); diagrams are our practice; legends and keys from advice we received, adopted as our practice.
 
-<a id="f14"></a>
+<a id="f15"></a>
 
-### F14. Don't let color carry meaning alone
+### F15. Don't let color carry meaning alone
 
 **In a description: where color links two things (a colored wash behind a line of text and a matching region on a plot), name the regions in both places and describe them in the same order as the list.** Order plus shared wording does what color does visually. The washes themselves are decorative.
 
@@ -267,15 +292,33 @@ Neither half is only an accommodation: a link made by color alone already fails 
 
 **Evidence:** our practice (descriptions); published documentation, WCAG 2.2 success criteria 1.4.1 Use of color and 1.4.11 Non-text contrast (figures).
 
+<a id="f16"></a>
+
+### F16. Say what an arrow, circle, or box points out
+
+**When a line, arrow, circle, or box ties things together or singles something out, put what it means into words.** A sighted student sees the connection at a glance; a listener hears only the pieces. Say what it means, not how it is drawn.
+
+**Details:**
+
+- **An arrow or a circle that ties a symbol or a term to its explanation is a key.** Give its meaning as a lead-in, with no period, just before the explanation: "v sub i means", followed by "a single observed value". Don't describe the drawing ("The first arrow links v sub i to the next label"), since the Word companion has no arrow to look for. The slide already shows the pairing, so it needs no decision of its own.
+- **A box that singles out a row of a table or a line of code carries meaning,** so it isn't decorative. Say the row and what matters in it: "The row for Northridge: standard error 0.0255."
+- **Say what text is about when only its place on the slide shows it.** A label beside a table, a note next to some output, "this box": a sighted student connects them at a glance. Where an arrow, box or circle makes the connection, put it in that object's description, so the PDF gets it too ("the box where the null is false and we reject the null"). Where nothing does, propose a sentence for the Word companion.
+- **End any other description of a line, arrow or circle with a period,** and say what it marks, not how it's drawn: "The lower bound is 183.5." In the Word companion, a description with a period is a line of its own, and one without runs into the text after it.
+- **Narration is an option.** Where callout boxes build an argument across a slide, we sometimes give an arrow a short phrase that leads into the next item, and place the arrow between the two items in the reading order: "mu indicates the", followed by the box the arrow points to; "Power is:", followed by its definition. A description can end the same way, with a trailing ellipsis or a colon marking the break as intentional, so it doesn't sound cut off. An arrow carrying narration is a deliberate choice, not a missed decorative flag.
+- **Symbols in narration are named exactly as the equation readings name them** ("beta sub 0", not "beta not", if the equations say "beta sub 0"). A listener hears both, and two names for one symbol teach two notations.
+- In our testing the screen reader did **not** read alt text on arrows in PowerPoint's Slide Show mode, but narration reaches a listener reliably in the Word companion, where it is joined to the sentence it leads into.
+
+**Evidence:** our practice; arrows not read found in testing ([NVDA with PowerPoint](../observations/README.md#nvda-with-powerpoint), October 2026).
+
 ---
 
 ## Symbols and notation
 
 How symbols, signs, and numbers are written in descriptions ("plus or minus", "negative 3", "r equals negative 0.7"), and how much punctuation and notation slide text uses, are house-style choices: see [symbols, signs, and numbers](house-style-template.md#symbols-signs-and-numbers) and [punctuation and notation](house-style-template.md#punctuation-and-notation-in-visible-slide-text) in the template. The rules here are about when a listener needs a symbol or term explained.
 
-<a id="f15"></a>
+<a id="f17"></a>
 
-### F15. Explain what a labeled symbol or new term stands for
+### F17. Explain what a labeled symbol or new term stands for
 
 **When a figure labels something with a symbol, say what the symbol stands for, not only its name:**
 
@@ -285,15 +328,15 @@ A sighted student connects the label to its meaning at a glance, using the slide
 
 **Details:**
 
-- **Say a figure's labels in its description, short equations included** ("the mean, where mu equals 190"). A label the description leaves out is heard as a stray line in the Word companion. Labels that a plot shows only by default are still left out ([F3](#f3)).
+- **Say a figure's labels in its description, short equations included** ("the mean, where mu equals 190"). A label the description leaves out is heard as a stray line in the Word companion. Labels that a plot shows only by default are still left out ([F4](#f4)).
 - **Terms need the same care as symbols.** A box labeled mediator or moderator means little to a student meeting the idea for the first time; say what each does ("a mediator, which carries part of the effect of x on y").
 - **Never refer to something the listener hasn't been told:** "a diagram of the two roles" assumes they know which two.
 
 **Evidence:** inferred from edits, then confirmed (terms: the instructor's blind review of drafts).
 
-<a id="f16"></a>
+<a id="f18"></a>
 
-### F16. Introduce notation progressively
+### F18. Introduce notation progressively
 
 **Notation is explained a few times before it is used alone.** Within the context of the expectations of the course ([course level and prior knowledge](house-style-template.md#the-course-and-its-students)), assume a listener who doesn't yet know the standard notation and needs to learn it, but doesn't need reminding every time. We found three stages work, in figure descriptions and equation readings alike:
 
@@ -316,9 +359,9 @@ A sighted student connects the label to its meaning at a glance, using the slide
 
 ## Voice
 
-<a id="f17"></a>
+<a id="f19"></a>
 
-### F17. Keep the teaching voice
+### F19. Keep the teaching voice
 
 **Write the way the instructor talks in class.**
 
@@ -333,24 +376,6 @@ A description written in the voice of a journal article is a different lecture f
 - **Describe; don't instruct.** A description says what the figure shows, never what the student should do with it ("look at", "notice", "click"). Words the figure itself shows, such as a task's directions in a screenshot, are quoted when students need them for the task.
 
 **Evidence:** our practice; the small words inferred from edits, then confirmed (the instructor's blind review of drafts); describing rather than instructing from a test run (December 2026).
-
-<a id="f18"></a>
-
-### F18. Narrate an arrow between the items it joins
-
-**Where callout boxes build an argument across a slide, we sometimes give an arrow a short phrase that leads into the next item, and place the arrow between the two items in the reading order:** "mu indicates the", followed by the box the arrow points to; "Power is:", followed by its definition. A description can end the same way, with a trailing ellipsis or a colon marking the break as intentional, so it doesn't sound cut off.
-
-**Details:**
-
-- **Symbols in narration are named exactly as the equation readings name them** ("beta sub 0", not "beta not", if the equations say "beta sub 0"). A listener hears both, and two names for one symbol teach two notations.
-- An arrow carrying narration is a deliberate choice, not a missed decorative flag.
-- **An arrow or a circle that ties a symbol or a term to its explanation is a key.** Give its meaning as a lead-in, with no period, just before the explanation: "v sub i means", followed by "a single observed value". Don't describe the drawing ("The first arrow links v sub i to the next label"), since the Word companion has no arrow to look for. The slide already shows the pairing, so it needs no decision of its own.
-- **Say what text is about when only its place on the slide shows it.** A label beside a table, a note next to some output, "this box": a sighted student connects them at a glance. Where an arrow, box or circle makes the connection, put it in that object's description, so the PDF gets it too ("the box where the null is false and we reject the null"). Where nothing does, propose a sentence for the Word companion.
-- **A box that singles out a row of a table or a line of code carries meaning,** so it isn't decorative. Say the row and what matters in it: "The row for Northridge: standard error 0.0255."
-- **End any other description of a line, arrow or circle with a period,** and say what it marks, not how it's drawn: "The lower bound is 183.5." In the Word companion, a description with a period is a line of its own, and one without runs into the text after it.
-- In our testing the screen reader did **not** read alt text on arrows in PowerPoint's Slide Show mode, but narration reaches a listener reliably in the Word companion, where it is joined to the sentence it leads into.
-
-**Evidence:** our practice; arrows not read found in testing ([NVDA with PowerPoint](../observations/README.md#nvda-with-powerpoint), October 2026).
 
 ---
 
@@ -368,13 +393,13 @@ When checking the work:
 Our rules are based in part on limited [testing](../observations/README.md). We summarize open and untested items here, so they are not mistaken for settled practice.
 
 - **The slide PDF has been heard only with VoiceOver in Preview.** How NVDA and JAWS read it is inferred from its tags.
-- **Only NVDA (with PowerPoint and Word) and VoiceOver (with Preview) were tested.** JAWS and other combinations may behave differently.
-- **A table marked decorative** is left out of the PDF's tags. Whether a screen reader skips it in PowerPoint itself is untested (F9, F11).
-- **Header cells in the PDF** were confirmed in the file's tags, not by ear (F11).
-- **Prompt slides:** how much to describe when the class is being asked what it notices remains a judgment call (F4).
+- **Only NVDA (with PowerPoint and Word) and VoiceOver (with Preview, Word, Safari, and RStudio) were tested.** JAWS and other combinations may behave differently.
+- **A table marked decorative** is left out of the PDF's tags. Whether a screen reader skips it in PowerPoint itself is untested (F10, F12).
+- **Header cells in the PDF** were confirmed in the file's tags, not by ear (F12).
+- **Prompt slides:** how much to describe when the class is being asked what it notices remains a judgment call (F5).
 - **LaTeX sources (.tex, Beamer):** descriptions belong in the source there too (`\includegraphics[alt={…}]`), but we haven't built or tested that route; see [Beamer](beamer.md).
-- **Alt text length:** we were advised that some screen readers and formats cut off alt text beyond about 250 characters; we have not observed it (F1).
+- **Alt text length:** we were advised that some screen readers and formats cut off alt text beyond about 250 characters; we have not observed it (F2).
 
 ## Retired IDs
 
-None yet. Until the first formal release, rules may still be reordered and renumbered. After it, a dropped rule's ID is listed here and never reused.
+None. A dropped rule's ID is listed here and never reused.

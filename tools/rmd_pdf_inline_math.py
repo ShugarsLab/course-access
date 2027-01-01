@@ -22,7 +22,7 @@ import json, os, re, sys
 import pikepdf
 from pikepdf import Name, Dictionary
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from remediate_rmd_pdf import Fixer
+from remediate_rmd_pdf import Fixer, refuse_existing
 
 # Readings used when the config gives none ('eq_under_slash': the '=' under the not-equal slash,
 # which is silenced so the slash's reading stands for both).
@@ -90,6 +90,7 @@ def main():
                  'Usually run by rmd_pdf.py fix, which runs every pass in order: '
                  'python3 rmd_pdf.py fix --help')
     src, dst, cfgp = sys.argv[1:4]
+    refuse_existing(dst)
     with open(cfgp, encoding='utf-8') as fh: cfg = json.load(fh)
     read = dict(DEFAULT, **cfg.get('inline_math', {}))
     f = Fixer(src); done = set()

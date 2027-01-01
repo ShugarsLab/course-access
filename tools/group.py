@@ -21,8 +21,9 @@ level of the slide. What this does that a simple version would not:
     the pieces ends up under them (drawing order is also reading order). A shape that sat between
     the pieces in that order ends up on top of the whole group, and is read after it; the script
     names any such shape, to check on the slide.
-  * Pieces keep their places: the group's child coordinates equal its own, and `ungroup` maps each
-    piece back through a scaled group's coordinates, equations' fallback pictures included.
+  * Pieces keep their drawing order, whatever order the ids are given in, and their places: the
+    group's child coordinates equal its own, and `ungroup` maps each piece back through a scaled
+    group's coordinates, equations' fallback pictures included.
   * `ungroup` copies the group's fill down to pieces that use it (grpFill); dissolved, they would
     otherwise lose it.
   * A build (animation) on a piece being grouped, or on a group being dissolved, stops the script,
@@ -150,14 +151,14 @@ def group_in(slide, shape_ids, alt=None, name='Group', decorative=False, allow_d
         dropped = drop_builds(slide._element, inner)
 
     # The group's box is the smallest box around its pieces.
-    targets = [by_id[i] for i in shape_ids]
+    children = list(spTree)
+    targets = sorted((by_id[i] for i in dict.fromkeys(shape_ids)), key=children.index)
     boxes = [b for b in (_extent(t) for t in targets) if b]
     if not boxes:
         raise SystemExit('none of those shapes have a position')
     ox, oy = min(b[0] for b in boxes), min(b[1] for b in boxes)
     cx, cy = max(b[2] for b in boxes) - ox, max(b[3] for b in boxes) - oy
 
-    children = list(spTree)
     insert_at = min(children.index(t) for t in targets)   # preserve paint order
     # Shapes between the pieces in the drawing order end up above the whole group: say which.
     last = max(children.index(t) for t in targets)
@@ -278,7 +279,10 @@ def ungroup_in(slide, group_id, allow_drop_builds=False, drop_description=False)
         raise SystemExit(f'group {group_id} has a description, which would be lost: "{descr[:80]}". '
                          'Pass --drop-description to dissolve it anyway (then describe the pieces).')
     gx = grp.find(qn('p:grpSpPr') + '/' + qn('a:xfrm'))
-    if gx is not None and (gx.get('rot') or gx.get('flipH') or gx.get('flipV')):
+    if gx is None or any(gx.find(qn(f'a:{k}')) is None for k in ('off', 'ext', 'chOff', 'chExt')):
+        raise SystemExit('the file doesn\'t say where this group is: ungroup it in PowerPoint '
+                         'instead')
+    if gx.get('rot', '0') != '0' or any(gx.get(k) in ooxml.TRUE for k in ('flipH', 'flipV')):
         raise SystemExit('rotated or flipped group: ungroup it in PowerPoint instead')
     get = lambda tag, a: int(gx.find(qn(tag)).get(a))
     ox, oy, ex, ey = get('a:off', 'x'), get('a:off', 'y'), get('a:ext', 'cx'), get('a:ext', 'cy')
@@ -299,6 +303,9 @@ def ungroup_in(slide, group_id, allow_drop_builds=False, drop_description=False)
             print(f'   pieces marked decorative: {dec}; a screen reader now reads nothing for them '
                   '(decorate.py unmark, or describe them)')
     filled = fill_down(grp)
+    if ooxml.cnvpr(grp).get('hidden') in ooxml.TRUE:        # turned off: so are its pieces
+        for k in kids:
+            for c in k.iter(qn('p:cNvPr')): c.set('hidden', '1')
     # Map each piece from the group's child coordinates to the slide's.
     for k in kids:
         for x in _child_xfrms(k):

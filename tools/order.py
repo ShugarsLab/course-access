@@ -60,6 +60,8 @@ _decorative = ooxml.is_decorative
 
 def _kind(el):
     '''A plain name for the object: title, shape, picture, group, table, chart, connector, equation.'''
+    if _local(el) == 'AlternateContent' and _kind(ooxml.unwrap(el)) == 'title':
+        return 'title'                                      # a title with an equation in it
     tag = _local(el)
     if tag == 'graphicFrame':
         return 'table' if el.find('.//' + A + 'tbl') is not None else 'chart'

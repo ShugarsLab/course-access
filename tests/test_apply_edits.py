@@ -14,11 +14,12 @@ from pptx.util import Inches, Pt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
-sys.path.insert(0, TOOLS)
+sys.path.insert(0, HERE); sys.path.insert(0, TOOLS)
 import apply_edits
 import decorate
 import ooxml
 import order
+from decks import inline_math
 
 
 class Base(unittest.TestCase):
@@ -200,6 +201,17 @@ class Edits(Base):
                          {'000000'})
         _, wrong = self.apply({'do': 'color', 'part': 'fill', 'from': '123456', 'to': '000000'})
         self.assertIn('no fill is 123456', wrong[0][1])
+
+    def test_the_color_of_an_equation(self):
+        prs = Presentation(self.deck)
+        box = next(s for s in prs.slides[0].shapes if s.shape_id == 5)
+        box.text_frame.paragraphs[0]._p.append(inline_math('<m:r><a:rPr><a:solidFill><a:srgbClr val="9EA900"/></a:solidFill>'
+                             '</a:rPr><m:t>\u03b2</m:t></m:r>'))
+        prs.save(self.deck)
+        _, wrong = self.apply({'do': 'color', 'part': 'text', 'from': '9EA900', 'to': '687000'})
+        self.assertEqual(wrong, [])
+        run = next(self.slide.shapes._spTree.iter(ooxml.M + 'r'))
+        self.assertEqual(run.find('.//' + ooxml.A + 'srgbClr').get('val'), '687000')
 
     def test_box_and_name(self):
         self.apply({'do': 'box', 'id': 5, 'left': 72, 'width': 144},

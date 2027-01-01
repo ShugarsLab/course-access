@@ -16,8 +16,10 @@ unless they say otherwise:
     is_placeholder(el)        a placeholder (title, body, ...) rather than a free shape
     get_slide(prs, n)         slide n of a python-pptx Presentation, counted from 1, or a clear error
     title_shape(slide)        a slide's title, also one its layout has no place for
-    title_text(slide)         that title's words, or ''
+    title_text(slide)         that title's words, an equation in it included, or ''
     walk(shapes)              every python-pptx shape, inside groups too
+    unseen(slide)             the objects turned off in the Selection Pane
+    take_off_unseen(slide)    remove those from an open slide, for a script that only reads it
     own_box(el)               a shape's box from its own transform, in its parent's coordinates
     to_slide(el, box)         that box placed on the slide, through the groups around the shape
     is_opaque(el)             whether a shape hides what is drawn under it
@@ -40,6 +42,7 @@ NS = {'p': 'http://schemas.openxmlformats.org/presentationml/2006/main',
 P = '{%s}' % NS['p']
 A = '{%s}' % NS['a']
 MC = '{%s}' % NS['mc']
+M = '{http://schemas.openxmlformats.org/officeDocument/2006/math}'      # an equation's parts
 DECORATIVE = '{%s}decorative' % NS['adec']
 
 # XML booleans: an attribute may say true as "1" or "true", and false as "0" or "false".
@@ -60,18 +63,28 @@ def local(el):
 
 def unwrap(el):
     '''The shape inside an mc:AlternateContent (the live branch, mc:Choice, else the fallback);
-    any other element unchanged. None for an empty wrapper.'''
+    any other element unchanged. None for an empty wrapper. A drawing made with a pen (contentPart)
+    is its fallback, the picture of it.'''
     if local(el) != 'AlternateContent':
         return el
     for branch in (el.find(MC + 'Choice'), el.find(MC + 'Fallback')):
-        if branch is not None and len(branch):
+        if branch is not None and len(branch) and local(branch[0]) != 'contentPart':
             return branch[0]
     return None
 
 
+def is_ink(el):
+    '''Whether a picture stands for a drawing or handwriting made with PowerPoint's pen.'''
+    up = el.getparent() if local(el) == 'pic' else None
+    if up is None or local(up) != 'Fallback': return False
+    live = up.getparent().find(MC + 'Choice')
+    return live is not None and len(live) > 0 and local(live[0]) == 'contentPart'
+
+
 def cnvpr(el):
     '''A shape's cNvPr (its id, name and description), or None. Takes a shape, group, picture,
-    table frame or connector, or an mc:AlternateContent around one; a cNvPr is returned as is.'''
+    table frame or connector, or an mc:AlternateContent around one; a cNvPr is returned as is. For
+    a pen drawing's picture, it is the drawing's own, which PowerPoint uses.'''
     if el is None:
         return None
     if local(el) == 'cNvPr':
@@ -79,6 +92,9 @@ def cnvpr(el):
     el = unwrap(el)
     if el is None:
         return None
+    if is_ink(el):
+        return next((c for c in el.getparent().getparent().find(MC + 'Choice').iter()
+                     if local(c) == 'cNvPr'), el.find('.//' + P + 'cNvPr'))
     c = el.find('./*/' + P + 'cNvPr')          # the shape's own nv*Pr, not a piece inside a group
     return c if c is not None else el.find('.//' + P + 'cNvPr')
 
@@ -118,7 +134,8 @@ def get_slide(prs, n):
 def title_shape(slide):
     '''A python-pptx slide's title shape, or None. python-pptx finds a title by its place on the
     layout, so it misses one the layout has no place for (a Keynote export writes these), which
-    PowerPoint still treats as the title. One inside a group doesn't count, nor does an empty
+    PowerPoint still treats as the title. It also misses one that holds an equation, which
+    PowerPoint keeps in a wrapper (unwrap()). One inside a group doesn't count, nor does an empty
     one.'''
     if slide.shapes.title is not None:
         return slide.shapes.title
@@ -127,13 +144,29 @@ def title_shape(slide):
         if ph is not None and ph.get('type') in ('title', 'ctrTitle') and sh.has_text_frame \
                 and sh.text_frame.text.strip():
             return sh
+    for wrapper in slide.shapes._spTree.findall(MC + 'AlternateContent'):
+        el = unwrap(wrapper)
+        ph = el.find('./*/' + P + 'nvPr/' + P + 'ph') if el is not None else None
+        if ph is not None and ph.get('type') in ('title', 'ctrTitle') and local(el) == 'sp' \
+                and any((t.text or '').strip() for t in el.iter() if local(t) == 't'):
+            from pptx.shapes.shapetree import SlideShapeFactory
+            return SlideShapeFactory(el, slide.shapes)
     return None
 
 
-def title_text(slide):
-    '''The words of a slide's title (title_shape()), or '' if it has none.'''
+def title_text(slide, read=None):
+    '''The words of a slide's title (title_shape()), or '' if it has none. An equation in it gives
+    its characters, or what read makes of it: a function from an m:oMath to words.'''
     title = title_shape(slide)
-    return title.text_frame.text if title is not None else ''
+    if title is None: return ''
+    if title._element.find('.//' + M + 'oMath') is None: return title.text_frame.text
+    read = read or (lambda om: ''.join(t.text or '' for t in om.iter(M + 't')))
+    def said(el):
+        if el.tag == M + 'oMath': return read(el)
+        if el.tag == A + 't': return el.text or ''
+        if el.tag == A + 'br': return ' '
+        return ''.join(said(c) for c in el if isinstance(c.tag, str) and c.tag != MC + 'Fallback')
+    return '\n'.join(said(p) for p in title._element.iter(A + 'p'))
 
 
 def walk(shapes):
@@ -142,6 +175,29 @@ def walk(shapes):
         yield sh
         if local(sh._element) == 'grpSp':
             yield from walk(sh.shapes)
+
+
+def unseen(slide):
+    '''The objects turned off in the Selection Pane (the eye beside each), which PowerPoint neither
+    shows nor puts in the PDF, as elements of the slide's XML: an equation's wrapper, not the shape
+    in it.'''
+    tree, out = slide.shapes._spTree, []
+    for c in tree.iter(P + 'cNvPr'):
+        el = c.getparent().getparent()
+        if c.get('hidden') not in TRUE or el is tree: continue
+        if local(el.getparent()) in ('Choice', 'Fallback'): el = el.getparent().getparent()
+        if not any(el is x for x in out): out.append(el)
+    return out
+
+
+def take_off_unseen(slide):
+    '''Remove the unseen() objects from an open slide, for a script that reads the deck and doesn't
+    save it. Returns their names.'''
+    names = []
+    for el in unseen(slide):
+        names.append(cnvpr(el).get('name') or 'an object with no name')
+        if el.getparent() is not None: el.getparent().remove(el)
+    return names
 
 
 def own_box(el):

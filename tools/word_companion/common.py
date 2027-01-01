@@ -163,7 +163,7 @@ def is_decorative(el):
     return ooxml.is_decorative(el) or group is not None and group in ctx.notes.opened
 
 def descr(el):
-    cnv = el.find('.//' + q('p', 'cNvPr'))
+    cnv = ooxml.cnvpr(el)
     return (cnv.get('descr') or '').strip() if cnv is not None else ''
 
 def ph_info(sp):
@@ -213,10 +213,10 @@ def shape_of(el):
     return '' if plain else SHAPE + ''.join(f'{level}{{{text}}}' for level, text in out)
 
 def unwrap(child):
-    '''mc:AlternateContent -> the element inside mc:Choice.'''
+    '''mc:AlternateContent -> the element inside mc:Choice; for a pen drawing, its picture.'''
     if child.tag == q('mc', 'AlternateContent'):
         ch = child.find(q('mc', 'Choice'))
-        if ch is not None and len(ch): return ch[0]
+        if ch is not None and len(ch) and local(ch[0]) != 'contentPart': return ch[0]
         fb = child.find(q('mc', 'Fallback'))
         if fb is not None and len(fb): return fb[0]
         return None

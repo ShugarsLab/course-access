@@ -8,7 +8,7 @@ Each kind of material at a glance: [slides](#slides-at-a-glance), [readings](#re
 
 Each stage changes something the next one depends on. Grouping the pieces of a figure, or splitting a build into separate slides, changes which objects exist and in what order. So anything that depends on order (descriptions written one build at a time, reading order, decorative flags) comes after the structure has settled. We learned this the expensive way: checking reading order before grouping meant checking it twice, and descriptions written before deciding what an object was (a figure, a decoration, a picture of text) were often thrown away.
 
-So the work has an order: structure, then the plan, then descriptions, then reading order last, since any change to structure undoes it. These stages can also break a slide's animations, so keep the original deck for teaching and remediate a copy for posting.
+So the work has an order: structure, then the plan, then descriptions, then reading order last, since any change to structure undoes it. These stages can also break a slide's animations, so keep the original untouched, work on a copy, and check its builds before you teach from it.
 
 ## What every posted file needs
 
@@ -20,11 +20,16 @@ Whatever the material, each posted file should have:
 - **alt text** on every figure that carries information, and the decorative flag on everything that doesn't;
 - a **reading order** that follows the argument.
 
+**A syllabus, or another Word document that is mostly text,** is covered by the list above. Make the changes in the Word document first, including its title (File › Properties on a Mac, File › Info on Windows). Then post it in the format you prefer or your institution asks for.
+
+- **As a PDF:** on a Mac, use File › Save As, set the File Format to PDF, and leave "Best for electronic distribution and accessibility" selected. On Windows, use File › Save As or File › Export, choose PDF, and under Options keep "Document structure tags for accessibility" checked (from Microsoft's documentation; we haven't tested Windows). Don't use Print: in [our test on a Mac](../observations/README.md#found-by-inspecting-files), the printed PDF had no headings, lists, or descriptions.
+- **As a web page in your learning management system:** check the page itself once the text is in, since headings, table headers, and descriptions can be lost on the way. Start your own section titles at heading 2, since the page's title is usually heading 1.
+
 Every file we post is made accessible, and each is designed for different readers. The PDF of the slides is tagged and described for everyone; the [Word companion](word-companion.md), with live equations and minimal repeated content, is built for listening, for a course with a student who uses a screen reader. For R Markdown, the knitted HTML is accessible as knitted. Students choose the format that works for them.
 
 ## Slides at a glance
 
-*Full chapter: [Slides](slides.md).* A deck is remediated in a copy of its .pptx, where PowerPoint's accessibility features are, and the original stays as it is for teaching. Structure comes first, because every later stage depends on which objects exist. Every deck gets a tagged PDF of the slides; a course with a student who uses a screen reader also posts a text-only [Word companion](word-companion.md) built for listening. The stages can be reviewed one at a time, or all at once in a [single-stage review](slides.md#single-stage-review), usually done by an AI assistant. Decks made in Keynote, Google Slides, or Beamer are covered in [Keynote and Google Slides](keynote-google-slides.md) and [Beamer](beamer.md) (both in progress).
+*Full chapter: [Slides](slides.md).* A deck is remediated in a copy of its .pptx, where PowerPoint's accessibility features are, and the original is kept untouched. You teach from the finished copy, which keeps its builds. Structure comes first, because every later stage depends on which objects exist. Every deck gets a tagged PDF of the slides; a course with a student who uses a screen reader also posts a text-only [Word companion](word-companion.md) built for listening. The stages can be reviewed one at a time, or all at once in a [single-stage review](slides.md#single-stage-review), usually done by an AI assistant. Decks made in Keynote, Google Slides, or Beamer are covered in [Keynote and Google Slides](keynote-google-slides.md) and [Beamer](beamer.md) (both in progress).
 
 | Step | What happens | Why here |
 |---|---|---|
@@ -46,10 +51,10 @@ Every file we post is made accessible, and each is designed for different reader
 | [Repair](readings.md#repair-the-pdf) | Keep the publisher's tags; run Acrobat's Autotag **only** if there are no usable ones. Compare its words with the original's, then correct headings, running heads, tables and logos (`fix_tags.py`) | On a well-tagged article, Autotag made the structure worse; on another, it damaged the words |
 | or [replace](readings.md#replace-the-pdf) | Put the text in a new document with real headings, and compare its words with the original's (`build_transcript.py`, `compare_reading_text.py`) | A lost line or a misread number doesn't show in the copy |
 | [Describe](readings.md#3-describe-the-figures) | Read each figure at full resolution, with the paper's own discussion of it; describe what the prose leaves out (layout, values, panels the text skips) | The paper already discusses its figures, so a description adds only what the text doesn't |
-| [Word version](readings.md#4-make-a-word-version-if-a-student-wants-one) | Only if a student wants one: a replaced PDF already comes with it, and a repaired one can be read back out of its tags (`tagged_to_transcript.py`) | It is made from the finished tags and descriptions |
+| [Word version](readings.md#4-make-a-word-version-if-a-student-needs-one) | Only if a student needs one: a replaced PDF usually comes with it, and a repaired one can be read back out of its tags (`tagged_to_transcript.py`) | It is made from the finished tags and descriptions |
 | [Check](readings.md#5-check-and-review) | Run the checks, look at every page, and give the instructor a review sheet: what was done, whether the text is complete, what was added, and errors left as printed | The question for a reading is whether the copy can be trusted, not what to change |
 
-**Evidence:** our practice, on the readings of one course, still under review; treat the steps as provisional.
+**Evidence:** our practice, on 36 readings, still under review; treat the steps as provisional.
 
 ## R Markdown worksheets at a glance
 

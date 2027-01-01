@@ -1,6 +1,6 @@
 # A worked example: measuring an attitude
 
-An 11-slide deck, taken through one full [single-stage review](../../guide/slides.md#single-stage-review). It shows how the instructor and the assistant talk to each other in the speaker notes, so the final output is both accessible and instructor-driven. The slides are taken from our real course materials. 
+An 11-slide deck, taken through one full [single-stage review](../../guide/slides.md#single-stage-review). It shows how the instructor and the assistant talk to each other in the speaker notes, so the final output is both accessible and instructor-driven. The slides are taken from our real course materials.
 
 **The review is an illustration.** We wrote the instructor's replies to show different ways of answering. The files were made with the repository's scripts.
 

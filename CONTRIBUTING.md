@@ -36,6 +36,6 @@ Share results with the *Prompt test results* issue template, or a pull request a
 
 ## Style, for pull requests to the guide
 
-Write in American English with one line per paragraph in Markdown, use the serial (Oxford) comma in prose ("slides, worksheets, and readings"), and give a rule's evidence with the labels in [where each rule comes from](guide/README.md#where-each-rule-comes-from). Rule numbers (F1, E1, …) are provisional until the first formal release; see the [changelog](CHANGELOG.md).
+Write in American English with one line per paragraph in Markdown, use the serial (Oxford) comma in prose ("slides, worksheets, and readings"), and give a rule's evidence with the labels in [where each rule comes from](guide/README.md#where-each-rule-comes-from). Rule numbers (F1, E1, …) are fixed: a dropped rule's number is listed under *Retired IDs* in its chapter and never reused ([changelog](CHANGELOG.md)).
 
 Link text in the middle of a sentence is lowercase ("the rules in [figures](guide/figures.md)"), even when it names a page or a section heading. Proper nouns keep their capitals, and so does a link that starts a sentence, a list item, or a table cell.

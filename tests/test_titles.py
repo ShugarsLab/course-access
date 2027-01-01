@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
 sys.path.insert(0, HERE); sys.path.insert(0, TOOLS)
 import ooxml
-from decks import A, mark_decorative, png
+from decks import A, BETA0, equation_title, mark_decorative, png
 
 P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
 
@@ -226,6 +226,36 @@ class TitleFirstTest(Titles):
         self.assertIn('slide 1: title not moved', r.stdout)
         self.assertIn('not a picture', r.stdout)
 
+    def framed(self, name, change=None):
+        '''A slide with a frame around it, as a theme draws one: a group with a rounded outline and
+        a filled dot in one corner. The title is read last. change(outline, dot) alters it.'''
+        prs = Presentation(); s = prs.slides.add_slide(prs.slide_layouts[5])
+        s.shapes.title.text = 'Results'
+        outline = s.shapes.add_shape(5, Inches(0.1), Inches(0.1), Inches(9.8), Inches(7.3))
+        outline.fill.background(); outline.adjustments[0] = 0.02
+        dot = s.shapes.add_shape(9, 0, 0, Inches(0.2), Inches(0.2))
+        dot.fill.solid(); dot.fill.fore_color.rgb = RGBColor(0x1F, 0x38, 0x64)
+        s.shapes.add_group_shape([outline, dot])
+        if change: change(outline, dot)
+        tree, title = s.shapes._spTree, s.shapes.title._element
+        tree.remove(title); tree.append(title)
+        prs.save(self.path(name))
+        return run('title_first.py', self.path(name), '--dry-run').stdout
+
+    def test_a_frame_around_the_slide_hides_nothing(self):
+        self.assertIn('slide 1: title moved first', self.framed('frame.pptx'))
+
+    def test_a_group_that_would_cover_the_title_still_stops_it(self):
+        def filled(outline, dot): outline.fill.solid()
+        def words(outline, dot): outline.text_frame.text = 'Draft'
+        def on_the_title(outline, dot): dot.left, dot.top = Inches(3), Inches(0.6)
+        def line_through(outline, dot): outline.top = Inches(0.9)
+        def very_round(outline, dot): outline.adjustments[0] = 0.5
+        for change in (filled, words, on_the_title, line_through, very_round):
+            self.assertIn('slide 1: title not moved', self.framed('g.pptx', change),
+                          change.__name__)
+            os.remove(self.path('g.pptx'))
+
     def test_slide_left_as_it_is_when_the_title_would_be_covered(self):
         r = run('title_first.py', self.deck(rotate=True))
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -233,6 +263,31 @@ class TitleFirstTest(Titles):
         self.assertIn('rotated', r.stdout)
         self.assertIn('nothing written', r.stdout)
         self.assertFalse(os.path.exists(self.path('order_titlefirst.pptx')))
+
+
+class EquationInTheTitleTest(Titles):
+    def test_every_script_sees_the_title(self):
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[5])
+        s.shapes.title.text = 'What is '
+        s.shapes.add_textbox(Inches(1), Inches(5), Inches(4), Inches(1)).text_frame.text = 'A slope.'
+        title = equation_title(s, BETA0)
+        prs.save(self.path('first.pptx'))
+        self.assertIn('TITLE 0', run('triage.py', self.path('first.pptx')).stdout)
+        self.assertIn('no reading-order problems',
+                      run('order.py', 'check', self.path('first.pptx')).stdout)
+        s.shapes._spTree.append(title)                                      # now read last
+        prs.save(self.path('last.pptx'))
+        self.assertIn('read before the title',
+                      run('order.py', 'check', self.path('last.pptx')).stdout)
+        done = run('title_first.py', self.path('last.pptx'), '-o', self.path('fixed.pptx'))
+        self.assertIn('title moved first', done.stdout, done.stderr)
+        self.assertIn('no reading-order problems',
+                      run('order.py', 'check', self.path('fixed.pptx')).stdout)
+        done = run('pptx2word.py', self.path('fixed.pptx'), '-o', self.path('w.docx'),
+                   '--house-style', 'none')
+        self.assertIn('Slide 1: What is beta sub 0',
+                      [p.text for p in Document(self.path('w.docx')).paragraphs], done.stderr)
 
 
 if __name__ == '__main__':

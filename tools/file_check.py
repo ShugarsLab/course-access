@@ -86,7 +86,8 @@ def slide_problems(root):
             found.append(('equation', f'{named(piece)}: {text[:40]!r} has a letter and a sign in '
                                       'one piece'))
     ids = collections.Counter()
-    for c in root.iter(P + 'cNvPr'):            # an equation's fallback repeats its id
+    for c in root.iter():                       # a pen drawing's is of its own kind
+        if local(c) != 'cNvPr': continue        # an equation's fallback repeats its id
         if not any(a.tag == MC + 'Fallback' for a in c.iterancestors()): ids[c.get('id')] += 1
     found += [('ids', f'id {i} is on {n} objects') for i, n in ids.items() if n > 1]
     gone = {t.get('spid') for t in root.iter(P + 'spTgt')} - set(ids)

@@ -15,7 +15,8 @@ The Word companion is written under the deck's own name, <deck>.docx, beside the
 as-generated copy is saved to _snapshots/<deck>_generated.docx for comparison. If <deck>.docx
 already exists, it is treated as the instructor's edited master and is NOT overwritten: only the
 generated copy is written (compare the two with Word's Review > Compare). With -o, the companion
-is written to that path instead, with no <deck>.docx and no copy in _snapshots/. Either way, the
+is written to that path instead, with no <deck>.docx and no generated copy; a file already there is
+replaced, after a dated copy of it is saved in _snapshots/ beside it. Either way, the
 report and the change list are saved beside the file written, as <name>_report.txt and
 <name>_changes.csv.
 
@@ -50,7 +51,8 @@ def main():
     '''The command line; exits with the status described in the docstring above.'''
     ap = argparse.ArgumentParser(description='Turn a remediated .pptx into a text-only companion document (.docx).')
     ap.add_argument('deck', help='the remediated .pptx')
-    ap.add_argument('-o', '--out', help='write the companion here instead of <deck>.docx (no copy in _snapshots/)')
+    ap.add_argument('-o', '--out', help='write the companion here instead of <deck>.docx; a file already there is replaced, '
+                         'after a dated copy in _snapshots/')
     ap.add_argument('--changes', help='write the list of every number, sign, symbol and label rewritten to this CSV file '
                                       '(default: <name>_changes.csv beside the generated copy)')
     ap.add_argument('--house-style', default='auto', metavar='FILE',

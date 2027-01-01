@@ -174,6 +174,39 @@ def title_style(layout, text_color=None, fill=None, alpha=None, as_type=None):
         solid(etree.SubElement(lvl, '{%s}defRPr' % A), 'solidFill', text_color)
 
 
+class TurnedOffTest(Decks):
+    def test_an_object_turned_off_is_behind_nothing(self):
+        '''A white box turned off in the Selection Pane doesn't make dark text on black pass.'''
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        for color, off in (('000000', False), ('FFFFFF', True)):
+            box = s.shapes.add_shape(1, 0, 0, Inches(6), Inches(4))
+            box.fill.solid(); box.fill.fore_color.rgb = RGBColor.from_string(color)
+            if off: box._element.nvSpPr.cNvPr.set('hidden', '1')
+        run = s.shapes.add_textbox(Inches(1), Inches(1), Inches(3), Inches(1)) \
+            .text_frame.paragraphs[0].add_run()
+        run.text = 'Dark'; run.font.color.rgb = RGBColor(0x33, 0x33, 0x33)
+        prs.save(self.path('off.pptx'))
+        out, fails = printed(contrast.check, self.path('off.pptx'))
+        self.assertEqual(fails, 1, out)
+        self.assertIn('on 000000', out)
+
+
+class ShortWordsInAWideBoxTest(Decks):
+    def test_what_is_behind_the_words_counts(self):
+        '''The middle of the box is past the shape, but all of the words are on it.'''
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        back = s.shapes.add_shape(1, Inches(1), Inches(2), Inches(2), Inches(1))
+        back.fill.solid(); back.fill.fore_color.rgb = RGBColor(0, 0, 0)
+        box = s.shapes.add_textbox(Inches(1), Inches(2), Inches(8), Inches(1))
+        box.text_frame.paragraphs[0].add_run().text = 'Test'
+        prs.save(self.path('wide.pptx'))
+        out, fails = printed(contrast.check, self.path('wide.pptx'))
+        self.assertEqual(fails, 1, out)
+        self.assertIn('text 000000 on 000000', out)
+
+
 class ContrastInheritanceTest(Decks):
     '''What a placeholder inherits from its layout and master, fills with no color, and different
     kinds of text with the same colors, kept apart.'''
@@ -358,6 +391,54 @@ class ContrastOverPictureTest(Decks):
         self.assertEqual(fails, 1, out)                          # white on the white slide
         self.assertIn('FAIL 1.00:1, text FFFFFF over a picture', out)
 
+    def test_what_is_under_a_see_through_picture_counts(self):
+        '''Black text over a clear picture on a box: against a black box it fails, against a white
+        one it passes, over a faded one it is judged by the mix, and over a gradient or another
+        picture it isn't checked.'''
+        from PIL import Image
+        Image.new('RGBA', (20, 20), (255, 255, 255, 0)).save(self.path('clear.png'))
+        Image.new('RGB', (20, 20), 'black').save(self.path('dark.png'))
+
+        def over(under):
+            prs = Presentation()
+            s = prs.slides.add_slide(prs.slide_layouts[6])
+            at = Inches(1), Inches(1), Inches(6), Inches(3)
+            if under == 'picture':
+                s.shapes.add_picture(self.path('dark.png'), *at)
+            else:
+                rect = s.shapes.add_shape(1, *at)
+                if under == 'gradient':
+                    rect.fill.gradient()
+                else:
+                    rect.fill.solid(); rect.fill.fore_color.rgb = RGBColor.from_string(under[:6])
+                    if under.endswith('faded'):         # a black box, 10% opaque, over the slide
+                        color = rect._element.find('.//{%s}srgbClr' % A)
+                        etree.SubElement(color, '{%s}alpha' % A, val='10000')
+            s.shapes.add_picture(self.path('clear.png'), *at)
+            box = s.shapes.add_textbox(Inches(2), Inches(2), Inches(3), Inches(1))
+            r = box.text_frame.paragraphs[0].add_run()
+            r.text = 'Black text'; r.font.color.rgb = RGBColor(0, 0, 0)
+            prs.save(self.path('under.pptx'))
+            return printed(contrast.check, self.path('under.pptx'))
+
+        out, fails = over('000000')
+        self.assertEqual(fails, 1, out)
+        self.assertIn('FAIL 1.00:1, text 000000 over a picture', out)
+        for under in ('FFFFFF', '000000 faded'):
+            out, fails = over(under)
+            self.assertEqual(fails, 0, out)
+            self.assertNotIn('not checked', out)
+        for under in ('gradient', 'picture'):
+            out, fails = over(under)
+            self.assertIn('not checked, text over a picture', out)
+        # a white cutout with a clear rim: the few clear pixels don't stop the check
+        cutout = Image.new('RGBA', (100, 100), (255, 255, 255, 255))
+        cutout.paste((0, 0, 0, 0), (0, 40, 100, 41))
+        cutout.save(self.path('clear.png'))
+        out, fails = over('picture')
+        self.assertEqual(fails, 0, out)
+        self.assertNotIn('not checked', out)
+
     def test_each_run_is_judged_on_its_own(self):
         '''In one box over a mostly white picture, a black run is fine and a white run fails,
         whichever comes first.'''
@@ -375,6 +456,26 @@ class ContrastOverPictureTest(Decks):
             out, fails = printed(contrast.check, self.path('runs.pptx'))
             self.assertEqual(fails, 1, out)
             self.assertIn('text FFFFFF over a picture', out)
+
+    def test_a_strip_just_behind_the_words_is_not_missed(self):
+        '''A black 1 at the left of a wide box, over a white picture with a black strip there: what
+        is behind the box is nearly all white, and what is behind the words isn't.'''
+        from PIL import Image
+        im = Image.new('RGB', (1200, 200), 'white')
+        im.paste(Image.new('RGB', (58, 200), 'black'), (0, 0)); im.save(self.path('strip.png'))
+        def check(text, x=0):
+            prs = Presentation()
+            s = prs.slides.add_slide(prs.slide_layouts[6])
+            s.shapes.add_picture(self.path('strip.png'), Inches(1), Inches(2), Inches(8), Inches(1))
+            box = s.shapes.add_textbox(Inches(1 + x), Inches(2), Inches(8 - x), Inches(1))
+            r = box.text_frame.paragraphs[0].add_run()
+            r.text = text; r.font.size = Pt(12); r.font.color.rgb = RGBColor(0, 0, 0)
+            prs.save(self.path('strip.pptx'))
+            return printed(contrast.check, self.path('strip.pptx'))
+        out, _ = check('1')
+        self.assertIn('not checked, text over a picture (1.0:1 to 21.0:1 behind the text)', out)
+        out, fails = check('1', x=1)                    # past the strip
+        self.assertNotIn('not checked', out); self.assertEqual(fails, 0, out)
 
     def test_a_little_light_picture_is_not_checked(self):
         self.check(['navy', 'white'])
@@ -513,6 +614,15 @@ class HighlightBoxes(Decks):
                          [(1, False, over_a_row, 'a table')])
 
 
+class DraftDescriptionTest(unittest.TestCase):
+    '''PowerPoint's own draft of a description isn't one until someone has checked it.'''
+    def test_powerpoints_own_words(self):
+        for said in ('A graph of a function\n\nDescription automatically generated',
+                     'A graph with blue dots\n\nAI-generated content may be incorrect.'):
+            self.assertEqual(alt_audit.classify(said, 'Picture 3'), 'GENERIC')
+        self.assertEqual(alt_audit.classify('A graph of a linear function', ''), 'SUBSTANTIVE')
+
+
 class UndescribedTest(Decks):
     '''The objects other than pictures that Check Accessibility lists as missing alt text.'''
     def deck(self):
@@ -565,6 +675,33 @@ class UndescribedTest(Decks):
         box.set('descr', 'An outline')
         prs.save(self.path('described.pptx'))
         self.assertEqual(alt_audit.inside_groups(self.path('described.pptx')), [])
+
+
+class EquationInADecorativeTableTest(Decks):
+    def test_it_is_not_expected_in_the_pdf(self):
+        '''A table repeated in a build and marked decorative has no Formula tags in the PDF.'''
+        prs = Presentation()
+        for repeated in (False, True):
+            s = prs.slides.add_slide(prs.slide_layouts[6])
+            frame = s.shapes.add_table(1, 2, 0, 0, Inches(4), Inches(1))
+            frame.table.cell(0, 0).text_frame.paragraphs[0]._p.append(inline_math(BETA0))
+            if repeated: mark_decorative(frame)
+        prs.save(self.path('tables.pptx'))
+        out, expected = printed(equations.count, self.path('tables.pptx'))
+        self.assertEqual(expected, 1, out)
+
+
+class SizeInAGroupTest(Decks):
+    def test_a_picture_in_a_scaled_group_counts_as_large_as_it_shows(self):
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        g = s.shapes.add_group_shape()
+        g.shapes.add_picture(png(self.path('p.png')), 0, 0, Inches(1), Inches(1))
+        g.width, g.height = Inches(6), Inches(6)                    # drawn six times as large
+        prs.save(self.path('scaled.pptx'))
+        record, = alt_audit.audit(self.path('scaled.pptx'))
+        self.assertAlmostEqual(record['size'], 36 / 75, places=2)
+        self.assertEqual(record['action'], 'NEEDS-DESCRIPTION')
 
 
 if __name__ == '__main__':

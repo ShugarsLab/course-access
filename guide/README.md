@@ -36,7 +36,7 @@ For looking up a rule while working, or for giving to an AI assistant along with
 
 | Chapter | What it's for |
 |---|---|
-| [Figures](figures.md) | Rules F1, F2, …: how much to say, builds and repetition, what to describe, symbols, and voice |
+| [Figures](figures.md) | Rules F1, F2, …: what needs a description, how much to say, builds and repetition, what to describe, symbols, and voice |
 | [Equations](equations.md) | Rules E1, E2, …: where equations are heard, writing spoken readings, and equations in figures and sentences |
 | [House style: template](house-style-template.md) and [worked example](house-style-example.md) | The course's own choices (spelling, terms, symbols, the companion's format), decided up front and refined as the course goes |
 | [WCAG coverage](wcag-coverage.md) | The parts of WCAG 2.1 AA beyond screen-reader access, how far the pipeline covers them, and a [final checklist](wcag-coverage.md#final-checklist) |
@@ -58,8 +58,8 @@ A line can combine labels ("our practice; found in testing"). Anything not yet t
 
 ## Related
 
-- [Working with an AI assistant](../ai-assistant/README.md): what to give an assistant, and a prompt for any AI chat tool (tested with Claude and Codex on slide decks).
-- [Worked example](../examples/measuring-an-attitude/README.md): one short deck before and after, with the full review in between.
+- [Working with an AI assistant](../ai-assistant/README.md): instructions for an assistant that works on your files (tested with Claude and Codex on slide decks), and a prompt for any AI chat tool.
+- [Worked example](../examples/measuring-an-attitude/README.md): one short deck before and after, with the full review in between. There is also [a worksheet](../examples/correlation-worksheet/README.md), before and after.
 - [Observations](../observations/README.md): what we heard with screen readers and found by inspecting files, with the software and dates; the evidence the rules cite. The [test kits](../observations/kits/README.md) are in the same folder.
 - [Tools](../tools/README.md): the Python scripts.
-- **For students:** [reading equations in Word with NVDA](../students/reading-equations-in-word-with-nvda.md), [choices in the Word companion](../students/word-companion-choices.md), and [working in R with a screen reader](../students/working-in-r-with-a-screen-reader.md).
+- **For students:** [reading equations in Word with NVDA](../students/reading-equations-in-word-with-nvda.md), [choices in the Word companion](../students/word-companion-choices.md) with a [listening sheet](../students/listening-sheet.docx), and [working in R with a screen reader](../students/working-in-r-with-a-screen-reader.md).

@@ -2,13 +2,15 @@
 
 *For instructors to share with a student who uses a screen reader.* Instructors: send this as it is, or fill in what your course does now in place of the defaults. This document asks students how they like to listen, since different screen readers, content, and listening preferences may call for different choices. If a student asks for something the converter can't do, [let us know](../README.md#feedback). Please leave out anything that identifies the student.
 
+*With the listening sheet:* option A is always the default. Take out Part 2 if the course has no math, code, or data. Record the answers in the course's [house style](../guide/house-style-template.md#the-companion-document). The sheet hasn't been tried with a student yet.
+
 ---
 
 Your instructor posts a Word document beside each set of lecture slides. It is built for listening: the slides' text in reading order, each figure as a written description, and each equation as a real Word equation that a screen reader can read as math (see [reading equations in Word with NVDA](reading-equations-in-word-with-nvda.md)).
 
 Some choices in how it is written have no single right answer. Each depends on how you listen, your screen reader and its settings, and what you find easiest. Below are the choices your instructor can change, what the document does now, and the alternative. If something works well as it is, there is nothing to do. If not, tell your instructor which item.
 
-You can also ask for a short sample: the same content written two or three ways, so you can hear the difference before you choose.
+To hear the difference before you choose, try the [listening sheet](listening-sheet.docx), a short Word document with each of these written two or three ways.
 
 ## Finding your way
 
@@ -23,7 +25,7 @@ You can also ask for a short sample: the same content written two or three ways,
 6. **Short math in sentences.** Now: a symbol or two in a sentence is written as words (beta sub 3, a times b, R squared), because a single-symbol equation interrupts the sentence and subscripts typed as text may not be read. Full equations stay real equations. Alternative: subscripts, powers, and multiplication signs as they appear on the slide. A single symbol, such as mu, is written as a word either way.
 7. **Signs.** Now: comparison signs, plus or minus, the tilde, and arrows are written as words (fewer than 5, 190 plus or minus 6.5), and ranges with "to" (ages 18 to 44), since screen readers skip or misname some signs depending on their punctuation setting. Alternative: signs as on the slide, if your punctuation setting reads them the way you want.
 8. **Negative numbers.** Now: the word is written out, in sentences and tables (negative 0.32), since a minus sign can be skipped or read as "dash". Alternative: the sign as typed, if yours is read well and the word gets tiresome in a long table.
-9. **Large numbers.** Now: numbers stay as typed on the slide, commas included (12,450). Alternative: digits without commas (12450), if the commas get in the way.
+9. **Large numbers.** Now: numbers stay as typed on the slide, commas included (12,450). Alternative: digits without commas (12450), if the commas get in the way, or written out in words.
 10. **Quote marks and colons.** Now: they stay as typed on the slide. Alternative: left out where the sentence still makes sense, if your screen reader says each one aloud.
 11. **Spoken readings of equations.** Where an equation is written out in words (in a figure's description, for example), short fractions are read as divisions, long ones name the numerator and the denominator, and a group is marked in words ("v sub i minus mu, all squared"). Alternative: a style your math reader offers, such as ClearSpeak, which says the parentheses aloud, or SimpleSpeak.
 

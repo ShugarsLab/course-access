@@ -11,11 +11,12 @@
 A slide or a pass that fails is undone (snapshot, restore), skipped, and flagged.'''
 
 import copy, csv, os, re, shutil, traceback, zipfile
+from collections import Counter
 from pptx import Presentation
 from pptx.exc import PackageNotFoundError
 from docx.oxml.ns import qn
 from docx.shared import Pt
-import ooxml
+import guard, ooxml
 from guard import lock_files
 from . import context as ctx
 from .settings import Settings, find_house_style, read_house_style
@@ -26,7 +27,10 @@ from .passes import number_pass, paren_pass, signs_pass, symbol_key_pass, tidy_s
 from .output_tables import output_tables
 from .document import Notes, classify_alt, figure_content, flush_number, flush_symbol
 from .text import flush_label, key_text, para_key
-from .headings import agenda_items, agenda_plan, close_titles, front_matter, is_title_slide, join_lines, norm_title, slide_heading, title_slide_lines
+from .equation_groups import has_omath
+from .mathtext import math_words
+from .headings import agenda_items, agenda_plan, close_titles, front_matter, is_title_slide
+from .headings import join_lines, plain_boxes, same_words, slide_heading, title_slide_lines
 from .tables import carry_notes, drop_filled_tables, drop_step_lines, grid_table, keep_rows_whole
 from .tables import looks_like_grid
 from .tables import point_to_filled_tables, related, table_axes, table_data, table_notes
@@ -129,7 +133,8 @@ def check_paths(deck, house_style, outputs):
         no output is open in another program (a lock file beside it),
         no output is the deck, the house style or another output (same_file),
         no other output is <deck>.docx, the instructor's edited copy (only -o can name it)
-    An existing output file is replaced, except an edited <deck>.docx (see save).'''
+    An existing output file is replaced, except an edited <deck>.docx. A Word document named with -o
+    is copied to _snapshots/ first (see save).'''
     if not os.path.isfile(deck): raise ConversionError(f'the deck was not found: {deck}')
     inputs = {'the deck': deck}
     if house_style is not None:
@@ -180,6 +185,11 @@ def visible_slides(prs):
     ctx.numbers[:] = [i + 1 for i, s in enumerate(all_slides) if not ooxml.is_hidden(s)]
     if hidden:
         ctx.review.append(f'hidden slides skipped and not numbered, as in the exported PDF: {", ".join(map(str, hidden))}')
+    for n, s in enumerate(prs.slides, 1):
+        names = [] if n in hidden else ooxml.take_off_unseen(s)
+        if names:
+            ctx.review.append(f'slide {n}: turned off in the Selection Pane, so left out, as in the '
+                              f'exported PDF: {"; ".join(names)}')
     return [s for s in all_slides if not ooxml.is_hidden(s)]
 
 def document_title(prs, ts, base):
@@ -195,6 +205,11 @@ def document_title(prs, ts, base):
                           '(File › Properties) and convert again, or change the title in Word '
                           '(File › Properties)')
     return title
+
+def spoken_title(slide):
+    '''A slide's title on one line, an equation in it in words.'''
+    said = ooxml.title_text(slide, lambda om: math_words(om, ctx.notes.where))
+    return ' '.join(said.replace('\x0b', ' ').split())
 
 def slide_text(slide):
     '''What a slide says outside its title, its slide-number, date and footer boxes and its
@@ -217,6 +232,41 @@ def slide_text(slide):
                         said[key] = ' '.join(key_text(key).split())
     collect(slide.shapes._spTree, False)
     return shown, decorative
+
+def slide_look(slide):
+    '''How a slide's lines of text look, tables' and titles' too, in order: [(the line's key, its
+    words in pieces, each with whether it is bold or underlined and its color; the words crossed
+    out)].
+    A described group's text and anything decorative are left out, as in the companion.'''
+    out = []
+    def mark(pr):
+        if pr is None: return (False, False, '')
+        colors = [x for c in (pr.find(q('a', 'solidFill')), pr.find(q('a', 'highlight')))
+                  if c is not None for x in c.iter()]
+        return (pr.get('b') in ooxml.TRUE, pr.get('u', 'none') != 'none',
+                ' '.join(f'{local(x)} {x.get("val", "")}' for x in colors))
+    def look(container):
+        for el in map(unwrap, container):
+            if el is None or is_decorative(el) or local(el) not in SHAPES: continue
+            if local(el) == 'grpSp':
+                if not descr(el): look(el)
+                continue
+            if local(el) == 'sp' and (ph_info(el) or ('', ''))[0] in SKIP_PH: continue
+            for ap in el.iter(q('a', 'p')):
+                key, pieces, crossed = para_key(ap), [], ['']
+                if not key.strip('|'): continue
+                for r in ap.iter(q('a', 'r')):
+                    pr = r.find(q('a', 'rPr'))
+                    text = ''.join(t.text or '' for t in r.iter(q('a', 't')))
+                    if text.strip():                    # a space's look isn't seen
+                        if pieces and pieces[-1][1] == mark(pr): pieces[-1][0] += text.strip()
+                        else: pieces.append([text.strip(), mark(pr)])
+                    if pr is not None and pr.get('strike', 'noStrike') != 'noStrike':
+                        crossed[-1] += text
+                    else: crossed.append('')
+                out.append((key, pieces, tuple(' '.join(x.split()) for x in crossed if x.strip())))
+    look(slide.shapes._spTree)
+    return out
 
 def slide_pictures(slide):
     '''The pictures, charts, diagrams and tables on a slide, as two sets of codes for what each
@@ -324,7 +374,7 @@ def links_lost(slides):
     from the same slide, or from the slide before with the same title (a build, whose repeated
     lines are written once).'''
     from .text import R_ID
-    titles = [norm_title(ooxml.title_text(s)) for s in slides]
+    titles = [same_words(ooxml.title_text(s)) for s in slides]
     listed = set()
     for i, s in enumerate(slides):
         for h in s._element.iter(q('a', 'hlinkClick')):
@@ -380,6 +430,7 @@ class SlideWriter:
         self.lists = []                             # (slide number, items) for agendas written in full
         self.on_slide = ({}, {}, set(), set())      # the last slide's text and pictures
         self.run = None                             # the heading the last slide wrote: a build can join it
+        self.look = []                              # the last slide's lines and how each looks
         self.heard = {}                             # for repeats_marked_decorative()
 
     def write_slide(self, i, s):
@@ -403,8 +454,9 @@ class SlideWriter:
         n = i + 1
         ctx.notes.reset_slide_state(held=True)
         ctx.notes.this_slide = set(); ctx.notes.this_slide_tables = []
+        ctx.notes.this_n = {}; ctx.notes.redoing = False
         ctx.notes.last_title = None; self.run = None
-        try: tt = ' '.join(ooxml.title_text(s).replace('\x0b', ' ').split())
+        try: tt = spoken_title(s)
         except Exception: tt = ''
         ctx.notes.doc.add_heading(slide_heading(n, n, tt), level=self.title_level if self.in_section else 2)
         ctx.notes.doc.add_paragraph(SKIPPED_LINE)
@@ -423,16 +475,18 @@ class SlideWriter:
         ctx.notes.new_slide(where); ctx.notes.slide = s
         ctx.notes.in_full = False; ctx.notes.number_now = n
         before, self.on_slide = self.on_slide, slide_text(s) + slide_pictures(s)
+        look, self.look = self.look, slide_look(s)
         if self.early and self.early[0] == i:
             h = clean_title(self.early[1])
             ctx.notes.doc.add_heading(h, level=2); ctx.notes.section_heading = h; self.in_section = True
         t_el = getattr(ooxml.title_shape(s), '_element', None)
-        tt = ' '.join(ooxml.title_text(s).replace('\x0b', ' ').split())
+        tt = spoken_title(s)
         # Repeats are skipped only within a build: a slide with the slide before's title (or both
         # untitled). Under a new title, a repeated line is kept, or the new slide loses it
         # (an equation, or a symbol's meaning, repeated on a new slide).
-        ctx.notes.same_title = norm_title(tt) == ctx.notes.prev_title_norm
-        ctx.notes.prev_title_norm = norm_title(tt)
+        ctx.notes.same_title = same_words(tt) == ctx.notes.prev_title
+        ctx.notes.prev_title = same_words(tt)
+        self.shown_by_look(where, look if ctx.notes.same_title else [])
         if ctx.S.REPEATS_IN_FULL:               # nothing carries over from the slide before
             ctx.notes.same_title = False
             ctx.notes.prev_slide = set(); ctx.notes.prev_tables = []
@@ -490,6 +544,44 @@ class SlideWriter:
         self.repeats_left_out(where, before, hp)
         if ctx.S.SLIDE_HEADINGS: self.join_build(n, where, tt, agenda, hp)
 
+    def shown_by_look(self, where, before):
+        '''List what a slide says only by how its text looks, which the companion doesn't say: words
+        crossed out, and, in a build (before: the last slide's look), the same lines as the slide
+        before but in another order, or with other words bold, underlined or colored. That is often
+        how an answer is shown, and the companion would say that nothing is new. Also list a line
+        said once more in a build, but above where it was (the first of two "False" answers, shown
+        second): the companion writes the last one, which may go with another question.'''
+        known = {(key, crossed) for key, _, crossed in before}
+        for key, _, crossed in self.look:
+            if crossed and (key, crossed) not in known:
+                words = '", "'.join(clip(x, 50) for x in crossed)
+                ctx.review.append(f'{where}: crossed out on the slide, and read as if it weren\'t: '
+                                  f'"{words}"; say so in words, or take it out')
+        lines = [[key for key, _, _ in look] for look in (before, self.look)]
+        if before and not ctx.S.REPEATS_IN_FULL and not Counter(lines[0]) - Counter(lines[1]):
+            left, now = Counter(lines[0]), []           # this slide without its last, new lines
+            for key in lines[1]:
+                if left[key]: left[key] -= 1; now.append(key)
+            above = lambda ls, key: [Counter(ls[:i]) for i, k in enumerate(ls) if k == key]
+            cells = {para_key(ap) for t in ctx.notes.slide._element.iter(q('a', 'tbl'))
+                     for ap in t.iter(q('a', 'p'))}
+            for key in dict.fromkeys(lines[1]):
+                n = lines[0].count(key)
+                if key in cells or not 0 < n < lines[1].count(key): continue
+                if above(lines[0], key) != above(now, key):
+                    ctx.review.append(f'{where}: "{clip(key.split("|")[0], 40)}" was on the slide '
+                                      'before, and is here again above it; check that the new one '
+                                      'is read with the line it belongs to')
+        if not before or sorted(lines[0]) != sorted(lines[1]): return
+        if lines[0] != lines[1]:
+            if ctx.S.REPEATS_IN_FULL: return            # they are written in that order
+            how = 'in another order'
+        elif [x[1] for x in before] != [x[1] for x in self.look]:
+            how = 'with other words bold, underlined or in color'
+        else: return
+        ctx.review.append(f'{where}: the same words as the slide before, {how}; if that shows an '
+                          'answer or a step, say it in words')
+
     def repeats_left_out(self, where, before, hp):
         '''What is marked decorative on this slide and was on the one before is left out, like
         anything decorative. In a build that is right. On any other slide what is new may need its
@@ -522,11 +614,12 @@ class SlideWriter:
             paras = ooxml.title_shape(s).text_frame.paragraphs if t_el is not None else []
             tl = join_lines([' '.join(p.text.replace('\x0b', ' ').split()) for p in paras
                              if p.text.strip()]) if t_el is not None else ''
+            if t_el is not None and has_omath(t_el): tl = spoken_title(s)
             ctx.notes.doc.add_heading(slide_heading(1, 1, tl), level=2); stats_inc('slide headings')
             front_matter(self.ts, self.title, skip=t_el, keep_all=True)
         # Everything else on the title slide (pictures, groups, tables, charts, equations) goes
-        # through walk() like any slide's; its text boxes are front matter, written above.
-        written = {str(sh.shape_id) for sh in s.shapes if sh.has_text_frame}
+        # through walk() like any slide's; its plain text boxes are front matter, written above.
+        written = {str(sh.shape_id) for sh in plain_boxes(s)}
         walk(s.shapes._spTree, where, t_el, skip=written)
         flush_label(); flush_symbol(); flush_number()
 
@@ -548,7 +641,7 @@ class SlideWriter:
         if t_el is not None and not is_decorative(t_el) and tt and tt != ctx.notes.last_title:
             emit = True
             if ctx.notes.section_heading:
-                a, b = norm_title(tt), norm_title(ctx.notes.section_heading)
+                a, b = (same_words(x).lower() for x in (tt, ctx.notes.section_heading))
                 if a == b:
                     emit = False; stats_inc('titles same as section heading dropped')
                 elif close_titles(tt, ctx.notes.section_heading):
@@ -613,7 +706,7 @@ class SlideWriter:
         run = self.run
         if ctx.S.REPEATS_IN_FULL: return False
         return bool(agenda is None and run is not None and tt and run['last'] == n - 1
-                    and norm_title(tt) == norm_title(run['title']) and self.adds_only())
+                    and same_words(tt) == same_words(run['title']) and self.adds_only())
 
     def join_build(self, n, where, tt, agenda, hp):
         '''A build (is_build) shares the heading of the slide before, "Slides 37 to 40"; otherwise
@@ -792,9 +885,12 @@ def document_passes(failures):
             failures.append((f'the {name} pass', traceback.format_exc()))
 
 def save(deck, base, out):
-    '''Step 6: out if given; else the generated copy in _snapshots/, and <deck>.docx unless an
-    edited one exists. Returns the path of the copy the report goes beside.'''
+    '''Step 6: out if given, after a dated copy of any file already there in _snapshots/, since it
+    may have been edited; else the generated copy in _snapshots/, and <deck>.docx unless an edited one
+    exists. Returns the path of the copy the report goes beside.'''
     if out:
+        if os.path.exists(out):
+            print(f'{out} was there already; the earlier file is kept as {guard.snapshot(out)}')
         ctx.notes.doc.save(out); print('wrote', out); saved = out
     else:
         snap = os.path.join(os.path.dirname(os.path.abspath(deck)), '_snapshots')

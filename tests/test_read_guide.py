@@ -30,7 +30,7 @@ class ReadGuideTest(unittest.TestCase):
 
     def test_the_rules_are_all_there(self):
         rules = lambda text: [int(n) for n in re.findall(r'^### [EF](\d+)\. ', text, re.M)]
-        self.assertEqual(rules(printed('figures')), list(range(1, 19)))
+        self.assertEqual(rules(printed('figures')), list(range(1, 20)))
         self.assertEqual(rules(printed('equations')), [1, 2, 4, 12, 13, 14, 15, 16, 18, 20])
         self.assertEqual(rules(printed('spoken-readings')), [7, 8, 9, 10, 11])
         self.assertEqual(rules(printed('ship')), [5, 6])

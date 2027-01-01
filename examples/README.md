@@ -11,3 +11,4 @@ They aren't templates. Some choices, such as how a figure is described, depend o
 | Example | What it shows |
 |---|---|
 | [Measuring an attitude](measuring-an-attitude/README.md) | An 11-slide lecture deck before and after, its Word companion, and the review in between: what the assistant asked, what the instructor answered, and what happened to each answer |
+| [Correlation worksheet](correlation-worksheet/README.md) | An R Markdown worksheet before and after, as source and as knitted HTML, with a sample review sheet, and what changed: figure descriptions, headings, math, colors, and links |

@@ -313,5 +313,15 @@ class ReadingTest(unittest.TestCase):
             self.assertEqual(unclear(typed), [], typed)
 
 
+    def test_a_bar_or_hat_inside_a_subscript(self):
+        '''sigma sub x is the standard deviation of x; sigma sub x bar, the standard error.'''
+        bar = f'<m:bar><m:barPr><m:pos m:val="top"/></m:barPr><m:e>{r("x")}</m:e></m:bar>'
+        for index, said in ((accent(BAR, r('x')), 'x bar'), (bar, 'x bar'),
+                            (accent(HAT, r('p')), 'p hat'), (sub(r('i'), r('1')), 'i sub 1'),
+                            (frac(r('1'), r('2')), '1 divided by 2'), (r('ij'), 'ij')):
+            self.assertTrue(speak(sub(r('\u03c3'), index)).startswith(f'sigma sub {said}'),
+                            speak(sub(r('\u03c3'), index)))
+
+
 if __name__ == '__main__':
     unittest.main()

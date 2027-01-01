@@ -606,8 +606,15 @@ def _is_simple(text):
     return len(words) <= 3 and not any(w in ('plus', 'minus', 'times', 'fraction', 'sum') for w in words)
 
 
+# What an equation is built with, other than plain letters: accents, bars, scripts, fractions, ...
+BUILT = {'acc', 'bar', 'box', 'borderBox', 'd', 'eqArr', 'f', 'func', 'groupChr', 'limLow',
+         'limUpp', 'm', 'nary', 'phant', 'rad', 'sPre', 'sSub', 'sSup', 'sSubSup'}
+
+
 def _index(e):
-    '''The words under or over a sum, or in a subscript, where letters together are indices: ij.'''
+    '''The words under or over a sum, or in a subscript, where letters together are indices: ij.
+    Only for letters and numbers typed plainly: in sigma sub x bar, the bar is read too.'''
+    if any(_local(x) in BUILT for x in e.iter()): return _seq(e)
     typed = ''.join(_norm(c) for t in e.iter(M + 't') for c in t.text or '').strip()
     return typed if re.fullmatch('[A-Za-z0-9]{1,3}', typed) else _seq(e)
 

@@ -7,7 +7,7 @@ What has been tested, how, and what we changed as a result. Results from other i
 | Prompt | Versions | Tested with | Status |
 |---|---|---|---|
 | [Draft figure descriptions](prompts/draft-descriptions.md) | 1 tested; 1.1 to 1.3 not yet | Claude, October 2026 | One test, 13 figures, one lecture |
-| [Instructions for an AI assistant](assistant-instructions.md), the deck route | December 2026 versions | Claude; Codex with three models | 43 runs on slide decks, not all finished, and 7 with only a PDF ([below](#the-deck-route-with-an-ai-assistant)); one [reading](#one-reading) |
+| [Instructions for an AI assistant](assistant-instructions.md), the deck route | December 2026 versions | Claude; Codex with three models | 43 runs on slide decks, not all finished, and 7 with only a PDF ([below](#the-deck-route-with-an-ai-assistant)); seven [readings](#seven-readings) |
 | All other prompts | — | — | Planned, not yet written |
 
 ## Test 1: figure descriptions, version 1 (Claude, October 2026)
@@ -28,7 +28,7 @@ What has been tested, how, and what we changed as a result. Results from other i
 
 - **Version 1.1:** descriptions always state the figure's point, and the assistant flags any sentence that reveals a conclusion the slide sets up for students to reach (REVEALS), so the instructor decides. Withholding the point by rule proved stricter than the instructor's own judgment. Shorter notes; a leading zero before decimals in the default house style.
 - **Version 1.2:** eight rules from the instructor's ratings and edits, including: say what a figure is for when it introduces a new idea; explain terms, not only symbols; name the kind of figure the first time; describe a feature by its meaning in the lesson; axes before data; one description per figure; lead with the key fact; and small words (the, labeled) that help a listener picture the figure.
-- **Version 1.3** (November 2026): brought in line with the guide's figure rules after the rules review: numbers as precise as the figure shows (F5), a build announced before it starts (F6), only what the slide shows (F8), pictures of text and tables flagged for conversion (F11), notation introduced in stages (F16), and arrow narration proposed in the notes (F18).
+- **Version 1.3** (November 2026): brought in line with the guide's figure rules after the rules review: numbers as precise as the figure shows (F6), a build announced before it starts (F7), only what the slide shows (F9), pictures of text and tables flagged for conversion (F12), notation introduced in stages (F18), and arrow narration proposed in the notes (F16).
 
 Versions 1.1 to 1.3 have not yet been tested. The next blind rating uses 1.3.
 
@@ -75,9 +75,15 @@ On December 23 we ran the same 14-slide deck ten times with the same replies: fi
 - **One instructor** ran and judged every test, mostly on one sample deck from their own teaching.
 - **The runs show that the route can be followed and where it breaks,** not how often it works for other instructors.
 
-## One reading
+## Seven readings
 
-*December 28, 2026.* Claude Sonnet 5.6 was given a two-page scan and the [readings chapter](../guide/readings.md). We made the scan up for the test: its hidden text says 175 where the page shows 125. The assistant noticed, used 125 in both the PDF and the Word file, and put it first on its review sheet. It carried out both of the instructor's replies, one of them typed outside the space for replies. It took about 12 minutes. This is one short, clean scan, with no tables or figures. No assistant has yet repaired an article's tags.
+**A scan,** *December 28, 2026.* Claude Sonnet 5.6 was given a two-page scan and the [readings chapter](../guide/readings.md). We made the scan up for the test: its hidden text says 175 where the page shows 125. The assistant noticed, used 125 in both the PDF and the Word file, and put it first on its review sheet. It carried out both of the instructor's replies, one of them typed outside the space for replies. It took about 12 minutes. This is one short, clean scan, with no tables or figures.
+
+**Two web articles,** *December 30, 2026.* Claude Sonnet 5.6 was given two saved web pages for a real course, each in a new chat: a company's case study and an article on hypotheses. Both came back with every word of the article, accurate descriptions, and a review sheet, in about 10 and 6 minutes. The only change to an author's words was one the instructor asked for. The case study first came back plain. The instructor asked for the original's look, and got it, but not the file it was made from. The chapter now says to choose the look from the original, and to hand back that file. Both assistants printed several long pages at once and lost the ends of them, so the instructions now say to print one at a time.
+
+**Four PDFs repaired,** *December 31, 2026.* Claude Sonnet 5.6 was given four real course readings: three chapters tagged by their publishers, and one reading with no tags. Every word was still there, and every page looked the same. The three chapters took about 2 to 4 minutes each. It first rebuilt the reading with no tags, without asking for Autotag. The instructor then ran Autotag, and the assistant repaired that copy. The instructions now say to ask for Autotag and wait, which hasn't been tested. The runs also showed faults in the scripts, such as accepting "Figure 2" as a description, and those have been fixed.
+
+Nobody has listened to any of these files.
 
 ## Not yet tested
 

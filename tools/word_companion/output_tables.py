@@ -51,6 +51,18 @@ def is_matrix_row(head, row):
     return (all(R_NUM.match(x) for x in vals) and all(R_NAME.match(x) for x in name[1:])
             and (R_NAME.match(name[0]) or name[0].isdigit()) and not any(R_NUM.match(x) for x in name[1:]))
 
+def under_columns(head, row, n, wide, tol=2):
+    '''The last n values of a printed row, each in the column whose heading ends where it does, with
+    '' for the blanks between: lavaan leaves blanks for a fixed loading. None if a value isn't
+    within tol characters of a heading's end, or two are under one, so nothing is guessed.'''
+    ends, cells = [m.end() for m in re.finditer(r'\S+', head)], [''] * wide
+    if len(ends) != wide: return None
+    for v in list(re.finditer(r'\S+', row))[-n:] if n else []:
+        j = min(range(wide), key=lambda k: abs(ends[k] - v.end()))
+        if abs(ends[j] - v.end()) > tol or cells[j]: return None
+        cells[j] = v.group()
+    return cells
+
 def aligned_row(head, row, tol=1):
     '''Read a row of a printed R matrix with blanks by position.
 
@@ -171,7 +183,10 @@ def output_tables(doc, code_id):
                       ['Model', 'Res.Df', 'RSS', 'Df', 'Sum of Sq', 'F', 'p-value'])
             for l in rl:
                 tk, s_ = _r_split_stars(_r_toks(l))
-                rows.append((tk + [''] * len(header))[:len(header)]); stars.append(s_)
+                k = len(tk)             # the numbers at the end; what is before them is the term
+                while k > 1 and len(tk) - k < len(header) - 1 and R_NUM.match(tk[k - 1]): k -= 1
+                rows.append(([' '.join(tk[:k])] + tk[k:] + [''] * len(header))[:len(header)])
+                stars.append(s_)
         elif kind == 'lavaan':
             cols = ['p-value' if c.startswith('P(>') else c for c in _r_toks(h)]
             paths = any(l.rstrip().endswith('~') for l in rl)
@@ -182,6 +197,7 @@ def output_tables(doc, code_id):
                 if tk[-1] in ('~', '=~', '~~'): lhs = f'{tk[0]} {tk[-1]}'; continue
                 lab = tk[1].strip('()') if len(tk) > 1 and tk[1].startswith('(') else ''
                 vals = tk[2:] if lab else tk[1:]
+                if len(vals) < len(cols): vals = under_columns(h, l, len(vals), len(cols)) or vals
                 first = f'{lhs} {tk[0]}' if (paths and lhs) else tk[0]
                 rows.append(([first, lab] if paths else [first]) + vals); stars.append('')
             header += [''] * (max(len(r) for r in rows) - len(header))
@@ -233,7 +249,7 @@ def output_tables(doc, code_id):
         anchor.addprevious(t._tbl)
         ctx.notes.out_tables.add(t._tbl)
         if rsq_el is not None:
-            vals = re.findall(r'-?\d*\.\d+|-?\d+', text(rsq_el))
+            vals = re.findall(r'-?(?:\d*\.\d+|\d+)(?:e[-+]?\d+)?', text(rsq_el))
             if len(vals) >= 2:
                 new_p(f'Multiple R-squared {vals[0]}, adjusted R-squared {vals[1]}', None, anchor)
                 body.remove(rsq_el)

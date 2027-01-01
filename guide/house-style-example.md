@@ -106,7 +106,7 @@ Items marked **(course preference)** are this course's preferences, often set at
 
 ### Letter case
 
-- **My choice:** for a letter that is standard notation, give the name first and then the case, on the first few spoken mentions even where the other case never appears (Pearson's r, where r is written in lowercase; the mean, mu, written as the lowercase Greek letter), with the name-and-symbol pairing of [F16](figures.md#f16) and again at the first mention in each new lecture or worksheet; then the letter alone. (Where both cases of a letter appear together, the case is said every time; that is F16 itself.) Common terms are written in lowercase (standard error), whatever capitals the slide title uses.
+- **My choice:** for a letter that is standard notation, give the name first and then the case, on the first few spoken mentions even where the other case never appears (Pearson's r, where r is written in lowercase; the mean, mu, written as the lowercase Greek letter), with the name-and-symbol pairing of [F18](figures.md#f18) and again at the first mention in each new lecture or worksheet; then the letter alone. (Where both cases of a letter appear together, the case is said every time; that is F18 itself.) Common terms are written in lowercase (standard error), whatever capitals the slide title uses.
 
 ---
 

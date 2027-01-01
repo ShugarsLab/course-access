@@ -32,6 +32,7 @@ To read console output, press Alt+Shift+2 on Windows (Ctrl+Option+2 on a Mac). A
 
 - Hide panes you don't use: View › Panes.
 - Turn off your screen reader's browse or virtual cursor while editing code or using menus.
+- Turn punctuation up while you read code. At lower settings, parentheses may be skipped, and `<-` may be read as "less than". To change it in NVDA, press NVDA key+P until you hear the level you want. On a Mac, press Ctrl+Option+V, then the left or right arrow until you hear "punctuation", the up or down arrow to choose a level, and Space to select it.
 - If the arrow keys don't respond in the editor, press End first.
 - Ctrl+L clears the console, so new output is easy to find.
 
@@ -47,7 +48,7 @@ RStudio's editor may not let a screen reader read a long file straight through.
 What works around it:
 
 1. **Read a worksheet in the browser, and use RStudio for code.** If your instructor posts the knitted HTML version, open it in a web browser, where your screen reader can read the whole page and move by heading. Use RStudio only to run and edit code.
-2. **In RStudio, read by line, or jump to a section first.** Folding helps: Alt+O folds every section to its heading, Shift+Alt+L unfolds the one under the cursor, and Shift+Alt+J opens a Jump To menu of sections. On a Mac: fold all Cmd+Option+O, unfold Cmd+Shift+Option+L, Jump To Cmd+Shift+Option+J, Go to line Cmd+Shift+Option+G. *Untested with a screen reader.*
+2. **In RStudio, read by line, or jump to a section first.** Folding helps: Alt+O folds every section to its heading, Shift+Alt+L unfolds the one under the cursor, and Shift+Alt+J opens a Jump To menu of sections. On a Mac: fold all Cmd+Option+O, unfold Cmd+Shift+Option+L, Jump To Cmd+Shift+Option+J, Go to line Cmd+Shift+Option+G. *Folding and jumping are reported to work well with a screen reader, but we haven't tested them formally.*
 
 ## Explore a plot by sound: maidr
 
@@ -88,11 +89,13 @@ The plot opens in the Viewer pane. Press Ctrl+9 to move there, then Tab to put f
 
 ## Read the data behind a plot: kable
 
-Sometimes the clearest way into a plot is the numbers it shows. `knitr::kable()` turns a data frame into a table in the knitted document, with a header row, so a screen reader can move through it cell by cell. It comes with R Markdown, so there is nothing to install, and it works in HTML and PDF alike, which makes it the most dependable option here.
+Sometimes the clearest way into a plot is the numbers it shows. `knitr::kable()` turns a data frame into a table in the knitted document, with a header row, so a screen reader can move through it cell by cell. It comes with R Markdown, so there is nothing to install, which makes it the most dependable option here. Knit to HTML for this: a PDF knitted from R Markdown has no tags, the hidden labels a screen reader needs to find a table's rows and columns.
 
 For example, the counts behind a histogram of 100 dice rolls:
 
 ```r
+sample_100 <- sample(1:6, 100, replace = TRUE)
+
 knitr::kable(
   as.data.frame(table(sample_100)),
   col.names = c('Outcome', 'Count'),
@@ -120,7 +123,7 @@ On Windows you may see a warning that Rtools is required. For BrailleR this is u
 ```r
 library(BrailleR)
 
-h <- hist(x)
+h <- hist(mtcars$mpg)     # miles per gallon, from data that comes with R
 VI(h)
 ```
 
@@ -140,3 +143,5 @@ If it still fails, ask for help with the exact command you ran and the full mess
 ## For instructors: R Markdown documents you post
 
 Instructors posting worksheets, solutions, or examples knitted from R Markdown: see [R Markdown worksheets](../guide/rmarkdown.md) in the guide. It covers fixed-text alt text with `fig.alt`, `kable()` tables of plotted data, posting the knitted HTML alongside any PDF, and why we don't yet put maidr in posted documents.
+
+**Evidence:** reading long files tested with VoiceOver, and maidr tried by ear from the console (October 2026); BrailleR and `kable()` tables tried in early listening tests, details not recorded; folding and jumping between sections reported to work well, not formally tested. RStudio's screen-reader mode and pane shortcuts are from Posit's documentation. What VoiceOver skips in code was heard in Word, not in RStudio (December 2026); the punctuation keys are from NVDA's and Apple's documentation.

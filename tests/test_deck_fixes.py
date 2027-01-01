@@ -75,6 +75,22 @@ class CellsTest(unittest.TestCase):
         self.assertEqual(self.cell(self.deck), '42')
 
 
+class CoveredTogetherTest(unittest.TestCase):
+    def test_a_cell_under_two_covers_side_by_side(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for wide, found in ((1.5, True), (0.9, False)):         # together: all of it, or 60%
+                prs = Presentation()
+                s = prs.slides.add_slide(prs.slide_layouts[6])
+                table = s.shapes.add_table(2, 2, Inches(1), Inches(1), Inches(6), Inches(2)).table
+                table.cell(1, 1).text = '42'
+                for x in (4, 5.5):
+                    cover = s.shapes.add_shape(1, Inches(x), Inches(2), Inches(wide), Inches(1))
+                    cover.fill.solid(); cover.fill.fore_color.rgb = RGBColor(255, 255, 255)
+                deck = os.path.join(tmp, f'{wide}.pptx')
+                prs.save(deck)
+                self.assertEqual("cell (1,1)" in run('cells.py', 'detect', deck).stdout, found)
+
+
 class DecorateTest(unittest.TestCase):
     '''A described picture-like shape, and a described group of two shapes.'''
     def setUp(self):
@@ -119,6 +135,28 @@ class DecorateTest(unittest.TestCase):
             self.assertTrue(self.shape(out, sid)[0])
         self.assertEqual(self.shape(out, self.group_id), (False, 'A bar chart with two bars.'))
         self.assertFalse(self.shape(out, self.logo_id)[0])     # not in a group: left alone
+
+
+class GroupTest(unittest.TestCase):
+    def setUp(self):
+        prs = Presentation()
+        self.slide = prs.slides.add_slide(prs.slide_layouts[6])
+
+    def test_pieces_keep_their_drawing_order_whatever_order_the_ids_are_in(self):
+        back = self.slide.shapes.add_shape(1, Inches(1), Inches(1), Inches(4), Inches(2))
+        label = self.slide.shapes.add_textbox(Inches(2), Inches(1.5), Inches(2), Inches(1))
+        back.name, label.name = 'background', 'label'
+        gid = group.group_in(self.slide, [label.shape_id, back.shape_id], alt='A figure.')[0]
+        made = next(s for s in self.slide.shapes if str(s.shape_id) == str(gid))
+        self.assertEqual([s.name for s in made.shapes], ['background', 'label'])
+
+    def test_a_group_with_no_position_is_refused(self):
+        a, b = (self.slide.shapes.add_shape(1, Inches(x), 0, Inches(1), Inches(1)) for x in (1, 3))
+        gid = group.group_in(self.slide, [a.shape_id, b.shape_id])[0]
+        el = next(s for s in self.slide.shapes if str(s.shape_id) == str(gid))._element
+        el.grpSpPr.remove(el.grpSpPr[0])
+        with self.assertRaisesRegex(SystemExit, 'where this group is'):
+            group.ungroup_in(self.slide, gid)
 
 
 if __name__ == '__main__':

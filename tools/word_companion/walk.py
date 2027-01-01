@@ -4,7 +4,7 @@ import re
 from lxml import etree
 from docx.oxml.ns import qn
 import mathspeech, ooxml
-from alt_audit import LEADS_ON, classify
+from alt_audit import LEADS_ON, classify, is_mark
 from . import context as ctx
 from .common import LONE_NUMBER_RE, RELATION_RE, RELATION_START_RE, SKIP_PH, abs_box, beside, clean_math, clean_text, clip, descr, is_decorative, is_mono, local, ph_info, q, stats_inc, unwrap
 from .mathtext import math_text, strip_trailing_colon
@@ -150,7 +150,7 @@ def walk(container, where, title_el, skip=None):
         if is_decorative(el): continue
         if any(el is x for x in ctx.notes.axis_shapes) and id(el) not in ctx.notes.axes:
             for ap in el.iter(q('a', 'p')):         # written with its table (table_axes)
-                if para_key(ap).strip('|'): ctx.notes.this_slide.add(para_key(ap))
+                if para_key(ap).strip('|'): ctx.notes.heard(para_key(ap))
             continue
         info = ph_info(el) if tag == 'sp' else None
         if info and info[0] in SKIP_PH: continue
@@ -187,6 +187,10 @@ def walk(container, where, title_el, skip=None):
             elif d and SENTENCE_RE.search(d):
                 emit_sentence(d, where, el)
             elif d:                                     # narrated arrow / labeled shape
+                if not is_mark(el) and not LEADS_ON.search(d):
+                    ctx.review.append(f'{where}: the description of a shape, "{clip(d, 60)}", runs '
+                                      'on into the text after it, since it has no period; if it '
+                                      'isn\'t a lead-in, end it with a period in the deck')
                 hold_lead_in(d, line_ends(el)); ctx.notes.prefix_box = abs_box(el)
 
 def walk_group(el, where, title_el, d):
@@ -213,7 +217,7 @@ def walk_group(el, where, title_el, d):
             for t in tbls: ctx.notes.this_slide.add('TBL|' + repr(table_data(t)))
             for x in ls:
                 for ap in x.iter(q('a', 'p')):
-                    if para_key(ap).strip('|'): ctx.notes.this_slide.add(para_key(ap))
+                    if para_key(ap).strip('|'): ctx.notes.heard(para_key(ap))
             ctx.notes.stats['repeats skipped'] += 1; stats_inc('labels repeated with their table')
             return
         if any(local(x) in ('graphicFrame', 'pic') for x in ls):
@@ -231,6 +235,14 @@ def walk_text(el, where, info, container):
     math_els = [m for ap in paras for m in ap.iter(q('m', 'oMath'))]
     text_only = ''.join(x.text or '' for ap in paras for x in ap.iter(q('a', 't'))).strip()
     sym = ''.join(math_text(m) for m in math_els).replace(':', '').strip()
+    lone = LONE_NUMBER_RE.match(text_only) if not math_els and len(paras) == 1 else None
+    read_before, ctx.notes.last_read = ctx.notes.last_read, text_only
+    if ctx.notes.number_el is not None and not lone and paras and not numbers(el):
+        # The number held is an answer or a value ("Probability of rolling a 7?", "0"), not this
+        # line's step number, so it is a line of its own.
+        answer = ctx.notes.number_el
+        ctx.notes.number_el = ctx.notes.pending_number = None
+        emit_textbody(answer, placeholder_body=False)
     if ctx.notes.prefix and (QUESTION_RE.match(text_only) or far_from_ends(el)):
         # A description before a question's label belongs to what came before it ("Selected, Agree."
         # and then "Q2"), so it is a line of its own. So does an arrow's, when neither of its ends
@@ -257,13 +269,13 @@ def walk_text(el, where, info, container):
                           'consider putting it in the figure\'s description, or grouping it with the '
                           'figure')
         stats_inc('figure labels as words'); return
-    m = LONE_NUMBER_RE.match(text_only) if not math_els and len(paras) == 1 else None
-    if m and ctx.notes.pending_symbol is None:
+    if lone and ctx.notes.pending_symbol is None:
         # A box holding only a number (a step in a designed list): the next paragraph
-        # becomes that item of a numbered list.
+        # becomes that item of a numbered list, if it is that line's number (numbers()).
         flush_label()                       # a held label before it was an item of its own
         if ctx.notes.pending_number is not None: flush_number()
-        ctx.notes.pending_number = int(m.group(1)); return
+        ctx.notes.pending_number, ctx.notes.number_el = int(lone.group(1)), el
+        ctx.notes.number_typed, ctx.notes.number_after = text_only, read_before; return
     may_label = (ctx.S.JOIN_LABELS and id(el) not in ctx.notes.lead_labels
                  and ctx.notes.pending_symbol is None and not ctx.notes.prefix)
     held = ctx.notes.pending_label
@@ -322,6 +334,25 @@ def walk_text(el, where, info, container):
         if not words or code or not beside(ctx.notes.pending_box, abs_box(el)):
             flush_symbol()
     emit_textbody(el, placeholder_body=bool(info and info[0] in ('body', 'obj')))
+
+def numbers(el):
+    '''Whether the number held is the step number of this text box, and not a value or an answer.
+    It is never 0, and the text is to its right or just below. Right after a question or an equals
+    sign ("How many?", "42") it is an answer, though one typed as a step ("01", "2.") still counts
+    when the slide has the number before or after it in a box too. Elsewhere, one typed as a step
+    counts, and any other does when the text is level with it or it has such a neighbor. When the
+    file doesn't say where one of the boxes is, the place counts as right.'''
+    n, typed = ctx.notes.pending_number, ctx.notes.number_typed
+    if not n: return False
+    a, b = abs_box(ctx.notes.number_el), abs_box(el)
+    if a is not None and b is not None and not beside(a, b): return False
+    as_step = typed != str(n)
+    answers = re.search(r'[?=\u2026]$', ctx.notes.number_after.strip()) is not None
+    if answers and not as_step: return False
+    if not answers and (as_step or a is None or b is None or b[1] < a[1] + a[3]): return True
+    others = [LONE_NUMBER_RE.match(leaf_text(x).strip())
+              for x in ctx.notes.slide.shapes._spTree.iter(q('p', 'sp'))]
+    return bool({n - 1, n + 1} & {int(m.group(1)) for m in others if m})
 
 def question_joins(lab_box, el, paras, tb):
     '''Whether a text box is the question a label like "Q2" is for: a sentence just to its right,

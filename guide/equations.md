@@ -4,7 +4,7 @@ This chapter provides guidance on how to make the equations in course materials 
 
 We've aimed to keep this guidance general. Choices that are more subjective, such as the exact words for a symbol or sign, are kept in a separate house style. See the template, [house-style-template.md](house-style-template.md), and the worked example: [house-style-example.md](house-style-example.md).
 
-This chapter serves as a detailed reference for an [AI assistant](../ai-assistant/README.md) to follow or for an instructor to look things up. The [principles](principles.md) (P2 and P9) provide more detail, and [how screen readers read course materials](screen-readers.md#math-formats-and-where-they-are-read) explains the math formats named here and how well each is supported today. The rules apply to [slides](slides.md) and [R Markdown worksheets](rmarkdown.md), but most of them are about slides, because PowerPoint's equations are the harder case. The table below says which rules apply where. Rules are numbered E1, E2, … so they can be referenced. *The numbering is provisional until the first formal release, while the order is still being reviewed; from then on, numbers won't change.*
+This chapter serves as a detailed reference for an [AI assistant](../ai-assistant/README.md) to follow or for an instructor to look things up. The [principles](principles.md) (P2 and P9) provide more detail, and [how screen readers read course materials](screen-readers.md#math-formats-and-where-they-are-read) explains the math formats named here and how well each is supported today. The rules apply to [slides](slides.md) and [R Markdown worksheets](rmarkdown.md), but most of them are about slides, because PowerPoint's equations are the harder case. The table below says which rules apply where. Rules are numbered E1, E2, … so they can be referenced.
 
 ## Learning from equations while using a screen reader
 
@@ -22,6 +22,7 @@ Equations are teaching material. Students are learning the notation as well as t
 | A symbol or two inside a sentence on a slide | Ordinary text on the slide; words in the Word companion | E15 to E18 |
 | Quoted in a figure description, `fig.alt`, or narration | A written reading, because alt text can't hold math | E7 to E11 |
 | A display equation in R Markdown | Live math in the HTML; a written reading in the knitted PDF | E7 to E11; [R Markdown, step 4b](rmarkdown.md#4b-sort-what-autotag-called-a-figure) |
+| In a PDF with no source file: a reading, or slides | A written reading, as the equation's alt text; live math in a Word version, if you make one | E7 to E11; [readings](readings.md), [PDFs of slides](slide-pdf.md) |
 | Inline math in R Markdown | Live math in the HTML; text in the knitted PDF, with misread symbols fixed | [R Markdown, step 4d](rmarkdown.md#4d-fix-inline-symbols-a-screen-reader-would-misread) |
 
 Where a written reading is needed, `tools/mathspeech.py` or an AI assistant can draft it, and the instructor reviews every one (E11). `mathspeech.py` also writes the Word companion's inline symbols as words (E17).
@@ -69,7 +70,7 @@ These rules apply to any material.
 
 **Details:**
 
-- **A written reading is needed only** for an equation quoted in a figure description, `fig.alt`, or narration (alt text can't hold math), for a display equation in a knitted R Markdown PDF (it has no math markup), and for a picture of an equation that can't be converted (E2).
+- **A written reading is needed only** for an equation quoted in a figure description, `fig.alt`, or narration (alt text can't hold math), for a display equation in a knitted R Markdown PDF (it has no math markup), for an equation in a PDF that has no source file, and for a picture of an equation that can't be converted (E2).
 - **A symbol or two inside a sentence is the exception in the Word companion,** where it becomes words rather than live math (E17).
 - **A reading drafted by a script or an AI assistant is still a written reading:** `tools/mathspeech.py` drafts readings only for the cases above, and every one is reviewed (E11).
 
@@ -86,7 +87,7 @@ These rules apply to any material.
 - **In PowerPoint, type the LaTeX into the equation tool.** PowerPoint's equation editor accepts LaTeX (Equation tab, LaTeX format), so the source behind a LaTeX screenshot can usually be pasted in and converted to a live equation.
 - **Leave room for it.** A live equation is often wider than the typed one it replaces, and some programs' previews can't draw it, so look at it in PowerPoint.
 - **When a script or an assistant makes the change,** use `tools/live_equation.py`, which takes everyday LaTeX and builds the equation as PowerPoint does. An equation written into the file by hand opened in PowerPoint, and then the deck couldn't be saved.
-- **An equation built from text boxes and a drawn line** (a fraction, often) is a picture of one too: make it a live equation.
+- **An equation built from text boxes and a drawn line** is rebuilt too ([E14](#e14)).
 - **From Keynote,** equations written in LaTeX with Keynote's equation tool came through our exports to PowerPoint as live PowerPoint equations (re-save the export first: [before you start](slides.md#before-you-start)).
 - **For scans and PDFs,** math OCR tools such as MathPix can turn a page into editable math, which can then go into Word or PowerPoint.
 - **If a picture can't be converted,** write a reading for its alt text (E7 to E11).
@@ -160,7 +161,7 @@ Word and PowerPoint use the same equation format, so nothing has to be retyped. 
 
 ## Writing a spoken reading
 
-These rules apply only where live math isn't possible (E1): an equation quoted in a figure description, `fig.alt`, or narration; a display equation in a knitted R Markdown PDF; and a picture of an equation that can't be converted (E2). Written readings also help when judging PowerPoint's own readings.
+These rules apply only where live math isn't possible (E1): an equation quoted in a figure description, `fig.alt`, or narration; a display equation in a knitted R Markdown PDF; an equation in a PDF that has no source file; and a picture of an equation that can't be converted (E2). Written readings also help when judging PowerPoint's own readings.
 
 A text version of an equation is read out exactly as written, so it has to be in spoken form already. Readings are student-facing text, so the course's [house style](house-style-template.md) applies to them too (spelling, preferred terms, quote marks).
 
@@ -233,7 +234,7 @@ The exact words are a house-style choice ([symbols, signs, and numbers](house-st
 - Count what is heard: a repeated slide marked decorative doesn't count; visible slide text that pairs the two does.
 - Pair them again after a long stretch with no spoken mention, and at the first mention in each new lecture or worksheet.
 - Use the same name for a symbol everywhere: equation readings, figure descriptions, and any narration written for the listener.
-- The figures chapter applies the same rule to descriptions ([F16](figures.md#f16)).
+- The figures chapter applies the same rule to descriptions ([F18](figures.md#f18)).
 
 **Evidence:** inferred from edits, then confirmed.
 
@@ -275,7 +276,7 @@ Describe the group like any other figure, and use the equation's spoken reading 
 
 ### E13. Leave annotations separate from equations
 
-**Don't group an equation with the labels and arrows that point at its terms** ("this is the intercept"). The equation stays a live equation, read by PowerPoint's own reading in the PDF and as math in the Word companion. The labels stay readable text, and the arrows can carry short narration that leads into the label they point at ([F18](figures.md#f18)).
+**Don't group an equation with the labels and arrows that point at its terms** ("this is the intercept"). The equation stays a live equation, read by PowerPoint's own reading in the PDF and as math in the Word companion. The labels stay readable text, and the arrows can carry short narration that leads into the label they point at ([F16](figures.md#f16)).
 
 **Evidence:** our practice.
 
@@ -334,7 +335,7 @@ These rules are for slides, in a course that posts a Word companion (E3): the co
 
 ### E17. In the Word companion, a lone symbol becomes words
 
-**In the Word companion, a symbol or two inside a sentence (mu, beta sub 1, alpha = 0.05) becomes words.** Word announces "begin equation" before each equation. For a full equation that helps: it tells the listener they can step into the equation with the math reader. A symbol or two has nothing to explore, so there the announcement only interrupts the sentence. Full equations stay live math.
+**In the Word companion, a symbol or two inside a sentence (mu, beta sub 1, alpha = 0.05) becomes words.** Word announces the start of each equation. For a full equation that helps: it tells the listener they can step into the equation with the math reader. A symbol or two has nothing to explore, so there the announcement only interrupts the sentence. Full equations stay live math.
 
 **Details:**
 
@@ -380,11 +381,11 @@ These rules are for slides.
 - **Equations inside described figures** are read again after the description in the PDF. Whether to accept that or work around it (for example, flattening the figure to a picture) is open.
 - **Where an automatic draft can be trusted.** We treat one-symbol and flat equations (μ = 190) as safe to draft automatically and anything nested as needing a careful check. That line is a judgment, not a tested threshold.
 - **PowerPoint's Normal view.** NVDA was tested in Slide Show only. Whether it reads PowerPoint's own equations, or their alt text, while a deck is open for editing is untested; NVDA's documentation suggests it doesn't read them as math.
-- **Other screen readers.** Slides and Word were tested with NVDA; the PDF and R Markdown HTML with VoiceOver. JAWS was not tested.
+- **Other screen readers.** Slides and Word were tested with NVDA; the PDF, the R Markdown HTML, and one equation in Word with VoiceOver. JAWS was not tested.
 - **R Markdown HTML equations with NVDA,** and whether inline math stays within the sentence when read straight through; the inline-symbol fix for knitted PDFs has not been heard by a screen reader.
 - **LaTeX sources (.tex, Beamer).** LaTeX's own tagging can write MathML into the PDF, which would make written readings unnecessary for knitted or LaTeX PDFs, but not yet from Beamer, and we haven't built or tested that route; see [Beamer](beamer.md).
-- **Explaining what a symbol means.** A reading says "mu," not "mu, the population mean." Where meanings belong (the reading, the slide text, or a first-mention convention) is partly answered by E10 and [F15](figures.md#f15), and not settled.
+- **Explaining what a symbol means.** A reading says "mu," not "mu, the population mean." Where meanings belong (the reading, the slide text, or a first-mention convention) is partly answered by E10 and [F17](figures.md#f17), and not settled.
 
 ## Retired IDs
 
-None yet. Until the first formal release, rules may still be reordered and renumbered. After it, a dropped rule's ID is listed here and never reused.
+None. A dropped rule's ID is listed here and never reused.

@@ -10,7 +10,7 @@ them are the instructor's to do in PowerPoint and the assistant has to give them
 
 Usage:
     python3 read_guide.py slides             # preparing a deck, the four stages, one-pass review
-    python3 read_guide.py figures            # the rules for describing figures (F1 to F18)
+    python3 read_guide.py figures            # the rules for describing figures (F1 to F19)
     python3 read_guide.py equations          # the rules for equations on slides
     python3 read_guide.py spoken-readings    # writing an equation in words (E7 to E11)
     python3 read_guide.py ship               # exporting and checking the PDF, and what follows
@@ -30,8 +30,8 @@ PARTS = {
                ('slides.md', '4. Reading order and decorative', []),
                ('slides.md', 'Single-stage review', [])],
     'figures': [('figures.md', name, []) for name in (
-        'How much to say', 'Builds and repetition', 'What to describe', 'Symbols and notation',
-        'Voice', 'How to check and deliver alt text')],
+        'What needs a description', 'How much to say', 'Builds and repetition', 'What to describe',
+        'Symbols and notation', 'Voice', 'How to check and deliver alt text')],
     'equations': [('equations.md', 'What to do with each kind of equation', []),
                   ('equations.md', 'Live math first', []), ('equations.md', 'E4.', []),
                   ('equations.md', 'Equations inside figures and groups', []),

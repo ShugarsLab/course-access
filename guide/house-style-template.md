@@ -13,7 +13,7 @@ We recommend:
 - **Fill in what you already know at the start of the semester.** Anything left blank takes its default. Settling the style early minimizes the small changes an instructor has to make to drafted text.
 - **Update it as you go.** Deciding up front only covers what you can anticipate. Record a choice when you make it, and list anything undecided under *Open questions*. Set a regular checkpoint, such as after each week's materials are posted, to look for patterns in your edits: a word you keep replacing, a correction you make every week. Note the evidence for each update (see [where each rule comes from](README.md#where-each-rule-comes-from)), so you can review the reasoning later.
 
-To fill in, use, and update a house style with an AI assistant, see [working with an AI assistant](../ai-assistant/README.md#working-in-the-chat-only).
+To fill in, use, and update a house style with an AI assistant, see [setting up a course](../ai-assistant/semester-setup.md), or, for one that can only chat, [working in the chat](../ai-assistant/README.md#working-in-the-chat-only).
 
 ---
 
@@ -24,13 +24,13 @@ These entries describe the course rather than record a choice, so each has **My 
 ### Course level
 - **Question:** what level is the course?
 - **Options:** introductory undergraduate; advanced undergraduate; introductory graduate; advanced graduate; other (say what).
-- **Where it matters:** with prior knowledge, it sets how much a first description explains ([F1](figures.md#f1)) and when notation needs introducing ([F16](figures.md#f16)).
+- **Where it matters:** with prior knowledge, it sets how much a first description explains ([F2](figures.md#f2)) and when notation needs introducing ([F18](figures.md#f18)).
 - **Default:** inferred from the materials, and stated to the instructor; when unclear, introductory undergraduate, so first descriptions explain more rather than less.
 - **My course:** ______
 
 ### Prior knowledge
 - **Question:** beyond the general background of students at this level, what can students be assumed to know when the course starts: about its subject, its notation, the kinds of figures it uses, and any software or programming language?
-- **Where it matters:** how much a first description explains ([F1](figures.md#f1)) and when notation needs introducing ([F16](figures.md#f16)) both depend on what students already know. Record only what holds at the start of the course; don't track what students learn during the semester here.
+- **Where it matters:** how much a first description explains ([F2](figures.md#f2)) and when notation needs introducing ([F18](figures.md#f18)) both depend on what students already know. Record only what holds at the start of the course; don't track what students learn during the semester here.
 - **Default:** no prior knowledge of the course's subject, its notation, or the kinds of figures it uses, beyond the general background of students at the course's level. List what students do already know.
 - **My course:** ______
 
@@ -145,16 +145,16 @@ These entries describe the course rather than record a choice, so each has **My 
 
 ### Abbreviations and units
 - **Question:** which abbreviations are written in full (degrees of freedom, not df; standard deviation, not SD), and how are units written?
-- **Where it matters:** abbreviations are read letter by letter or mispronounced; a listener can't see that df is an abbreviation, and may not connect a reading of SD with standard deviation even when they know the concept. Like notation, an abbreviation can be paired with its full term for its first few mentions and then used alone ([F16](figures.md#f16); [E10](equations.md#e10)).
-- **Default:** write the full term at first, paired with its abbreviation for the first few mentions, then the abbreviation alone, as for notation ([F16](figures.md#f16); [E10](equations.md#e10)).
+- **Where it matters:** abbreviations are read letter by letter or mispronounced; a listener can't see that df is an abbreviation, and may not connect a reading of SD with standard deviation even when they know the concept. Like notation, an abbreviation can be paired with its full term for its first few mentions and then used alone ([F18](figures.md#f18); [E10](equations.md#e10)).
+- **Default:** write the full term at first, paired with its abbreviation for the first few mentions, then the abbreviation alone, as for notation ([F18](figures.md#f18); [E10](equations.md#e10)).
 - **My choice:** ______
 - **Evidence:** ______
 
 ### Letter case
-- **Question:** where both cases of a letter appear together, descriptions say the case every time ([F16](figures.md#f16)). Beyond that, when do they say capital or lowercase? And are common terms written in lowercase (standard error) whatever capitals a slide title uses?
+- **Question:** where both cases of a letter appear together, descriptions say the case every time ([F18](figures.md#f18)). Beyond that, when do they say capital or lowercase? And are common terms written in lowercase (standard error) whatever capitals a slide title uses?
 - **Options:** for letters, state the case on the first few spoken mentions of a letter that is standard notation, even where the other case never appears, and again in each new lecture or worksheet; or only where both cases appear. For terms, lowercase; or as on the slide.
 - **Where it matters:** N and n, or X and x, often mean different things and sound identical, and a student learning the notation may not know which case is standard.
-- **Default:** for standard notation, the name first and then the case, on the first few mentions ("Pearson's r, where r is written in lowercase"; "the mean, mu, written as the lowercase Greek letter"), dropped once the notation is established; common terms in lowercase. Where both cases of a letter appear together, the case is said every time ([F16](figures.md#f16); [E9](equations.md#e9)).
+- **Default:** for standard notation, the name first and then the case, on the first few mentions ("Pearson's r, where r is written in lowercase"; "the mean, mu, written as the lowercase Greek letter"), dropped once the notation is established; common terms in lowercase. Where both cases of a letter appear together, the case is said every time ([F18](figures.md#f18); [E9](equations.md#e9)).
 - **My choice:** ______
 - **Evidence:** ______
 
@@ -254,7 +254,7 @@ These entries apply only if a student uses a screen reader (see *Students who us
 
 ### Table palette
 - **Question:** what colors and alignment do tables use?
-- **Where it matters:** header rows and columns are always marked as headers, whatever their color ([F11](figures.md#f11)), and color must never be the only signal ([F14](figures.md#f14)).
+- **Where it matters:** header rows and columns are always marked as headers, whatever their color ([F12](figures.md#f12)), and color must never be the only signal ([F15](figures.md#f15)).
 - **Default:** none: tables keep their existing colors, with header rows marked as headers and the contrast checked.
 - **My choice:**
 
@@ -266,9 +266,9 @@ These entries apply only if a student uses a screen reader (see *Students who us
 - **Evidence:** ______
 
 ### Plot colors
-- **Question:** which colorblind-safe palette do figures use, and what second cue tells groups apart besides color? (Both are required by [F14](figures.md#f14); the choice is which.)
+- **Question:** which colorblind-safe palette do figures use, and what second cue tells groups apart besides color? (Both are required by [F15](figures.md#f15); the choice is which.)
 - **Options:** a palette designed for color-vision deficiencies (Okabe-Ito, viridis, ColorBrewer's colorblind-safe sets), black and gray, or your institution's or your own colors, checked and adjusted for color-vision deficiencies; as the second cue, point shape, line type, or direct labels.
-- **Where it matters:** color must never be the only signal ([F14](figures.md#f14); WCAG 1.4.1), and a description can name a group by its shape or line as well as its color. Check that pale colors still stand out from the background for thin lines and small points.
+- **Where it matters:** color must never be the only signal ([F15](figures.md#f15); WCAG 1.4.1), and a description can name a group by its shape or line as well as its color. Check that pale colors still stand out from the background for thin lines and small points.
 - **Default:** Okabe-Ito, with point shape or line type as the second cue.
 - **My choice:** ______
 - **Evidence:** ______

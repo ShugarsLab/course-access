@@ -67,28 +67,36 @@ def number_words(n):
         if k: out.append((_below_1000(k) if k < 1000 else number_words(k)) + (' ' + name if name else ''))
     return ' '.join(out)
 
-APPROX_RE = re.compile(r'(?:\b(?:about|approximately|approx\.|around|roughly|nearly|almost|some|over|under|'
-                       r'more than|less than|fewer than|close to)|[~≈∼])\s*$', re.I)
+APPROX_RE = re.compile(r'(?:\b(?:about|approximately|approx\.|around|roughly|nearly|almost|some|'
+                       r'close to)|[~≈∼])\s*$', re.I)
+
+def in_units(whole, size):
+    '''A whole number of tenths of size, exactly: 170800 in thousands is 170.8.'''
+    units, tenths = divmod(whole * 10 // size, 10)
+    return f'{units}.{tenths}' if tenths else f'{units}'
 
 def number_said(whole, frac, dollar, in_table, approx=False):
     '''The number rule: None when the number is left as it is. approx: the text before says the
     number is approximate (about $170,800), so it takes a word for its magnitude (about 170.8
-    thousand dollars) rather than exact words.'''
+    thousand dollars) rather than exact words, but only where that is the same number: 1,049 is
+    never "1 thousand".'''
     if whole < 1000: return None
     if dollar and in_table and not frac:
         return f'${whole}'                                     # a table cell keeps its dollar sign: $34999
-    if approx and not in_table:
-        s = (f'{round(whole / 10 ** 6, 1):g} million' if whole >= 10 ** 6
-             else f'{round(whole / 1000, 1):g} thousand')
+    round_to = 100 if whole < 10 ** 6 else 10 ** 5 if whole < 10 ** 9 else 10 ** 8
+    if approx and not in_table and not frac.strip('.0') and whole % round_to == 0:
+        size, name = {100: (1000, 'thousand'), 10 ** 5: (10 ** 6, 'million'),
+                      10 ** 8: (10 ** 9, 'billion')}[round_to]
+        s = f'{in_units(whole, size)} {name}'
     elif frac or in_table:
         s = f'{whole}{frac}'                                   # digits without the comma
     elif whole % 1000 == 0 and whole < 10 ** 6:
         k = whole // 1000                                      # 140 thousand; one thousand
         s = f'{number_words(k) if k < 10 else k} thousand'
     elif whole >= 10 ** 9 and whole % 10 ** 8 == 0:
-        s = f'{whole / 10 ** 9:g} billion'
+        s = f'{in_units(whole, 10 ** 9)} billion'
     elif whole >= 10 ** 6 and whole % 10 ** 5 == 0:
-        s = f'{whole / 10 ** 6:g} million'
+        s = f'{in_units(whole, 10 ** 6)} million'
     elif ctx.S.NUMBER_RULE == 'words':
         s = number_words(whole)                                # two thousand four hundred thirteen
     else:
@@ -437,7 +445,7 @@ def case_tokens(e, cls):
 
 def letter_case_pass(doc, code_id):
     '''A letter used in both cases on one slide, as separate symbols (N samples of n observations),
-    is said with its case: "capital N", "lowercase n" (rule F16). Left alone: a, A, i and I
+    is said with its case: "capital N", "lowercase n" (rule F18). Left alone: a, A, i and I
     (words), a programming language's name (R), and anything in code, equations or figure
     descriptions.'''
     skip = {'a', 'A', 'i', 'I'} | {l for l in ctx.S.CODE_LANGUAGES if len(l) == 1}

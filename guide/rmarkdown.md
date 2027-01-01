@@ -14,6 +14,8 @@ If you are posting output from a .Rmd, **we recommend posting the HTML.** It is 
 
 Figure descriptions are written in the .Rmd itself: each plot chunk's `fig.alt` option holds the plot's alt text, and knitting carries it into the HTML ([1. Describe figures in the source](#1-describe-figures-in-the-source)). Nothing needs to be added to the HTML by hand.
 
+**See it done:** [a worksheet before and after](../examples/correlation-worksheet/README.md), as source and as HTML.
+
 **Evidence:** our practice; the HTML and PDF behavior found by inspecting files (knitted HTML and PDFs).
 
 The stages below follow one order: describe and repair in the source, check the HTML, then remediate the PDF if posting. Everything in stages 1 to 3 can be done in RStudio. Stage 4 is needed only if you post the PDF, and needs Adobe Acrobat Pro. Stage 4 is described as done by hand; the script for it, `rmd_pdf.py`, is in [tools](../tools/README.md) (*With an AI assistant or the scripts*, in [4e](#4e-check-before-posting)). Rules from [figures](figures.md) and [equations](equations.md) apply throughout and are cited by ID.
@@ -34,7 +36,7 @@ The stages below follow one order: describe and repair in the source, check the 
 
 **What and why.** The chunk option `fig.alt` gives a plot alt text in the knitted HTML. Written once in the source, it survives every re-knit, and the same approved text is reused if a PDF is remediated. It also reaches students who knit the .Rmd themselves, but only if they knit to HTML: with `output: pdf_document` as the .Rmd's default, their PDF has no alt text, so `output: html_document` is the better default for a file students knit.
 
-**Describe from the knitted HTML, not from the code.** The code says what was asked for; the figure shows what came out, including values. Check any value quoted in a description against the printed output. ([F10](figures.md#f10).)
+**Describe from the knitted HTML, not from the code.** The code says what was asked for; the figure shows what came out, including values. Check any value quoted in a description against the printed output. ([F11](figures.md#f11).)
 
 **Write fixed text.** `fig.alt` can be computed from the data, but then every student reads extra code that has nothing to do with the lesson. We write descriptions as plain text, so students new to R see only the code the lesson is about.
 
@@ -46,10 +48,10 @@ plot(df$hours, df$score)
 
 - **Double quotes delimit the string,** so the description itself uses none. The house style applies as in any description: symbols spelled out ([house style](house-style-template.md#symbols-signs-and-numbers)), the course's preferred terms.
 - **One plot, one description.** Where a chunk draws two plots, split it into two chunks, each with its own `fig.alt`.
-- **Depth follows how new the figure is** ([F1](figures.md#f1)). A plot students have already met, in an earlier worksheet or in lecture, needs no explanation of how to read it.
-- **Colors: a colorblind-safe palette and a second cue** ([F14](figures.md#f14)). Set the palette once in the setup chunk, for example `palette('Okabe-Ito')` in base R (version 4.0 or later) or `scale_color_viridis_d()` in ggplot2, and give groups different point shapes or line types as well (`pch`, `lty`, or `shape` and `linetype` in ggplot2). Lines and points need a contrast of at least 3:1 with the background (WCAG 1.4.11), so check the palette's lighter colors ([plot colors](house-style-template.md#plot-colors)). Name both cues in the legend and the description.
-- **Other images, and what happens without `fig.alt`.** An image added with `knitr::include_graphics()` takes `fig.alt` in the same way; one added in Markdown (`![description](file.png)`) takes the text in the brackets. A chunk with no `fig.alt` uses its caption (`fig.cap`) as alt text, and with neither the plot has none. `fig.alt` needs knitr 1.32 or later.
-- **Offer the numbers too,** where the values in a plot matter: a `knitr::kable()` table of the plotted data, with column names and a caption, can be read cell by cell in both HTML and PDF.
+- **Depth follows how new the figure is** ([F2](figures.md#f2)). A plot students have already met, in an earlier worksheet or in lecture, needs no explanation of how to read it.
+- **Colors: a colorblind-safe palette and a second cue** ([F15](figures.md#f15)). Set the palette once in the setup chunk, for example `palette('Okabe-Ito')` in base R (version 4.0 or later) or `scale_color_viridis_d()` in ggplot2, and give groups different point shapes or line types as well (`pch`, `lty`, or `shape` and `linetype` in ggplot2). Lines and points need a contrast of at least 3:1 with the background (WCAG 1.4.11), so check the palette's lighter colors ([plot colors](house-style-template.md#plot-colors)). Name both cues in the legend and the description.
+- **Other images, and what happens without `fig.alt`.** An image added with `knitr::include_graphics()` takes `fig.alt` in the same way; one added in Markdown (`![description](file.png)`) takes the text in the brackets. A chunk with no `fig.alt` uses its caption (`fig.cap`) as alt text, and with neither, the plot is marked as decorative, so a screen reader skips it. `fig.alt` needs knitr 1.32 or later.
+- **Offer the numbers too,** where the values in a plot matter: a `knitr::kable()` table of the plotted data, with column names and a caption, can be read cell by cell in the HTML. In a PDF, it can be only once the table is tagged ([stage 4](#4-remediate-the-knitted-pdf)).
 
 **With an AI assistant.** The assistant reads each plot from the knitted HTML, checks quoted values against the printed output, writes each description into its chunk's `fig.alt`, and lists every description it wrote. The instructor reviews each one in the .Rmd: edits it, or leaves it to approve. The approved text is what the PDF reuses.
 
@@ -70,11 +72,22 @@ plot(df$hours, df$score)
 - **Package messages and warnings** that bury the output a lesson is about: `message = FALSE` in the setup chunk, `warning = FALSE` on the chunk that loads packages.
 - **Paged data frames.** Leave `df_print` at its default. RStudio's output options can set `df_print: paged`, which shows data frames as interactive pages in the HTML (not checked with a screen reader) and dropped them from our knitted PDFs.
 - **A title and a language.** Set `title:` in the YAML header, and `lang: en` (or the document's language), which R Markdown leaves out of the HTML unless it is set.
+- **Colors of code and links.** R Markdown's default colors for comments (2.7:1) and numbers (3.2:1) in code are too faint: text needs 4.5:1. Links stand out from the text around them only by a similar color. This chunk, after the setup chunk, fixes both in the HTML:
+
+  ````
+  ```{css, echo=FALSE}
+  a { text-decoration: underline; }
+  .hljs-comment { color: #5f5f52; }
+  .hljs-number, .hljs-literal { color: #006666; }
+  ```
+  ````
+
+  Don't change the `highlight:` option instead. The color schemes we tried (tango, kate, and arrow) add an empty link to every line of code, which a screen reader may announce.
 - **Typos and house style** in the prose.
 
 **With an AI assistant.** The assistant lists each fix; the instructor accepts or skips each one and makes the content decisions (what a hypothesis should say, what to cut).
 
-**Evidence:** our practice; the run-in heading and list problems found by inspecting files (our own knitted PDFs). The `lang` setting is our analysis: we have not yet checked our own HTML for it.
+**Evidence:** our practice; the run-in heading and list problems found by inspecting files (our own knitted PDFs). The missing language, and the colors of code and links, found by inspecting files (our own knitted HTML, with an accessibility checker, [axe](https://github.com/dequelabs/axe-core); December 2026).
 
 ---
 
@@ -86,11 +99,14 @@ After the instructor re-knits, open the HTML and check:
 - headings nest: the title, then the sections, with no levels skipped;
 - the math renders, with no stray `$` signs;
 - the page has a title and a language (`<title>` and `<html lang="en">` in the page source);
+- comments and numbers in the code are easy to read, and links are underlined;
 - package messages are gone.
 
 The worksheet is not finished until this check is done on the re-knitted file. An assistant that can open the HTML file can run every check but the math rendering from the page source, and lists what fails.
 
 **Equations in the HTML.** MathJax, which shows the equations, adds hidden math markup that screen readers can use. With VoiceOver in Safari, display equations were read well and could be explored piece by piece, but inline math in a sentence was read as a separate item, breaking up the sentence, and every equation was a Tab stop. NVDA has not been tested ([test results](../observations/README.md#voiceover-with-safari-on-knitted-html)).
+
+**The review sheet.** When someone else does the work, an AI assistant included, a short sheet goes with the worksheet, much like the one for [a reading](readings.md#5-check-and-review). It lists each figure description beside its plot, what else was changed, and anything that needs an answer. The difference is that the words are yours, so each typo or possible error comes with a suggested correction. It stays as you wrote it until you say to change it, and "fix all the typos" is enough. Reply on the sheet, or change a description or a sentence in the .Rmd yourself. We haven't tried this sheet yet, but there is [a sample](../examples/correlation-worksheet/correlation-worksheet-review-sheet.docx).
 
 **Evidence:** our practice; equations found in testing ([VoiceOver with Safari](../observations/README.md#voiceover-with-safari-on-knitted-html), October 2026).
 
@@ -119,6 +135,7 @@ Autotag tags anything that doesn't look like ordinary text as a figure. On one o
 | Text | A display equation | Retag as a formula, with a written reading |
 | Figure | A line of code or console output | Retag as a paragraph, so it is read as text |
 | Aside, Table, or List | A code chunk or its output (with `##` read as table cells) | Retag as paragraphs and spans, read as text, as in the HTML |
+| Table | A real table, such as a regression table or one made with `kable()` | Keep it as a table, and check that its header cells are marked. A heading over several columns needs a check by hand |
 | Figure | A paragraph that contains some math | Retag as a paragraph |
 | Figure | Inline math on its own | Retag as a formula, with a written reading |
 | Heading | The subtitle or date | Retag as a paragraph |
@@ -170,7 +187,7 @@ Students who use screen readers can also work from the HTML, where MathJax store
 
 `tools/pdf_audit.py` lists a PDF's tags, figures with their alt text, and headings in order, for the checks that don't need Acrobat.
 
-**With an AI assistant or the scripts.** `tools/rmd_pdf.py` carries out 4b to 4d from a file of the approved texts (`config` drafts it from the .Rmd: headings, real lists, the `fig.alt` texts) and runs the checks in 4e, except Acrobat's own checker. Two things stay by hand, and the checks point to them: a code or output block Autotag split so that its reading order still jumps (name the block's range in the file), and a whole page Autotag tagged as one paragraph. An assistant drafts the equation readings for the instructor to approve. The instructor knits, runs Autotag, and approves every text before it is written.
+**With an AI assistant or the scripts.** `tools/rmd_pdf.py` carries out 4b to 4d from a file of the approved texts (`config` drafts it from the .Rmd: headings, real lists, the `fig.alt` texts; add some words from each real table to keep, under `keep_tables`) and runs the checks in 4e, except Acrobat's own checker. Two things stay by hand, and the checks point to them: a code or output block Autotag split so that its reading order still jumps (name the block's range in the file), and a whole page Autotag tagged as one paragraph. An assistant drafts the equation readings for the instructor to approve. The instructor knits, runs Autotag, and approves every text before it is written.
 
 **Evidence:** our practice.
 
@@ -178,7 +195,7 @@ Students who use screen readers can also work from the HTML, where MathJax store
 
 ## Alternatives we tried or considered
 
-**Printing the HTML to a tagged PDF.** We printed a knitted HTML worksheet to PDF with Chromium, the open-source browser Chrome is built on, with tagging turned on. The result was tagged: figures carried their alt text, headings mirrored the HTML, the title and bookmarks were set, and code was readable as text. Two notes for anyone trying this: in Chrome, use its own Save as PDF, which uses the same engine; the macOS print dialog does not tag the file. Math was not tested. **Evidence:** found by inspecting files (a PDF saved from Chromium, October 2026).
+**Printing the HTML to a tagged PDF.** We printed a knitted HTML worksheet to PDF with Chromium, the open-source browser Chrome is built on, with tagging turned on. The result was tagged: figures carried their alt text, headings mirrored the HTML, the title and bookmarks were set, and code was readable as text. Two notes for anyone trying this: in Chrome, use its own Save as PDF, which uses the same engine; the macOS print dialog does not tag the file. Equations are the gap: in three book chapters printed this way, none of the 138 equations had a tag or a reading, so a worksheet with math needs them added, or [stage 4](#4-remediate-the-knitted-pdf) instead. **Evidence:** found by inspecting files (a PDF saved from Chromium, October 2026; the chapters, December 2026).
 
 **maidr in every setup chunk.** `maidr::maidr_on()` makes the ggplot2 plots in the knitted HTML explorable by keyboard, sound, and braille. In our test it also dropped those plots' `fig.alt` text and captions from the HTML, removed them from the knitted PDF, left base R plots unchanged, and loaded its code from the web, unpinned, every time the page opened. We don't use it in posted documents. Turning it on for HTML output only (`if (knitr::is_html_output()) maidr::maidr_on()`) may avoid the PDF problem; we have not tested that. **Evidence:** found in testing and found by inspecting files (R 4.6.0, maidr 0.4.0, rmarkdown 2.31, and knitr 1.51, October 2026): a maidr plot opened from the console was explored by keyboard and heard ([test results](../observations/README.md#maidr-from-the-r-console)); what `maidr_on()` does to knitted documents was found in the [knitted files](../observations/README.md#found-by-inspecting-files). For students using maidr themselves, see [working in R with a screen reader](../students/working-in-r-with-a-screen-reader.md).
 
@@ -191,7 +208,6 @@ Students who use screen readers can also work from the HTML, where MathJax store
 - **Nothing in the remediated PDFs has been heard with a screen reader.** The checks are structural: correct tags are necessary for a good listening experience, not proof of one.
 - **The inline-symbol fix** (4d) has not been heard with a screen reader.
 - **Equations in the HTML with NVDA.** VoiceOver in Safari read MathJax equations well; NVDA has not been tested ([test results](../observations/README.md#voiceover-with-safari-on-knitted-html)).
-- **The language setting** in our own knitted HTML has not been checked.
 - **Equations in the HTML offline.** By default R Markdown loads MathJax from the web, even in a self-contained HTML file, so a file opened without an internet connection may show equations as LaTeX source. We have not checked this in our own files.
 - **Whether students should knit to HTML themselves,** rather than to PDF, is a teaching decision; HTML carries the alt text into their knits ([stage 1](#1-describe-figures-in-the-source)). We have left ours at PDF for now.
 - **Autotag requires Acrobat Pro,** a commercial product. A route without it is the main reason to try tagging at the source.

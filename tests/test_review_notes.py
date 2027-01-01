@@ -1,10 +1,10 @@
 '''Tests for review_notes.py: the reply line each block shows, how read decides from the
 instructor's replies (only bare OK and SKIP; a reply with words is passed on and its item's default
-withheld; a reply with no clear target holds the slide), replies typed among the items, the names
-the assistant may be addressed by, blocks in the earlier format, write's refusal of an OPEN item
-with no default, or whose OK is said only in its text, an unfinished reply, lines typed below the
-reply area, and clear's refusal while replies wait and its keeping the instructor's own notes; what
-OK approves when an item gives a proposal; and, with the copy sent, edits typed inside items,
+withheld; a reply with no clear target holds the slide), replies typed among the items and
+above them, the names the assistant may be addressed by, blocks in the earlier format, write's
+refusal of an OPEN item with no default, or whose OK is said only in its text, an unfinished reply,
+lines typed below the reply area, and clear's refusal while replies wait and its keeping the
+instructor's own notes; what OK approves when an item gives a proposal; and, with the copy sent, edits typed inside items,
 missing blocks, moved and deleted slides, a save with no edits, and a second hand-back; and the
 refusal to remove a block while the *** line above the instructor's notes is gone or changed.
 
@@ -117,6 +117,71 @@ class OldFormatTest(unittest.TestCase):
         filled = 'OK / SKIP 2 / SKIP 2: reason / CLAUDE: your request'
         block = OLD_BLOCK.replace('OK / SKIP # / SKIP #: reason / CLAUDE: your request', filled)
         self.assertEqual(review_notes.parse_block(block, 'CLAUDE')[1], [filled])
+
+
+class AboveTheItemsTest(unittest.TestCase):
+    '''A line the instructor types above the items, or above the reply marker on a slide with
+    nothing open, is a reply for the whole slide.'''
+    ASK = 'Please make this chart bigger'
+
+    def above(self, spec, after, n=2, cfg=CFG, same_line=False, sent=False):
+        block = review_notes.render(n, spec, cfg)
+        lines = block.split('\n')
+        at = next(i for i, l in enumerate(lines) if l.startswith(after))
+        if same_line: lines[at] += ' ' + self.ASK
+        else: lines.insert(at + 1, self.ASK)
+        return review_notes.typed_above('\n'.join(lines), block if sent else '', n == 1)
+
+    def test_nothing_typed_gives_nothing(self):
+        first = dict(CFG, first='NEXT STEPS\n6 OPEN items, on slides 4 and 7.')
+        for n, cfg in ((1, CFG), (2, CFG), (1, first)):
+            for spec in (SPEC, {'done': SPEC['done']}, {}):
+                block = review_notes.render(n, spec, cfg)
+                self.assertEqual(review_notes.typed_above(block, '', n == 1), [])
+                self.assertEqual(review_notes.typed_above(block, block, n == 1), [])
+        self.assertEqual(review_notes.typed_above(OLD_BLOCK), [])
+
+    def test_a_line_typed_above_is_found(self):
+        for spec, after in (({}, 'NO ACTION NEEDED'), ({}, '==='), (SPEC, 'OPEN: your'),
+                            ({'done': SPEC['done']}, 'NO ACTION NEEDED')):
+            for same_line in (False, True):
+                if after == '===' and same_line: continue      # the header itself is then changed
+                for sent in (False, True):
+                    with self.subTest(after=after, same_line=same_line, sent=sent):
+                        found = self.above(spec, after, same_line=same_line, sent=sent)
+                        self.assertEqual(len(found), 1, found)
+                        self.assertTrue(found[0].endswith(self.ASK), found)
+
+    def test_among_the_first_slides_next_steps_it_takes_the_copy_sent(self):
+        cfg = dict(CFG, first='NEXT STEPS\n6 OPEN items, on slides 4 and 7.')
+        self.assertEqual(self.above(SPEC, 'NEXT STEPS', 1, cfg), [])
+        self.assertEqual(self.above(SPEC, 'NEXT STEPS', 1, cfg, sent=True), [self.ASK])
+        # nor in a copy an earlier version wrote, with the next steps under another legend
+        block = review_notes.render(1, {'done': SPEC['done']}, cfg).replace(
+            review_notes.LEGEND_FIRST, review_notes.LEGEND_DONE)
+        self.assertEqual(review_notes.typed_above(block, '', True), [])
+
+    def test_it_reaches_read_and_stops_clear(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = lambda name: os.path.join(tmp, name)
+            prs = Presentation()
+            for _ in range(2): prs.slides.add_slide(prs.slide_layouts[5])
+            prs.save(path('deck.pptx'))
+            with open(path('items.json'), 'w') as fh: json.dump(dict(CFG, slides={}), fh)
+            with contextlib.redirect_stdout(io.StringIO()):
+                review_notes.write(path('deck.pptx'), path('items.json'), path('sent.pptx'))
+            prs = Presentation(path('sent.pptx'))
+            tf = prs.slides[1].notes_slide.notes_text_frame
+            tf.text = with_reply(tf.text, 'NO ACTION NEEDED', self.ASK)
+            prs.save(path('back.pptx'))
+            for sent in (None, path('sent.pptx')):
+                said = io.StringIO()
+                with contextlib.redirect_stdout(said):
+                    review_notes.read(path('back.pptx'), False, sent)
+                self.assertIn('reply for the slide, to read: ' + self.ASK, said.getvalue())
+                with self.assertRaises(SystemExit) as stop:
+                    review_notes.clear(path('back.pptx'), path('cleared.pptx'), False, sent)
+                self.assertIn('replies still to read on slide(s) 2', str(stop.exception.code))
 
 
 class AmongItemsTest(unittest.TestCase):
@@ -702,6 +767,34 @@ class SentCopyTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             review_notes.write(self.back, items, self.path('second.pptx'), True, self.sent)
         self.assertTrue(os.path.exists(self.path('second.pptx')))
+
+
+class EditedPromptTest(unittest.TestCase):
+    '''An answer typed inside the reply line, or a *** line of ours deleted above another.'''
+    BLOCK = review_notes.render(2, SPEC, CFG)
+
+    def test_an_answer_inside_the_reply_line_holds_the_slide(self):
+        line = review_notes.REPLY_LINE
+        for now in ('--- reply below: SKIP 1 ---', line.replace('OK', 'SKIP 1', 1), line[:-4]):
+            items, replies = review_notes.parse_block(self.BLOCK.replace(line, now), 'CLAUDE')
+            self.assertEqual(len(replies), 1, now)
+            decided = review_notes.decide(items, replies, 'CLAUDE', [])[0]
+            self.assertNotIn(DEFAULT, [it['decision'] for it in decided])
+        items, replies = review_notes.parse_block(self.BLOCK.replace(line, line + ' SKIP 1'),
+                                                  'CLAUDE')
+        self.assertEqual(replies, ['SKIP 1'])
+
+    def test_a_second_divider_does_not_hide_the_loss_of_the_first(self):
+        sent = self.BLOCK + '\n\n***\n\nKeep private\n***\nNext note'
+        self.assertFalse(review_notes.boundary_lost(sent, sent))
+        self.assertTrue(review_notes.boundary_lost(sent.replace('***\n\n', '', 1), sent))
+
+
+    def test_nor_when_the_note_above_the_second_was_edited(self):
+        sent = self.BLOCK + '\n\n***\n\nKeep private\n***\nNext note'
+        edited = sent.replace('Keep private', 'Keep confidential')
+        self.assertFalse(review_notes.boundary_lost(edited, sent))
+        self.assertTrue(review_notes.boundary_lost(edited.replace('***\n\n', '', 1), sent))
 
 
 if __name__ == '__main__':

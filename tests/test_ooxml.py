@@ -8,7 +8,10 @@ from lxml import etree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
-sys.path.insert(0, TOOLS)
+sys.path.insert(0, HERE); sys.path.insert(0, TOOLS)
+import ooxml
+from pptx import Presentation
+from decks import BETA0, equation_title
 from ooxml import is_decorative
 
 P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
@@ -47,6 +50,30 @@ class DecorativeTest(unittest.TestCase):
     def test_misplaced_flag_ignored(self):
         # An assistant wrote the flag directly on the cNvPr (December 2026); PowerPoint ignores it.
         self.assertFalse(is_decorative(picture('misplaced')))
+
+
+class UnseenTest(unittest.TestCase):
+    def test_objects_turned_off_in_the_selection_pane(self):
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[5])
+        s.shapes.title.text = 'The question'
+        box = s.shapes.add_textbox(0, 0, 100, 100)
+        box.name = 'Answer'; box.text_frame.text = '42'
+        self.assertEqual(ooxml.unseen(s), [])
+        ooxml.cnvpr(box._element).set('hidden', '1')
+        self.assertEqual(ooxml.take_off_unseen(s), ['Answer'])
+        self.assertEqual([x.text_frame.text for x in s.shapes], ['The question'])
+
+
+class EquationInTheTitleTest(unittest.TestCase):
+    def test_the_title_is_found_with_its_equation(self):
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[5])
+        s.shapes.title.text = 'What is '
+        equation_title(s, BETA0)
+        self.assertIsNone(s.shapes.title)                   # python-pptx misses it
+        self.assertEqual(ooxml.title_text(s), 'What is \u03b20')
+        self.assertEqual(ooxml.title_text(s, lambda om: 'beta sub 0'), 'What is beta sub 0')
 
 
 if __name__ == '__main__':

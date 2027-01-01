@@ -4,6 +4,7 @@
                    symbols and repeats)
     emit_figure    a figure, as its description'''
 import copy, hashlib, re
+from datetime import datetime, timezone
 from lxml import etree
 from docx import Document
 from docx.enum.style import WD_STYLE_TYPE
@@ -35,8 +36,11 @@ class Notes:
         code.font.name = ctx.S.CODE_FONT; code.font.size = Pt(ctx.S.CODE_SIZE)
         code.paragraph_format.space_after = Pt(0)
         self.code_style_id = code.style_id
-        self.doc.core_properties.title = title
-        self.doc.core_properties.language = ctx.S.LANGUAGE
+        props = self.doc.core_properties
+        props.title, props.language = title, ctx.S.LANGUAGE
+        # python-docx's blank document names itself as the author and is dated 2013
+        props.author, props.comments = '', ''
+        props.created = props.modified = datetime.now(timezone.utc).replace(tzinfo=None)
         dd = st.element.find(qn('w:docDefaults'))           # the language every run inherits
         rpr = dd.find(qn('w:rPrDefault') + '/' + qn('w:rPr')) if dd is not None else None
         if rpr is not None:
@@ -50,6 +54,8 @@ class Notes:
         self.doc.add_heading(title, level=1)
         self.slide_of = {}       # body element -> 'slide 7': where each paragraph and table came from
         self.prev_slide = set(); self.this_slide = set()
+        self.prev_n = {}; self.this_n = {}      # how many times each line is on those slides
+        self.redoing = False        # a repeat, already counted, is being written (replay_skipped)
         self.last_title = None; self.section_heading = None
         self.same_title = False     # this slide's title is the slide before's: a repeat on it is a build's
         self.said_again = set()     # its decorative repeats written again (REPEATS_IN_FULL)
@@ -73,7 +79,7 @@ class Notes:
         self.pointers = {}          # a line pointing back to a table -> (the table's key, its data)
         self.table_at = {}          # a table's key -> the Word table last written for it
         self.run_tables = set()     # keys of the tables written since the title last changed
-        self.prev_title_norm = None
+        self.prev_title = None
         self.code_fonts = set()     # the fonts read as code, listed in the report
         self.last_skipped = None; self.skip_chain = []
         self.prev_tables = []; self.this_slide_tables = []; self.where = ''
@@ -154,20 +160,32 @@ class Notes:
         p.paragraph_format.first_line_indent = Pt(-18)
         stats_inc('numbered list items')
 
+    def is_new(self, key, earlier=0):
+        '''Whether a line isn't on the slide before, or is on this one more times than on that one:
+        a second "True" in a build is the next question's answer. earlier: how many times the line
+        comes before this one in the same box, where none has been written yet.'''
+        return (key not in self.prev_slide
+                or self.this_n.get(key, 0) + earlier + 1 > self.prev_n.get(key, 1))
+
+    def heard(self, key):
+        '''Record a line as on this slide.'''
+        self.this_slide.add(key)
+        if not self.redoing: self.this_n[key] = self.this_n.get(key, 0) + 1
+
     def para(self, style=None, key=None, force=False, redo=None):
         '''Add and return a new Word paragraph. Return None for a paragraph skipped as a repeat in
         a build, unless narration or a symbol waits to lead into it. A pending symbol is
         joined to it as its meaning ("beta sub 0 means intercept"), and pending narration leads
         into it.'''
         if key is not None:
+            new = self.is_new(key); self.heard(key)
             # Not while narration or a symbol waits to lead into it: the lead-in would land on the
             # next line instead ("beta sub 1 is the x, ...", the repeated "Slope" lost).
-            if key in self.prev_slide and self.same_title and not force and not self.prefix and self.pending_symbol is None:
+            if (not new and self.same_title and not force and not self.prefix
+                    and self.pending_symbol is None):
                 self.stats['repeats skipped'] += 1
-                self.this_slide.add(key)
                 self.last_skipped = redo; self.skip_chain.append((key, redo))
                 return None
-            self.this_slide.add(key)
         self.last_skipped = None; self.skip_chain = []
         p = self.doc.add_paragraph(style=style)
         if (self.in_full and key in self.prev_slide and not self.prefix
@@ -209,6 +227,7 @@ class Notes:
 
     def new_slide(self, where=''):
         self.prev_slide = self.this_slide; self.this_slide = set()
+        self.prev_n = self.this_n; self.this_n = {}
         self.prev_tables = self.this_slide_tables; self.this_slide_tables = []
         self.where = where; self.said_again = set(); self.opened = set(); self.point_back = {}
         self.reset_slide_state()
@@ -224,7 +243,9 @@ class Notes:
             self.label_tile = None      # a letter tile written before the held label (G, Generative)
         self.tables_filled = set()  # keys of the slide before's tables that a table here filled in
         self.filled_els = []        # those tables in the document, dropped if the slides share a heading
-        self.pending_number = None  # a lone number box: it numbers the next paragraph
+        self.pending_number = None  # a lone number box: it numbers the next paragraph beside it
+        self.number_el = None       # its shape, the number as typed, and the text read before it
+        self.number_typed = self.number_after = self.last_read = ''
         self.last_skipped = None
         self.skip_chain = []        # (key, redo) of the repeats skipped since the last line written
         self.label_boxes = None     # the slide's text boxes, for telling a label from a tag (label_text)
@@ -247,8 +268,9 @@ class Notes:
 def flush_number():
     '''A lone number box with nothing after it to number: written as it is, and flagged.'''
     if ctx.notes.pending_number is None: return
-    ctx.review.append(f'{ctx.notes.where}: a box holding only the number {ctx.notes.pending_number} had no text after it to number')
-    ctx.notes.doc.add_paragraph(str(ctx.notes.pending_number)); ctx.notes.pending_number = None
+    ctx.review.append(f'{ctx.notes.where}: a box holding only the number {ctx.notes.number_typed} had no text after it to number')
+    ctx.notes.doc.add_paragraph(ctx.notes.number_typed)
+    ctx.notes.pending_number = ctx.notes.number_el = None
 
 def replay_skipped():
     '''Bring back the repeat just skipped, for narration that continues from it ("is similar to
@@ -256,12 +278,14 @@ def replay_skipped():
     an ellipsis ("Summing the difference ...…" over that equation), so it isn't heard unintroduced.'''
     chain = ctx.notes.skip_chain; ctx.notes.skip_chain = []
     redo = ctx.notes.last_skipped; ctx.notes.last_skipped = None
+    ctx.notes.redoing = True
     if len(chain) >= 2:
         k, lead = chain[-2]
         text, math = (k.split(SHAPE)[0].split('|', 1) + [''])[:2]
         if lead is not None and not math.strip() and text.rstrip().endswith((':', '…', '...')):
             lead(); stats_inc('lead-ins kept with a repeat')
     redo()
+    ctx.notes.redoing = False
 
 def flush_symbol():
     if ctx.notes.pending_symbol is not None:

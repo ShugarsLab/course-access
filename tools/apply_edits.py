@@ -118,11 +118,13 @@ class SlideEditor:
         return str(self.names.get(i, i))
 
     def props(self, i):
-        '''Every cNvPr with an id: one, or two for an equation (its fallback has it too). The
-        slide itself has an id too, and isn't an object to edit.'''
+        '''Every cNvPr with an id: one, or two for an equation or a pen drawing (its fallback has it
+        too; the drawing's own comes last). The slide itself has an id too, and isn't an object to
+        edit.'''
         tree = self.slide.shapes._spTree
-        found = [c for c in tree.iter(P + 'cNvPr')
-                 if c.get('id') == self.real(i) and c.getparent().getparent() is not tree]
+        found = [c for c in sorted(tree.iter(), key=lambda c: c.tag != P + 'cNvPr')
+                 if local(c) == 'cNvPr' and c.get('id') == self.real(i)
+                 and c.getparent().getparent() is not tree]
         if not found: raise CantEdit(f'no object with id {i}')
         return found
 
@@ -227,13 +229,14 @@ class SlideEditor:
         if body is None: return 0
         inherited = contrast.styles_for(el, self.slide)
         for para in body.iter(A + 'p'):
-            for r in list(para.iter(A + 'r', A + 'fld')):
+            for r in list(para.iter(A + 'r', A + 'fld', ooxml.M + 'r')):       # equations too
                 c = contrast.run_color(r, para, body, el, scheme, inherited)
-                if not (r.findtext(A + 't') or '').strip(): continue
+                if not (r.findtext(A + 't') or r.findtext(ooxml.M + 't') or '').strip(): continue
                 if c is None or contrast.hexc(c) != old: continue
                 pr = r.find(A + 'rPr')
                 if pr is None:
-                    pr = r.makeelement(A + 'rPr', {}); r.insert(0, pr)
+                    pr = r.makeelement(A + 'rPr', {})
+                    r.insert(1 if r.find(ooxml.M + 'rPr') is not None else 0, pr)
                 self._solid(pr, new, make_title.RPR_ORDER)
                 n += 1
         return n

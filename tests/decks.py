@@ -25,7 +25,7 @@ Each writes a deck to path and returns path:
                                    (in a group with their word, and in separate boxes); a short
                                    equation just above four described pictures, one whose
                                    description gives it, one with 190.1, one with greater than'''
-import os, struct, zlib
+import copy, os, struct, zlib
 from lxml import etree
 from pptx import Presentation
 from pptx.util import Inches, Pt
@@ -138,6 +138,19 @@ def inline_math(omath):
         f'<mc:AlternateContent xmlns:mc="{MC}" xmlns:a="{A}" xmlns:a14="{A14}" xmlns:m="{M}">'
         f'<mc:Choice Requires="a14"><a14:m><m:oMath>{omath}</m:oMath></a14:m></mc:Choice>'
         f'<mc:Fallback><a:r><a:rPr lang="en-US"/><a:t> </a:t></a:r></mc:Fallback></mc:AlternateContent>')
+
+def equation_title(slide, omath):
+    '''Put an equation at the end of a slide's title, in the wrapper that PowerPoint then keeps the
+    whole title in: the live one in mc:Choice, a copy in mc:Fallback. Returns the wrapper.'''
+    sp = slide.shapes.title._element
+    held = inline_math(omath)[0][0]
+    sp.txBody.p_lst[-1].append(held)
+    ac = etree.Element(f'{{{MC}}}AlternateContent', nsmap={'mc': MC, 'a14': A14})
+    sp.addprevious(ac)
+    choice = etree.SubElement(ac, f'{{{MC}}}Choice', Requires='a14')
+    etree.SubElement(ac, f'{{{MC}}}Fallback').append(copy.deepcopy(sp))
+    choice.append(sp)
+    return ac
 
 BETA0 = '<m:sSub><m:e><m:r><m:t>β</m:t></m:r></m:e><m:sub><m:r><m:t>0</m:t></m:r></m:sub></m:sSub>'
 LONGER = ('<m:r><m:t>y=</m:t></m:r>' + BETA0 + '<m:r><m:t>+</m:t></m:r><m:sSub><m:e><m:r><m:t>β</m:t></m:r></m:e>'

@@ -1,0 +1,238 @@
+---
+title: "Worksheet 4: Association"
+subtitle: |
+  | An example worksheet for course-access
+  | Dr. Sarah Shugars, Rutgers University
+output: html_document
+date: "October 2026"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+This handout will review measures and statistical tests for association between variables, focusing on the Pearson correlation coefficient (r) for numeric variables and Chi-squared ($\chi^2) tests for categorical variables.
+
+For this handout, we'll use the Ames Housing Data from the `modeldata` package. The package includes a number of useful datasets for statistical analysis. You can read more about it here: 
+<https://cran.r-project.org/web/packages/modeldata/refman/modeldata.html>.
+
+We'll need to install the package that contains the data. To do this, run `install.packages("modeldata")` in the console. You only need to do this once.
+
+# Part 1: Data Setup
+The Ames Housing data has 82 fields recorded for 2,930 properties in Ames IA. Full details can be found at: De Cock, D. (2011). "Ames, Iowa: Alternative to the Boston Housing Data as an End of Semester Regression Project," Journal of Statistics Education, Volume 19, Number 3.
+
+Once we have the `modeldata` package installed, we can load that library:
+```{r}
+library(modeldata)
+```
+
+Loading this library makes all its datasets available to us, but it is "lazy-loaded"--this makes the datasets available without eating up active memory. This is why the datasets don't show up in the global environment.
+
+If we know a dataset is there and know what to call it, we can use it directly:
+
+```{r}
+dim(ames)
+```
+
+If we want to know what datasets are available, you can get a full list by running the following in the console: `data(package = 'modeldata')`.
+
+If I want to save the specific dataset I'm using to active memory, so I can see it in my environment, I can run:
+```{r}
+ames <- modeldata::ames
+```
+
+Where the text on the right hand is saying [package name]::[thing I want from package]. This makes it clear that I want the version of the "ames" dataset that is in the "modeldata" package--not a version from some other package.
+
+At any rate, we can see our data has 2930 observations over 74 variables. If we want to get a better sense of our data, we can run `View()` in the console to open it as a spreadsheet within R or run `summary(ames)` in the console to get summary of every available variable. Note that I could run these commands directly in my .rmd file as well, but since they produce multiple lines of output, it's better to run them in the console so I don't end up with pages of miscellaneous R output in my final document.
+
+# Part 1: Pearson's correlation coefficient
+
+We'll start by looking at the relationship between a home's living area (`Gr_Liv_Area`) and it's sale price (`Sale_Price`). Note that you can find short descriptions of all data fields here: <https://jse.amstat.org/v19n3/decock/DataDocumentation.txt>.
+
+
+## Initial visualization
+First, let's create a scatterplot to see what these data look like. We could put either variable on either axis, but let's put living area (`Gr_Liv_Area`) on the horizontal ("x") axis and sale price (`Sale_Price`) on the vertical ("y") axis. Conceptually, this implies that living area is an _input_ that predicts the _output_ of price. 
+
+```{r}
+plot(ames$Gr_Liv_Area, 
+     ames$Sale_Price)
+
+```
+If we want to, we can also create the same plot using ggplot:
+```{r}
+library(ggplot2)
+
+ggplot(ames, aes(Gr_Liv_Area, Sale_Price)) +
+  geom_point(alpha = 0.3)
+
+```
+
+
+As we might expect, there seems to be a **positive relationship** between these variables---homes with a greater living area tend to cost more. This relationship appears to be particularly strong for homes under 3,000 square feet, with the relationship becoming more diffuse as living area increases. For larger homes---over 4k square feet---there is a lot of variation, three of these larger homes are on the more affordable side while two are the most expensive homes in the dataset.
+
+
+## Calculate correlation
+There are many ways to calculate the correlation between between variables. If we just want the correlation coefficient, we can use:
+
+```{r}
+cor(ames$Gr_Liv_Area,
+    ames$Sale_Price)
+```
+
+Note that this is a **symmetric** value: cor(A, B) = cor(B, A). It doesn't matter what order we list our variables in:
+
+```{r}
+cor(ames$Sale_Price,
+    ames$Gr_Liv_Area
+    )
+
+```
+
+If we want to know how **significant** our correlation is, we need to use a statistical test. Recall that this is set up as a t-test. The null hypothesis is that the correlation is 0, while the alternative hypothesis is that it does not equal 0.
+
+$$H_0: r = 0$$
+$$H_1: r \neq 0$$
+To run this test in R, we'll use the `cor.test()` function:
+```{r}
+cor.test(ames$Sale_Price,
+    ames$Gr_Liv_Area
+    )
+
+```
+## Pairwise correlation across multiple variables
+Maybe we have a few variables in our dataset and we want to know how each is correlated to the others. We could go through each pair individually, but it's easier (and prettier!) to do this all at once. 
+
+First, let's calculate an additional variable that's not in our data directly: the age of a home. We can calculate this as the difference between the year a home was sold and the year it was built:
+
+```{r}
+ames$Age <- ames$Year_Sold - ames$Year_Built
+```
+
+Now, let's calculate pairwise correlation between: sale price, living area, age, garage area, and the number of bedrooms.
+
+Subset to relevant columns:
+```{r}
+# variables we want to calculate correlation for
+vars <- c('Sale_Price', 'Gr_Liv_Area', 'Age', 'Garage_Area', 'Bedroom_AbvGr')
+
+# subset data to these columns
+sub <- ames[,vars]
+
+dim(sub)
+```
+
+We can now calculate the correlation between every column in our subset data
+```{r}
+cor_mat <- cor(sub)
+round(cor_mat, 2)
+
+```
+If we want show this in a more visual way, we can use the `corrplot()` function. Be sure to run `install.packages("corrplot")` in the console first.
+
+```{r}
+library(corrplot)
+
+corrplot(cor_mat, 
+         method = 'square', 
+         type = 'upper',
+         tl.col = 'black')
+```
+
+
+## Advanced usage: Filter by p-values
+The above plot shows every pairwise correlation, but doesn't check whether any of these correlations are significant. If want, we can check for that and only show significant results.
+
+We can go back and run `cor.test()` on every pair to get p-values, but `corrplot` actually has a built in function to do this for us. `corrplot`'s `cor.mtest()` function runs `cor.test()` on each pair. We can do this to extract the p-values into a matrix of the appropriate shape:
+```{r}
+# p-values for every pair: corrplot's cor.mtest() runs cor.test() on each pair
+p_mat <- cor.mtest(sub)$p
+p_mat
+
+```
+We can now use this to filter our correlation figure.
+
+### Hide non-significant values
+```{r}
+corrplot(cor_mat,
+         method = 'square',
+         type = 'upper',
+         tl.col = 'black',
+         p.mat = p_mat,
+         sig.level = 0.001, # alpha threshold, typically 0.05
+         insig = 'blank')
+
+```
+
+# Part 2: Chi-Squared test
+What if we're interested in a different type of association: Do homes with air conditioning tend to have a finished garage? These are _categorical_ variables, so we can't calculate _correlation_. But we can still test for _association_.
+
+
+## Variables
+The data columns we'll use for this are `Garage_Finish` and `Central_Air`. We can use the base R function `unique()` to see what unique values appear in these columns. Note that we could also use `table()` to count how many times each of those values appears.
+
+```{r}
+unique(ames$Garage_Finish)
+```
+
+The `Garage_Finish` column has four values that appear in our dataset, by default these are listed in alphabetical order: Finished (`Fin`), Unfinished (`Unf`), Rough Finished (`RFn`), and `No_Garage`.
+
+The second line of output indicates that this variable comes in "levels" and it repeats the four options. This implies that this variable is a `factor`--e.g., a categorical variable. We can confirm that's how it's encoded by checking it's `class`:
+
+
+```{r}
+class(ames$Garage_Finish)
+```
+
+We can do the same checks with our other variable:
+
+```{r}
+unique(ames$Central_Air)
+class(ames$Central_Air)
+```
+
+
+## Contingency table
+In order to test whether garage type is associated with central air, we first want to look at how frequently different garage types co-occur with central air/not central air. To do this, we'll build a contingency table in which we count the number of observations that occur in each cell of a `Garage_Finish` by `Central_Air` matrix.
+
+```{r}
+air_garage <- table(ames$Central_Air, ames$Garage_Finish)
+air_garage
+```
+
+In our dataset, there are 3 homes with finished garages and no central air (`N`, `Fin`). There are 1,097 homes with unfinished garages and central air (`Y`, `Unf`).
+
+
+## Visualization
+Before running our test, we might want to get a better sense for what this relationship looks like. First, we'll convert our raw counts to proportions.
+
+```{r}
+props <- proportions(air_garage, 
+                     margin = 1) # within each AC type
+props
+```
+
+```{r}
+
+barplot(props,
+        beside = TRUE,
+        legend.text = c('No central air', 'Central air'),
+        xlab = 'Garage finish',
+        ylab = 'Proportion of houses',
+        args.legend = list(x = 'topleft'),
+        ylim = c(0, 1))
+
+```
+
+## Chi-squared test
+A Chi-squared test examines the association between categorical variables. Formally:
+
+**Null hypothesis** ($H_0$): Central air and garage finish are independent from each other. Put another way: the distribution of garage finish (no garage, unfinished, rough finished, finished) is the same for houses with and without central air.
+
+**Alternative hypothesis** ($H_1$): Central air and garage finish are associated. The distribution of garage finish differs between houses with and without central air.
+
+```{r}
+air_garage_test <- chisq.test(air_garage)
+air_garage_test        
+
+```
+From our p-value, we can **reject the null hypothesis**: The distribution of garage finish differs between houses with and without central air.

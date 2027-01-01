@@ -12,6 +12,8 @@ import os, subprocess, sys, tempfile, unittest, zipfile
 from lxml import etree
 from PIL import Image
 from pptx import Presentation
+from pptx.chart.data import CategoryChartData
+from pptx.enum.chart import XL_CHART_TYPE
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.opc.package import Part
 from pptx.opc.packuri import PackURI
@@ -20,7 +22,7 @@ from pptx.util import Inches, Pt
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get('COMPANION_TOOLS') or os.path.join(os.path.dirname(HERE), 'tools')
 sys.path.insert(0, TOOLS)
-import group
+import group, ooxml
 
 P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
 R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
@@ -329,6 +331,41 @@ class PostCopyTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         s = Presentation(self.path('deck_post.pptx')).slides[0]
         self.assertTrue([e for e in s._element.iter() if e.tag.endswith('}hlinkClick')])
+
+    def test_a_group_turned_off_stays_off(self):
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        ids = [text_box(s, t, 1, y).shape_id for t, y in (('Secret answer', 1), ('42', 3))]
+        gid = group.group_in(s, ids)[0]
+        made = next(x for x in s.shapes if str(x.shape_id) == str(gid))
+        made._element.nvGrpSpPr.cNvPr.set('hidden', '1')
+        prs.save(self.path('off.pptx'))
+        done = run(self.path('off.pptx'))
+        self.assertIn('Selection Pane', done.stdout, done.stderr)
+        after = Presentation(self.path('off_post.pptx')).slides[0]
+        self.assertEqual([len(x.shapes) for x in after.shapes], [2])
+        self.assertEqual(len(ooxml.unseen(after)), 1)
+        group.ungroup_in(s, gid)                            # group.py keeps its pieces off, too
+        self.assertEqual(len(ooxml.unseen(s)), 2)
+
+    def test_what_the_class_did_not_see_is_listed(self):
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        cover = s.shapes.add_shape(1, Inches(1), Inches(1), Inches(3), Inches(1))
+        cover.name = 'Cover'
+        s._element.append(etree.fromstring(
+            TIMING.format(spid=cover.shape_id).replace('"entr"', '"exit"')))
+        off = text_box(s, 'The answer', 1, 3)
+        off.name = 'Answer'; off._element.nvSpPr.cNvPr.set('hidden', '1')
+        data = CategoryChartData(); data.categories = ['a']; data.add_series('n', (1,))
+        s.shapes.add_chart(XL_CHART_TYPE.PIE, 0, 0, Inches(2), Inches(2), data)
+        prs.save(self.path('unseen.pptx'))
+        done = run(self.path('unseen.pptx'))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertRegex(done.stdout, r"now stay on it.*\n  slide 1: 'Cover' \(id \d+\)")
+        self.assertRegex(done.stdout, r"Selection Pane.*\n  slide 1: 'Answer' \(id \d+\)")
+        self.assertIn('charts that carry their workbook, on slide(s) 1', done.stdout)
+
 
 if __name__ == '__main__':
     unittest.main()

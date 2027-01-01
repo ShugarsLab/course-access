@@ -33,20 +33,20 @@ Start with the course's files, or the template's defaults ([What to read](assist
 - **Each chapter's *With an AI assistant* section divides the work.** The *Assistant* column is yours; the *Instructor* column is theirs.
 - **If you can work on the files,** make one pass through all four stages in a copy, check it against the untouched copy, and write your findings into the speaker notes ([section 3](#3-the-review-notes)). A deck made by students gets fewer changes ([single-stage review](../guide/slides.md#single-stage-review)). If you can only chat, use the [description prompt](prompts/draft-descriptions.md) and give the instructor checklists for the rest.
 - **Follow the instructor's requests over the defaults** ([requests before the review](review-loop.md#requests-before-the-review)), and say when a request would leave something inaccessible.
-- **Draft in the house style, or its defaults, from the start,** and in the course's teaching voice ([F17](../guide/figures.md#f17)).
+- **Draft in the house style, or its defaults, from the start,** and in the course's teaching voice ([F19](../guide/figures.md#f19)).
 
 **What you may change without asking.** Every change or question goes into the review notes as a DONE or an OPEN item.
 
 - **DONE, when you're confident:**
-  - clearly decorative objects, and repeats from the slide just before ([F9](../guide/figures.md#f9)), but never a title, or anything the new content needs;
-  - the meaning of an arrow, circle or box that ties things together or singles something out ([F18](../guide/figures.md#f18));
+  - clearly decorative objects ([F1](../guide/figures.md#f1)), and repeats from the slide just before ([F10](../guide/figures.md#f10)), but never a title, or anything the new content needs;
+  - the meaning of an arrow, circle or box that ties things together or singles something out ([F16](../guide/figures.md#f16));
   - font changes, shown before → after;
   - repairs that keep the content and the slide's look: contrast, reading order, a one-symbol equation retyped as text, a decorative title made readable, a title made from the slide's one clear heading.
-- **OPEN, with a default:** anything that needs a decision. A change to a number, the math, the wording or a drawn figure, and any new visible text, defaults to the original, typos included. So does a title you had to guess.
+- **OPEN, with a default:** anything that needs a decision. A change to a number, the math, the wording or a drawn figure, and any new visible text, defaults to the original, typos included. So does a guess at which text on the slide is its title. The exception is a slide with no heading text: a short title just off the slide, which only a screen reader finds, is added if there is no reply ([Structure](../guide/slides.md#1-structure)).
 
 **What a pass covers.** The chapters say how; check that you've done each:
 
-- a description or a decorative flag for every picture and drawn figure, its labels included. Turning a picture into text or a table is an OPEN item if it changes how the slide teaches ([F11](../guide/figures.md#f11));
+- a description or a decorative flag for every picture and drawn figure, its labels included. Turning a picture into text or a table is an OPEN item if it changes how the slide teaches ([F12](../guide/figures.md#f12));
 - contrast of at least 4.5:1 for all text, and nothing told by color alone;
 - a real title on every slide, and one group for each figure's pieces;
 - tables with header rows. Offer a table with no headers, whose rows are separate sets, as a list for the Word version, in an OPEN item;
@@ -85,7 +85,7 @@ Write your findings into the speaker notes with `review_notes.py write` ([the re
 
 - **Symbols the slides never name** ([E18](../guide/equations.md#e18)), once for the whole deck, on the first slide that uses one.
 - **Abbreviations in table headings and symbol keys** (SDs in a heading), once for the whole deck.
-- **Text that only its place explains,** where there is no arrow or box to describe, such as a result beside some output. Propose the sentence that says what it is ([F18](../guide/figures.md#f18)).
+- **Text that only its place explains,** where there is no arrow or box to describe, such as a result beside some output. Propose the sentence that says what it is ([F16](../guide/figures.md#f16)).
 
 For example, as it looks in the notes:
 
@@ -136,7 +136,7 @@ Only when they say they're done, even if there were no OPEN items:
 5. Run `check_deck.py` on the finished teaching copy and review anything new. Compare each contrast pair with the untouched copy. Undo any change that made a pair worse, and note any pair still failing, by slide.
 6. From the same run, recheck each `alt_audit.py` finding other than groups kept for a build: fix what the instructor's answers leave open, keep their decisions (a skipped item stays as they left it), and note what is still open and its count.
 7. If the instructor asked for a text-only version, or the house style calls for one, build the [Word companion](../guide/word-companion.md) from the finished teaching copy, make the changes approved for it, and check it with `companion_check.py` and `compare_deck_text.py`. Then read it from start to finish without the slides. Where a line makes sense only with the slide in view (an arrow, "these", "the next label"), fix the description in the deck, run `check_deck.py` again, build the companion again, and list the fix. After each rebuild, reapply all approved Word changes, including lists and expanded terms. Check each one against the review notes, then run `companion_check.py` on the final file and read the changed passages in context. Hand it back with the deck. Follow the house style in anything you fix by hand, list each hand fix, and add no sentence the instructor hasn't approved.
-8. If the .pptx itself will be posted, make a copy to post with `post_copy.py` ([Ship](../guide/slides.md#ship) step 7). If a still picture stands in for a GIF or video in the PDF, make a copy for the PDF from the finished teaching copy, and say in step 10 which file to teach from and which to export.
+8. If the .pptx itself will be posted, make a copy to post with `post_copy.py` ([Ship](../guide/slides.md#ship) step 7). Go through what it lists, and pass on anything students could now see that the class didn't, such as a hidden answer, for the instructor to decide. If a still picture stands in for a GIF or video in the PDF, make a copy for the PDF from the finished teaching copy, and say in step 10 which file to teach from and which to export.
 9. Save the summary beside the finished copy ([When you finish](assistant-instructions.md#6-when-you-finish)). Someone checking the PDF later may have only this, so include the file to export, the instructor's decisions, what you expect Check Accessibility to flag and why, what is still open, and any Word companion or copy to post.
 10. Hand back the finished teaching copy. In the same message, name any pair still failing contrast and what is still open, with its count. Hand over the instructor's PowerPoint steps and ask for the PDF. Tell them what you expect Check Accessibility to flag, distinguishing deliberate choices from unresolved findings. Use the counts and explanations for their deck, leaving out anything that doesn't apply. Name the file in every step that opens one, and say which file to keep. On a Mac, exporting the PDF uploads the deck to a Microsoft service, so ask them to check that their institution allows it.
 

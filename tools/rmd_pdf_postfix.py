@@ -24,7 +24,7 @@ Two optional config keys:
 import json, os, re, sys
 import pikepdf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from remediate_rmd_pdf import Fixer, remove_temp_pdfs, temp_pdf
+from remediate_rmd_pdf import Fixer, refuse_existing, remove_temp_pdfs, temp_pdf
 
 def tag_fixes(f, cfg):
     '''Display equations tagged as text become /Formula with their approved reading; headings
@@ -92,6 +92,7 @@ def main():
                  'Usually run by rmd_pdf.py fix, which runs every pass in order: '
                  'python3 rmd_pdf.py fix --help')
     src, dst, cfgp = sys.argv[1:4]
+    refuse_existing(dst)
     with open(cfgp, encoding='utf-8') as fh: cfg = json.load(fh)
     f = Fixer(src)
     print('\n'.join(tag_fixes(f, cfg)))

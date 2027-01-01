@@ -99,6 +99,7 @@ class PdfAuditTest(unittest.TestCase):
             ('Figure', None, None, None),
             ('Figure', 'image3.png', None, None),
             ('Figure', 'Picture 4', None, None),
+            ('Figure', 'Figure 2a', None, None),
             ('Formula', 'equation,', None, None),
             ('Figure', CHART + ' (Grouped Object)', None, None),
             ('H3', None, 'Methods', None)])
@@ -107,6 +108,7 @@ class PdfAuditTest(unittest.TestCase):
         for flag in ('p1: a figure with no alt text',
                      'p1: a figure whose alt text is a placeholder (filename): "image3.png"',
                      'p1: a figure whose alt text is a placeholder (generic): "Picture 4"',
+                     'p1: a figure whose alt text is a placeholder (generic): "Figure 2a"',
                      'a formula PowerPoint wrote no reading for ("equation,")',
                      'alt text ends in a shape type PowerPoint added',
                      'p1: heading level skipped, H1 then H3',

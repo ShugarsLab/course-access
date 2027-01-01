@@ -554,7 +554,8 @@ def route(path):
             'its tags (guide/slide-pdf.md)')
     else:
         say('no tags' if not content else f'too few tags to use ({content})',
-            'repair: Acrobat\'s Autotag, then fix_tags.py draft')
+            'repair: Acrobat\'s Autotag, then fix_tags.py draft. An assistant asks the '
+            'instructor to run Autotag, and waits, instead of rebuilding the file')
     if not pages: return
     turned = [f'p{p.number}' for p in pages if p.sideways]
     if turned: print(f'    sideways text, which is often tagged wrong: {", ".join(turned)}')

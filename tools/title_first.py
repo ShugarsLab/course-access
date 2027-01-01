@@ -6,8 +6,9 @@ A slide's reading order is also its drawing order, so moving the title first mov
 and anything drawn under the title that overlaps it is then drawn over it. For a plain picture whose
 top strip sat behind the title's filled bar, the script crops that strip off (raising the picture's
 top crop by the same share of its height, moving its top down and shortening it), so the slide
-looks the same. A slide where anything else would end up over the title is left as it is and
-listed, for a fix by hand: `order.py check` keeps flagging it.
+looks the same. A group is judged by its pieces, and an outline around the title, such as a frame
+drawn around the whole slide, hides nothing. A slide where anything else would end up over the title
+is left as it is and listed, for a fix by hand: `order.py check` keeps flagging it.
 
 Usage:
     python3 title_first.py deck.pptx [-o out.pptx] [--slide 5] [--dry-run]
@@ -50,7 +51,7 @@ def placeholder_of(el):
 
 def is_title(el):
     '''Whether a shape is a title placeholder (title or ctrTitle).'''
-    ph = placeholder_of(el) if local(el) == 'sp' else None
+    ph = placeholder_of(el) if el is not None and local(el) == 'sp' else None
     return ph is not None and ph[0] in ('title', 'ctrTitle')
 
 
@@ -101,6 +102,48 @@ def overlaps(a, b):
     return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
 
 
+def frames(el, b, bar):
+    '''Whether the shape is only an outline around the title: a rectangle, its corners rounded or
+    not, with no fill, text or effects, whose line passes outside the title's box all the way
+    round. Drawn over the title, it hides nothing.'''
+    sppr = el.find(P + 'spPr') if local(el) == 'sp' else None
+    geom = sppr.find(A + 'prstGeom') if sppr is not None else None
+    if geom is None or geom.get('prst') not in ('rect', 'roundRect'): return False
+    if sppr.find(A + 'noFill') is None or any(len(e) for e in sppr.iter(A + 'effectLst')):
+        return False
+    if any((t.text or '').strip() for t in el.iter(A + 't')): return False
+    if sppr.find(A + 'xfrm') is None or sppr.find(A + 'xfrm').get('rot', '0') != '0': return False
+    ln = sppr.find(A + 'ln')
+    line = int(ln.get('w', '9525')) if ln is not None else 9525
+    short, turn = min(b[2], b[3]), 0
+    if geom.get('prst') == 'roundRect':
+        guide = geom.find('.//' + A + 'gd')
+        try: share = int(guide.get('fmla').split()[-1]) if guide is not None else 16667
+        except ValueError: return False
+        turn = short * min(max(share, 0), 50000) / 100000
+    for x, side in ((bar[0], 1), (bar[0] + bar[2], -1)):
+        for y, end in ((bar[1], 1), (bar[1] + bar[3], -1)):
+            in_x = (x - b[0]) if side == 1 else (b[0] + b[2] - x)
+            in_y = (y - b[1]) if end == 1 else (b[1] + b[3] - y)
+            if min(in_x, in_y) < line: return False
+            if in_x < turn and in_y < turn and math.hypot(turn - in_x, turn - in_y) > turn - line:
+                return False                        # in the corner that the curve cuts off
+    return True
+
+
+def clear_of(el, slide, bar):
+    '''Whether nothing in the shape would hide any of the title. A group is judged by its pieces,
+    since its own box can cover a title that none of them touches; a turned group isn't looked
+    into. A piece whose position can't be worked out counts as hiding it.'''
+    b = drawn_box(el, slide)
+    if b is None: return False
+    if local(el) == 'grpSp':
+        xf = el.find(P + 'grpSpPr/' + A + 'xfrm')
+        if xf is not None and xf.get('rot', '0') != '0': return not overlaps(b, bar)
+        return all(clear_of(c, slide, bar) for c in el if local(c) in DRAWN)
+    return not overlaps(b, bar) or frames(el, b, bar)
+
+
 def croppable(pic, pbox, bar, tol_x, tol_y):
     '''Why the picture can't be cropped, or '' if it can.'''
     if local(pic) != 'pic': return 'not a picture'
@@ -149,11 +192,13 @@ def fix(slide, label, dry, prs):
     for the slide).'''
     tree = slide.shapes._spTree
     drawn = [c for c in tree if local(c) in DRAWN]
-    title = next((c for c in drawn if is_title(c)), None)
-    if title is None:
+    # A title with an equation in it sits in a wrapper, which is what moves.
+    place = next((c for c in drawn if is_title(ooxml.unwrap(c))), None)
+    if place is None:
         return False, [f'{label}: no title placeholder (make_title.py makes one)']
-    if drawn[0] is title:
+    if drawn[0] is place:
         return False, []
+    title = ooxml.unwrap(place)
     bar = contrast.box(title, slide)
     fill, opacity = title_fill(title, slide)
     tol_x, tol_y = prs.slide_width * TOLERANCE, prs.slide_height * TOLERANCE
@@ -161,11 +206,11 @@ def fix(slide, label, dry, prs):
     if bar is None:
         return False, [f'{label}: title not moved: its position couldn\'t be worked out; '
                        'put it first by hand and check it stays visible']
-    for el in drawn[:drawn.index(title)]:
+    for el in drawn[:drawn.index(place)]:
         covers = drawn_box(el, slide)
         if covers is None:
             blocked.append(f'{name(el)} (its position couldn\'t be worked out)'); continue
-        if not overlaps(covers, bar): continue
+        if clear_of(el, slide, bar): continue
         b = contrast.box(el, slide)
         why = croppable(el, b, bar, tol_x, tol_y)
         if not why and fill is None: why = 'the title has no fill, so its top strip was visible'
@@ -175,7 +220,7 @@ def fix(slide, label, dry, prs):
     if blocked:
         return False, [f'{label}: title not moved: it would be drawn under ' + '; '.join(blocked)
                        + '; put it first by hand and check it stays visible']
-    out = [f'{label}: title moved first, ahead of {drawn.index(title)} object(s)']
+    out = [f'{label}: title moved first, ahead of {drawn.index(place)} object(s)']
     for el, b in crops:
         if dry:
             out.append(f'  would crop {name(el)} at the top'); continue
@@ -184,8 +229,8 @@ def fix(slide, label, dry, prs):
         out.append(f'  cropped {name(el)}: top moved down {pts:.1f} pt, top crop '
                    f'{old:.1f}% -> {new:.1f}%{note}')
     if not dry:
-        tree.remove(title)
-        tree.insert(list(tree).index(drawn[0]), title)
+        tree.remove(place)
+        tree.insert(list(tree).index(drawn[0]), place)
     return True, out
 
 

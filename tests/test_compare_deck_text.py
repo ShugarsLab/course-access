@@ -126,6 +126,16 @@ class DeckToWord(Base):
         self.assertEqual(flat(found, 'changed'), [('The slope is −0.32', 'The slope is 0.32')])
         self.assertEqual(flat(found, 'left out'), [])
 
+    def test_a_power_is_not_a_longer_number(self):
+        for typed, right, wrong in (('x = 10\u2074', 'x = 10 to the power of 4', 'x = 104'),
+                                    ('x = 10\u207b\u00b3', 'x = 10 to the power of negative 3',
+                                     'x = 103'),
+                                    ('x = 10\u00b9\u00b2', 'x = 10 to the power of 12',
+                                     'x = 1012')):
+            deck_ = [('Powers', typed)]
+            self.assertClean(self.compare(deck_, [('Slide 1: Powers', right)]))
+            self.assertNotEqual(self.compare(deck_, [('Slide 1: Powers', wrong)]), [])
+
     def test_not_equal_isnt_equal(self):
         for slide, word_, same in (('p ≠ .01', 'p = .01', False), ('x ∉ A', 'x ∈ A', False),
                                    ('p ≠ .01', 'p is not equal to 0.01', True),
@@ -237,6 +247,36 @@ class DeckToDeck(Base):
             ids = prs.slides._sldIdLst
             ids.append(ids[0])
         self.assertEqual(self.after(change), [])
+
+    def test_text_turned_on_in_the_selection_pane(self):
+        prs = Presentation(self.path('before.pptx'))
+        box = list(prs.slides[0].shapes)[1]
+        words = box.text_frame.text
+        box._element.nvSpPr.cNvPr.set('hidden', '1')
+        prs.save(self.path('off.pptx'))
+        found = compare_deck_text.deck_to_deck(self.path('off.pptx'), self.path('before.pptx'))
+        self.assertIn((f'{words} (turned off in the Selection Pane)', f'{words} (shown)'),
+                      flat(found, 'changed'))
+
+    def test_one_of_two_hidden_answers_turned_on(self):
+        '''Counted line by line, and once each inside a group in a group.'''
+        prs = Presentation(self.path('before.pptx'))
+        s = prs.slides[0]
+        outer = s.shapes.add_group_shape(); inner = outer.shapes.add_group_shape()
+        for shapes in (s.shapes, s.shapes, inner.shapes):
+            shapes.add_textbox(Inches(1), Inches(4), Inches(1), Inches(1)).text_frame.text = '42'
+        def turn(name, *off):
+            for sh in (*[x for x in s.shapes if x.has_text_frame][-2:], outer, inner):
+                sh._element.xpath('./*/p:cNvPr')[0].set('hidden', '1' if sh in off else '0')
+            prs.save(self.path(name)); return self.path(name)
+        boxes = [x for x in s.shapes if x.has_text_frame][-2:]
+        off = turn('off.pptx', *boxes, outer, inner)
+        shown = ('42 (turned off in the Selection Pane)', '42 (shown)')
+        for name, still, count in (('one.pptx', (boxes[0], outer, inner), 1),
+                                   ('two.pptx', (outer, inner), 2), ('group.pptx', boxes, 1),
+                                   ('half.pptx', (*boxes, outer), 0)):
+            found = compare_deck_text.deck_to_deck(off, turn(name, *still))
+            self.assertEqual(flat(found, 'changed'), [shown] * count, name)
 
     def test_a_slide_hidden_or_shown(self):
         found = self.after(lambda prs: decks.hide(prs.slides[0]))

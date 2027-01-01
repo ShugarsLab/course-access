@@ -25,6 +25,8 @@ The transcript is a small part of Markdown:
     | a | b |                        a table; the first row is its header row
     [words](https://...)  *italics*  **bold**  \\*   inside any text; \\* is a plain asterisk
     [^1]  and, on its own line,  [^1]: text     a footnote ([^*] for one marked with a star)
+    H{sub 0}   awareness{sup 1}      a lowered or raised letter or number, such as a note's number
+                                     when the note itself is missing
     {p6}                             the printed page 6 starts here, on a line of its own or inside
                                      a paragraph
 
@@ -44,6 +46,7 @@ with compare_reading_text.py, and look at every page. Needs python-docx, Pillow,
 PDF, and pikepdf for printed page numbers.
 '''
 import argparse, os, re, shutil, string, subprocess, sys, tempfile
+from datetime import datetime, timezone
 
 from docx import Document
 from docx.enum.style import WD_STYLE_TYPE
@@ -72,6 +75,7 @@ def starred(name, star):
 
 # What a line can hold besides plain words. A link's address may have brackets, in pairs.
 INLINE = re.compile(r'\[\^(?P<note>\d+|\*)\]|\{p(?P<page>\w+)\}'
+                    r'|\{(?P<low>sub|sup) (?P<small>[^{}]+)\}'
                     r'|\[(?P<words>[^\]]+)\]\((?P<link>(?:[^\s()]|\([^\s()]*\))+)\)'
                     '|' + starred('bold', r'\*\*') + '|' + starred('italic', r'\*'))
 NOTE = re.compile(r'\[\^(\d+|\*)\]: (.+)')
@@ -179,6 +183,7 @@ def new_document(meta, footer):
     p = doc.core_properties
     p.title, p.language, p.author, p.comments = (meta['title'], meta['lang'],
                                                  meta.get('author', ''), '')
+    p.created = p.modified = datetime.now(timezone.utc).replace(tzinfo=None)
     if not footer: return doc
     foot = s.footer.paragraphs[0]; foot.add_run('Page ')
     for kind in ('begin', None, 'end'):
@@ -219,6 +224,10 @@ class Writer:
             at = m.end()
             if m['note']: self.note_mark(par, m['note'])
             elif m['page']: self.page_break(par, m['page'])
+            elif m['low']:
+                font = par.add_run(plain(m['small'])).font
+                if m['low'] == 'sub': font.subscript = True
+                else: font.superscript = True
             elif m['link']: self.link(par, plain(m['words']), m['link'])
             elif m['bold']: par.add_run(plain(m['bold'])).bold = True
             else: par.add_run(plain(m['italic'])).italic = True

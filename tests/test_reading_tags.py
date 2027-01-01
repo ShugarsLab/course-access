@@ -150,6 +150,55 @@ class FixTagsTest(Files):
                          [('Online Networks and Health', 'H1'), ('ABSTRACT', 'H2'),
                           ('Method', 'H2'), ('Networks and Health', 'H3')])
 
+    def test_a_chapter_behind_a_publishers_cover(self):
+        '''The chapter's title is asked about. A section with the same name as the chapter isn't
+        taken for the title, which would make what is above it plain text.'''
+        p = Paper(3, title='')
+        p.tag('H1', p.text('Research Library Online', size=20))
+        p.tag('H1', p.text('How to Plan and Run Good Studies', y=670, size=18))
+        for page, y, words in ((2, 700, 'Survey Designs'), (2, 600, 'Learning Objectives'),
+                               (3, 700, 'Survey Designs')):
+            p.tag('H3', p.text(words, y=y, page=page))
+        run('fix_tags.py', 'draft', p.save(self.at('a.pdf')), '-o', self.at('fixes.json'))
+        with open(self.at('fixes.json')) as fh: made = json.load(fh)
+        self.assertIn("own title is H1 instead: 'Survey Designs'?", made['to_check'][0])
+        self.assertEqual([q['tag'] for q in made['fixes'] if q.get('is') == 'H3'], ['H2'] * 3)
+        run('fix_tags.py', 'draft', article(self.at('b.pdf')), '-o', self.at('b.json'))
+        with open(self.at('b.json')) as fh: self.assertNotIn('cover', fh.read())
+
+    def test_a_label_in_place_of_a_description(self):
+        p = Paper(4)
+        p.tag('H1', p.text('Turnout Among Young Voters'))
+        for page, alt in ((3, 'Figure 2a'), (4, 'A line chart: turnout rises from 40% to 55%.')):
+            p.tag('Figure', p.text(' ', page=page), alt=alt)
+        run('fix_tags.py', 'draft', p.save(self.at('a.pdf')), '-o', self.at('fixes.json'))
+        with open(self.at('fixes.json')) as fh: made = json.load(fh)
+        self.assertEqual([q['page'] for q in made['fixes'] if 'alt' in q], [3])
+        self.assertIn("which says only 'Figure 2a'", ' '.join(made['to_check']))
+
+    def test_a_cell_over_several_rows_is_right(self):
+        p = Paper(2)
+        p.tag('H1', p.text('Turnout Among Young Voters'))
+        t = p.table([['City', 'Year', 'Voted'], ['North', '2022', '61'], ['2024', '64']])
+        drafted = lambda: 'table 1' in run('fix_tags.py', 'draft', p.save(self.at('a.pdf')), '-o',
+                                           self.at(f'{len(os.listdir(self.tmp.name))}.json')).stdout
+        self.assertTrue(drafted())
+        t.K[1].K[0].A = pikepdf.Dictionary(O=pikepdf.Name.Table, RowSpan=2)
+        self.assertFalse(drafted())
+
+    def test_a_heading_that_starts_like_one_above_it(self):
+        '''"References to power" is right as it is, so the fix for "References" is for the second
+        that starts that way.'''
+        p = Paper(4, title='Online Networks and Health')
+        p.tag('H1', p.text('Online Networks and Health', size=20))
+        for y, kind, words in ((600, 'H2', 'Results'), (560, 'H3', 'References to power'),
+                               (520, 'H3', 'References')):
+            p.tag(kind, p.text(words, y=y, page=4))
+        run('fix_tags.py', 'draft', p.save(self.at('a.pdf')), '-o', self.at('fixes.json'))
+        with open(self.at('fixes.json')) as fh: fixes = json.load(fh)['fixes']
+        self.assertEqual([q for q in fixes if 'starts' in q],
+                         [{'is': 'H3', 'page': 4, 'starts': 'References', 'tag': 'H2', 'nth': 2}])
+
     def test_a_file_with_almost_no_tags_is_refused(self):
         p = Paper(3); p.tag('P', p.text('Tagged.'))
         for n in (2, 3): p.text('Not marked.', page=n, marked=False)

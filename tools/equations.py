@@ -68,7 +68,8 @@ def kind_of(om):
       decorative  marked decorative, or inside a group that is (a repeat from the slide before)
     PowerPoint's PDF export gives every equation that isn't decorative a Formula tag, with a reading
     it writes itself, so their number is the count to expect.'''
-    sp = next((a for a in om.iterancestors() if a.tag == '{%s}sp' % NS['p']), None)
+    holds = ('{%s}sp' % NS['p'], '{%s}graphicFrame' % NS['p'])          # a text box, or a table
+    sp = next((a for a in om.iterancestors() if a.tag in holds), None)
     groups = [a for a in om.iterancestors() if a.tag == '{%s}grpSp' % NS['p']]
     if (sp is not None and _decorative(sp)) or any(_decorative(g) for g in groups):
         return 'decorative'
